@@ -112,16 +112,13 @@ export const LandscapeGate: React.FC = () => {
         </div>
       </div>
 
-      {/* Typography Block */}
+      {/* Clean, Simple Typography Block */}
       <div className="relative z-10 max-w-sm space-y-2">
-        <h2 className="anime-title text-4xl sm:text-5xl text-white tracking-wide leading-none">
-          FLIP YOUR PHONE
+        <h2 className="anime-title text-3xl sm:text-4xl text-white tracking-wide leading-tight">
+          TURN YOUR PHONE SIDEWAYS
         </h2>
-        <div className="brush-text text-2xl sm:text-3xl text-[#FF1E38]">
-          Built for Widescreen
-        </div>
-        <p className="font-outfit text-sm text-[#F5F0E6]/85 leading-relaxed pt-2">
-          Please rotate your device horizontally for the full 3D cinema experience.
+        <p className="font-outfit text-sm text-[#F5F0E6]/80 leading-relaxed">
+          This site is made to be viewed horizontally.
         </p>
       </div>
 
