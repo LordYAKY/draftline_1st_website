@@ -117,7 +117,7 @@ export function App() {
         }}
       >
         {/* Top Navbar with Dark Black Gradient Backdrop */}
-        <header className="fixed top-0 left-0 right-0 z-40 max-md:h-14 max-md:px-3.5 max-md:py-0 px-4 sm:px-10 py-3.5 sm:py-5 flex items-center justify-between bg-[#050508]/95 md:bg-gradient-to-b md:from-[#050508] md:via-[#050508]/90 md:to-transparent backdrop-blur-md pointer-events-auto select-none">
+        <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-[#050508]/85 via-[#050508]/40 to-transparent border-none max-md:h-14 max-md:px-3.5 max-md:py-0 px-4 sm:px-10 py-3.5 sm:py-6 flex items-center justify-between pointer-events-auto select-none">
           <div className="flex items-center gap-2 sm:gap-4 md:gap-6 flex-shrink-0 select-none">
             <a
               href="#section-01"
