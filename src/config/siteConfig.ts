@@ -104,7 +104,9 @@ const customWheelFiles = ((import.meta as any).glob
     })
   : {}) as Record<string, string>;
 
-export const CUSTOM_WHEEL_URLS = Object.values(customWheelFiles) as string[];
+export const CUSTOM_WHEEL_URLS = Object.entries(customWheelFiles)
+  .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+  .map(([, url]) => url as string);
 
 const customPanelFiles = ((import.meta as any).glob
   ? (import.meta as any).glob('/public/panels/*.{png,jpg,jpeg,webp,avif}', {
@@ -114,7 +116,9 @@ const customPanelFiles = ((import.meta as any).glob
     })
   : {}) as Record<string, string>;
 
-export const CUSTOM_PANEL_URLS = Object.values(customPanelFiles) as string[];
+export const CUSTOM_PANEL_URLS = Object.entries(customPanelFiles)
+  .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+  .map(([, url]) => url as string);
 
 // ----------------------------------------------------------------------------
 // YOUTUBE EMBED HELPER
@@ -479,9 +483,8 @@ export const siteConfig: SiteConfig = {
 // WHEEL ITEMS RESOLVER (Merged with /public/wheel/*)
 // ----------------------------------------------------------------------------
 export function getResolvedWheelItems(): WheelItemConfig[] {
-  const baseItems = siteConfig.bigScreenSection.wheelItems;
   if (CUSTOM_WHEEL_URLS.length === 0) {
-    return baseItems;
+    return siteConfig.bigScreenSection.wheelItems;
   }
 
   const defaultAccents = [
@@ -494,7 +497,7 @@ export function getResolvedWheelItems(): WheelItemConfig[] {
     '#38BDF8',
   ];
 
-  const customItems: WheelItemConfig[] = CUSTOM_WHEEL_URLS.map((url, i) => {
+  return CUSTOM_WHEEL_URLS.map((url, i) => {
     const filename = url.split('/').pop()?.split('.')[0] || `Artwork #${i + 1}`;
     const cleanTitle = filename.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     return {
@@ -505,15 +508,23 @@ export function getResolvedWheelItems(): WheelItemConfig[] {
       accentColor: defaultAccents[i % defaultAccents.length],
     };
   });
-
-  return [...customItems, ...baseItems];
 }
 
 // ----------------------------------------------------------------------------
 // BACKGROUND WALL RESOLVER (Merged with /public/panels/*)
 // ----------------------------------------------------------------------------
 export function getResolvedBackgroundPanels(): string[] {
-  return CUSTOM_PANEL_URLS.length > 0
-    ? CUSTOM_PANEL_URLS
-    : siteConfig.backgroundWall.fallbackPanels;
+  const custom = CUSTOM_PANEL_URLS;
+  const panels = custom.length > 0 ? custom : siteConfig.backgroundWall.fallbackPanels;
+
+  // If too few images for the 10 background bento slots, duplicate them for remaining slots:
+  const TARGET_SLOTS = 10;
+  if (panels.length > 0 && panels.length < TARGET_SLOTS) {
+    const filled: string[] = [];
+    for (let i = 0; i < TARGET_SLOTS; i++) {
+      filled.push(panels[i % panels.length]);
+    }
+    return filled;
+  }
+  return panels;
 }

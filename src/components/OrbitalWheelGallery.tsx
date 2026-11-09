@@ -44,24 +44,37 @@ export interface FloatingCardData {
   description: string;
   image: string;
   accent: string;
+  isBlank?: boolean;
 }
 
 // Dynamically read wheel items from siteConfig (and any images placed in /public/wheel/)
 const resolvedWheelStages = getResolvedWheelItems();
 
 export const VISIBLE_SLOTS = 21;
-export const TOTAL_CARDS = Math.max(resolvedWheelStages.length * 2, 36);
+export const TOTAL_CARDS = 21;
 
 export const WHEEL_ITEMS: FloatingCardData[] = Array.from(
   { length: TOTAL_CARDS },
   (_, i) => {
-    const base = resolvedWheelStages[i % resolvedWheelStages.length];
+    if (i < resolvedWheelStages.length) {
+      const base = resolvedWheelStages[i];
+      return {
+        id: i,
+        title: base.title,
+        description: base.description,
+        accent: base.accentColor,
+        image: base.image,
+        isBlank: false,
+      };
+    }
+    // Remaining slots left blank
     return {
       id: i,
-      title: base.title,
-      description: base.description,
-      accent: base.accentColor,
-      image: base.image,
+      title: '',
+      description: '',
+      accent: '#222230',
+      image: '',
+      isBlank: true,
     };
   }
 );
@@ -121,11 +134,20 @@ const CARD_FRAGMENT_SHADER = `
   uniform float uOpacity;
   uniform vec2 uMouseUv;
   uniform vec3 uAccentColor;
+  uniform float uIsBlank;
   varying vec2 vUv;
   varying vec3 vViewPos;
   varying float vCursorDist;
 
   void main() {
+    if (uIsBlank > 0.5) {
+      vec2 edgeDist = min(vUv, 1.0 - vUv);
+      float borderMask = smoothstep(0.022, 0.006, min(edgeDist.x, edgeDist.y * 0.6));
+      vec3 blankCol = mix(vec3(0.035, 0.035, 0.05), vec3(0.12, 0.12, 0.16), borderMask * 0.5);
+      gl_FragColor = vec4(blankCol, 0.45);
+      return;
+    }
+
     // 1. 3D Interior Window Parallax (zooms 5% & shifts based on 3D view angle & cursor):
     vec2 parallaxOffset = (uMouseUv - 0.5) * uHover * 0.035;
     vec2 uv = (vUv - 0.5) * (1.0 - 0.06 * uHover) + 0.5 + parallaxOffset;
@@ -464,6 +486,7 @@ function SingleWheelSlot({
 
   // Inside EACH individual Wheel Card component, load its image texture directly
   useEffect(() => {
+    if (!card.image) return;
     let active = true;
     const loader = new THREE.TextureLoader();
     loader.setCrossOrigin('anonymous');
@@ -491,6 +514,7 @@ function SingleWheelSlot({
   const uniforms = useMemo(
     () => ({
       uTex: { value: initialTex },
+      uIsBlank: { value: card.isBlank ? 1.0 : 0.0 },
       uTime: { value: 0.0 },
       uHover: { value: 0.0 },
       uWheelVelocity: { value: 0.0 },
@@ -714,7 +738,7 @@ function SingleWheelScene({
         const mesh = cardMeshesRef.current[slot];
         if (mesh && mesh.userData && mesh.userData.itemIndex !== undefined) {
           const item = WHEEL_ITEMS[mesh.userData.itemIndex];
-          if (item) onSelectCard(item);
+          if (item && !item.isBlank) onSelectCard(item);
         }
       }
     };
@@ -776,6 +800,9 @@ function SingleWheelScene({
         // Pick the topmost hit card by highest renderOrder:
         hits.sort((a, b) => (b.object.renderOrder || 0) - (a.object.renderOrder || 0));
         hitSlot = hits[0].object.userData?.slotIndex ?? null;
+        if (hitSlot !== null && WHEEL_ITEMS[hitSlot]?.isBlank) {
+          hitSlot = null;
+        }
         const topHit = hits.find((h) => h.object.userData?.slotIndex === hitSlot);
         if (topHit?.uv && hitSlot !== null && shaderMatRefs.current[hitSlot]) {
           shaderMatRefs.current[hitSlot]!.uniforms.uTargetMouseUv.value.copy(topHit.uv);
