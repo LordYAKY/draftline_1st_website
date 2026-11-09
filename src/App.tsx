@@ -12,11 +12,14 @@ import { SeriesModal, SeriesDetail } from './components/SeriesModal';
 import { ContactModal } from './components/ContactModal';
 import { AboutStudioModal } from './components/AboutStudioModal';
 import { siteConfig } from './config/siteConfig';
+import { RotateCw } from 'lucide-react';
+import { LandscapeGate } from './components/LandscapeGate';
 
 gsap.registerPlugin(ScrollTrigger);
 
 export function App() {
   const [scrollProgress, setScrollProgress] = useState(0);
+  const [forceRotated, setForceRotated] = useState(false);
   const [isExploded, setIsExploded] = useState(false);
   const [isBurnStarted, setIsBurnStarted] = useState(false);
   const [tintColor, setTintColor] = useState('#E61E32');
@@ -84,7 +87,23 @@ export function App() {
   }, [isShowreelOpen, selectedSeries, isContactOpen, isAboutOpen]);
 
   return (
-    <div className="relative w-full min-h-screen bg-[#0B0B10] text-[#F5F0E6] overflow-x-hidden selection:bg-[#E61E32] selection:text-white">
+    <div className={`relative w-full min-h-screen bg-[#0B0B10] text-[#F5F0E6] overflow-x-hidden selection:bg-[#E61E32] selection:text-white ${forceRotated ? 'force-landscape-wrapper' : ''}`}>
+      {/* 0. Landscape Gate Screen for Portrait Touch Devices */}
+      <LandscapeGate
+        forceRotated={forceRotated}
+        onToggleForceRotate={() => setForceRotated((prev) => !prev)}
+      />
+
+      {/* Floating Toggle to Exit Manual Rotation if active */}
+      {forceRotated && (
+        <button
+          onClick={() => setForceRotated(false)}
+          className="fixed bottom-4 right-4 z-[9999] px-4 py-2 bg-black/80 backdrop-blur-md border border-white/20 text-white rounded-full text-xs font-cabinet uppercase tracking-widest cursor-pointer shadow-xl flex items-center gap-2 hover:bg-[#E61E32] transition-colors"
+        >
+          <RotateCw className="w-3.5 h-3.5" />
+          <span>Exit Rotation</span>
+        </button>
+      )}
       {/* ========================================================================= */}
       {/* 1. SEAMLESS SINGLE-CANVAS 3D SCENE (With 3D Character Zoom & Shaders)     */}
       {/* ========================================================================= */}
@@ -110,14 +129,14 @@ export function App() {
       {/* 3. FOREGROUND EDITORIAL CONTENT (Revealed cleanly during burn wave)       */}
       {/* ========================================================================= */}
       <div
-        className="transition-opacity duration-300"
+        className="transition-opacity duration-300 landscape-cinema-content"
         style={{
           opacity: isBurnStarted ? 1 : 0,
           pointerEvents: isExploded ? 'auto' : 'none',
         }}
       >
         {/* Top Navbar with Dark Black Gradient Backdrop */}
-        <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-[#050508]/85 via-[#050508]/40 to-transparent border-none max-md:h-14 max-md:px-3.5 max-md:py-0 px-4 sm:px-10 py-3.5 sm:py-6 flex items-center justify-between pointer-events-auto select-none">
+        <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-[#050508]/85 via-[#050508]/40 to-transparent border-none px-6 sm:px-10 py-4 sm:py-6 flex items-center justify-between pointer-events-auto select-none">
           <div className="flex items-center gap-2 sm:gap-4 md:gap-6 flex-shrink-0 select-none">
             <a
               href="#section-01"
@@ -132,7 +151,7 @@ export function App() {
                 href={siteConfig.promoBanner.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden md:inline-flex items-center gap-3 px-4 py-2 bg-[#09080e]/90 hover:bg-[#120d16]/95 backdrop-blur-md border border-amber-400/40 hover:border-[#FFB800] shadow-[0_0_15px_rgba(255,184,0,0.12)] hover:shadow-[0_0_24px_rgba(230,30,50,0.4),0_0_16px_rgba(255,184,0,0.35)] transition-all duration-300 select-none cursor-pointer group"
+                className="hidden sm:inline-flex items-center gap-3 px-4 py-2 bg-[#09080e]/90 hover:bg-[#120d16]/95 backdrop-blur-md border border-amber-400/40 hover:border-[#FFB800] shadow-[0_0_15px_rgba(255,184,0,0.12)] hover:shadow-[0_0_24px_rgba(230,30,50,0.4),0_0_16px_rgba(255,184,0,0.35)] transition-all duration-300 select-none cursor-pointer group"
                 style={{
                   clipPath: 'polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%)',
                 }}
@@ -166,7 +185,7 @@ export function App() {
           </div>
 
           {/* Awwwards Stationary Top Nav Links: Behind the Scene, Works, Who Are We? */}
-          <nav className="flex items-center max-md:gap-1.5 gap-2 sm:gap-6 flex-shrink-0 select-none whitespace-nowrap">
+          <nav className="flex items-center gap-3 sm:gap-6 flex-shrink-0 select-none whitespace-nowrap">
             <RollingNavButton
               label="BEHIND THE SCENE"
               accentColor="#FF1E38"

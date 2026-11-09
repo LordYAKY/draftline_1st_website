@@ -185,7 +185,7 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 max-md:w-[86vw] max-md:max-h-[72dvh] max-md:my-auto max-md:p-5 overflow-y-auto w-[94vw] max-w-5xl max-h-[88vh] bg-[#07070D] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.95)] rounded-2xl overflow-hidden group select-none will-change-transform"
+        className="relative z-10 landscape-cinema-modal w-[94vw] max-w-5xl max-h-[85vh] overflow-y-auto bg-[#07070D] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.95)] rounded-2xl overflow-hidden group select-none will-change-transform"
       >
         {/* 16:9 Full-Bleed Edge-to-Edge Video Viewport */}
         <div className="relative w-full aspect-video bg-black overflow-hidden select-none">

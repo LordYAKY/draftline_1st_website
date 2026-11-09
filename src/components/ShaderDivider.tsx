@@ -301,7 +301,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       {/* 100% Transparent WebGL Canvas centered over the seam */}
       <canvas
         ref={canvasRef}
-        className="absolute -top-10 max-md:-top-2.5 left-0 right-0 w-full h-20 max-md:h-5 pointer-events-none bg-transparent"
+        className="absolute -top-10 left-0 right-0 w-full h-20 pointer-events-none bg-transparent"
         style={{ background: 'transparent' }}
       />
     </div>

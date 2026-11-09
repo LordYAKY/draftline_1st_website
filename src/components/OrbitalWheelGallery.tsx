@@ -802,9 +802,9 @@ function SingleWheelScene({
 
       {/* 21 Wheel Cards + Center Core Orb Particle System */}
       <group
-        position={isMobile ? [0, -0.52, 0] : [1.48, 0.34, 0]}
+        position={[1.48, 0.34, 0]}
         rotation={[0, 0, -0.18]}
-        scale={isMobile ? 0.50 : 1.0}
+        scale={1.0}
       >
         {/* 3D GPU Particle Vortex at 3D center of the ring (renderOrder={9300}) */}
         <InkEmberVortex
@@ -918,7 +918,7 @@ function WheelImageLightbox({
         onMouseLeave={handleMouseLeave}
         onClick={(e) => e.stopPropagation()}
         style={tiltStyle}
-        className="relative z-10 max-md:w-[86vw] max-md:max-h-[72dvh] max-md:my-auto max-md:p-5 overflow-y-auto w-[94vw] max-w-4xl max-h-[88vh] bg-[#07070D] border border-white/10 shadow-[0_25px_90px_rgba(0,0,0,0.95)] rounded-2xl overflow-hidden group select-none will-change-transform"
+        className="relative z-10 landscape-cinema-modal w-[94vw] max-w-4xl max-h-[85vh] overflow-y-auto bg-[#07070D] border border-white/10 shadow-[0_25px_90px_rgba(0,0,0,0.95)] rounded-2xl overflow-hidden group select-none will-change-transform"
       >
         {/* Soft Diagonal Glass Sheen Sweeping Across Surface */}
         <div
@@ -946,7 +946,7 @@ function WheelImageLightbox({
           {/* Smooth Dark Gradient Fade Over Bottom of Artwork */}
           <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/70 to-transparent pt-28 pb-6 px-6 sm:px-8 flex flex-col justify-end">
             <div className="flex flex-wrap items-baseline gap-3">
-              <h3 className="font-shoulders font-black text-2xl sm:text-4xl max-md:text-2xl text-white tracking-wider uppercase drop-shadow-lg">
+              <h3 className="font-shoulders font-black text-2xl sm:text-4xl text-white tracking-wider uppercase drop-shadow-lg">
                 {card.title}
               </h3>
             </div>

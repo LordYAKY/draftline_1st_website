@@ -21,7 +21,7 @@ export const RollingNavButton: React.FC<RollingNavButtonProps> = ({
       {/* Button Text (100% Stationary - Zero Position Shifting) */}
       {isBurning ? (
         <span
-          className="relative z-10 block font-outfit font-black text-[10px] sm:text-base max-md:tracking-wider tracking-widest uppercase animate-fire-text select-none py-0.5 whitespace-nowrap"
+          className="relative z-10 block font-outfit font-black text-sm sm:text-base tracking-widest uppercase animate-fire-text select-none py-0.5 whitespace-nowrap"
           style={{
             WebkitBackgroundClip: 'text',
             backgroundClip: 'text',
@@ -36,7 +36,7 @@ export const RollingNavButton: React.FC<RollingNavButtonProps> = ({
         </span>
       ) : (
         <span
-          className="relative z-10 block font-outfit font-black text-[10px] sm:text-base max-md:tracking-wider tracking-widest uppercase text-white/90 group-hover:text-white transition-colors duration-200 select-none py-0.5 whitespace-nowrap"
+          className="relative z-10 block font-outfit font-black text-sm sm:text-base tracking-widest uppercase text-white/90 group-hover:text-white transition-colors duration-200 select-none py-0.5 whitespace-nowrap"
           style={{
             textShadow: '0 2px 10px rgba(0,0,0,0.9)',
           }}

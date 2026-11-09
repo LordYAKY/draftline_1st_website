@@ -54,7 +54,7 @@ export const Logo3D: React.FC = () => {
     >
       {/* 3D Wave Typography: DRAFTLINE with 100% Transparent Background & Pure CSS Text-Shadow */}
       <div
-        className="relative flex items-center font-shoulders font-black text-xl sm:text-3xl md:text-4xl tracking-wider uppercase text-white py-1 bg-transparent whitespace-nowrap select-none"
+        className="relative flex items-center font-shoulders font-black text-3xl sm:text-4xl tracking-wider uppercase text-white py-1 bg-transparent whitespace-nowrap select-none"
         style={{ transformStyle: 'preserve-3d', background: 'transparent' }}
       >
         {letters.map((char, i) => (

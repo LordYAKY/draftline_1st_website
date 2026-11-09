@@ -105,3 +105,34 @@ html.lenis, html.lenis body {
   background-size: 100% 220% !important;
   animation: fire-text-thermal 2.8s ease-in-out infinite !important;
 }
+
+
+/* --------------------------------------------------------------------------- */
+/* Landscape Cinema Scaling for Horizontal Mobile Viewports (height <= 520px) */
+/* --------------------------------------------------------------------------- */
+@media (max-height: 520px) and (orientation: landscape) {
+  .landscape-cinema-content,
+  .landscape-cinema-modal {
+    zoom: 0.52;
+  }
+}
+
+/* Force 90deg rotation lock bypass for portrait mobile devices */
+.force-landscape-wrapper {
+  position: fixed !important;
+  top: 0 !important;
+  left: 100vw !important;
+  width: 100dvh !important;
+  height: 100dvw !important;
+  transform: rotate(90deg) !important;
+  transform-origin: top left !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  z-index: 50 !important;
+}
+
+.force-landscape-wrapper .landscape-cinema-content,
+.force-landscape-wrapper .landscape-cinema-modal {
+  zoom: 0.52;
+}

@@ -115,10 +115,10 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 max-md:w-[86vw] max-md:max-h-[72dvh] max-md:my-auto max-md:p-5 overflow-y-auto w-[94vw] max-w-4xl max-h-[88vh] overscroll-contain bg-[#07070D] border border-white/10 rounded-2xl shadow-[0_25px_90px_rgba(0,0,0,0.95)] scrollbar-thin scrollbar-thumb-white/20 select-none will-change-transform flex flex-col"
+        className="relative z-10 landscape-cinema-modal w-[94vw] max-w-4xl max-h-[85vh] overflow-y-auto overscroll-contain bg-[#07070D] border border-white/10 rounded-2xl shadow-[0_25px_90px_rgba(0,0,0,0.95)] scrollbar-thin scrollbar-thumb-white/20 select-none will-change-transform flex flex-col"
       >
         {/* 1. Full-Bleed Top Visual Banner (h-64 w-full relative overflow-hidden) */}
-        <div className="relative h-64 sm:h-72 max-md:h-36 w-full overflow-hidden shrink-0 select-none bg-black">
+        <div className="relative h-64 sm:h-72 w-full overflow-hidden shrink-0 select-none bg-black">
           <img
             src={about.bannerImage}
             alt={about.title}
@@ -136,7 +136,7 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
 
           {/* Dark Gradient Overlay with Title and Brush Subtitle */}
           <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#07070D] via-[#07070D]/85 to-transparent pt-24 pb-6 px-6 sm:px-10 flex flex-col justify-end">
-            <h2 className="font-shoulders font-black text-4xl sm:text-6xl max-md:text-2xl text-white tracking-wide uppercase drop-shadow-lg">
+            <h2 className="font-shoulders font-black text-4xl sm:text-6xl text-white tracking-wide uppercase drop-shadow-lg">
               {about.title}
             </h2>
             <div className="brush-text text-2xl sm:text-3xl text-[#FF1E38] tracking-wide mt-1">
