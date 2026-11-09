@@ -5,6 +5,9 @@
 // below. 100% of the website dynamically reads from this file.
 // ============================================================================
 
+declare const __PUBLIC_PANEL_IMAGES__: string[];
+declare const __PUBLIC_WHEEL_IMAGES__: string[];
+
 export interface WheelItemConfig {
   id: string | number;
   title: string;
@@ -93,44 +96,13 @@ export interface SiteConfig {
 }
 
 // ----------------------------------------------------------------------------
-// AUTOMATIC FOLDER SCANNERS (Vite Glob Import)
-// Matches all extensions (.png, .PNG, .jpg, .JPG, .jpeg, .JPEG, .webp, .WEBP, .avif, .AVIF)
+// SCANNED PUBLIC MEDIA ASSETS (Injected at build time by vite.config.ts)
 // ----------------------------------------------------------------------------
-const rawWheelFiles = ((import.meta as any).glob
-  ? (import.meta as any).glob('/public/wheel/*.*', {
-      eager: true,
-      query: '?url',
-      import: 'default',
-    })
-  : {}) as Record<string, unknown>;
+export const CUSTOM_WHEEL_URLS: string[] =
+  typeof __PUBLIC_WHEEL_IMAGES__ !== 'undefined' ? __PUBLIC_WHEEL_IMAGES__ : [];
 
-const rawPanelFiles = ((import.meta as any).glob
-  ? (import.meta as any).glob('/public/panels/*.*', {
-      eager: true,
-      query: '?url',
-      import: 'default',
-    })
-  : {}) as Record<string, unknown>;
-
-const normalizePublicUrl = (keyPath: string): string => {
-  // Strip '/public/' prefix so browser requests clean root '/wheel/...' and '/panels/...'
-  const cleanPath = keyPath.replace(/^\/public\//, '/');
-  return encodeURI(cleanPath);
-};
-
-const isImageFile = (keyPath: string): boolean => {
-  return !keyPath.endsWith('.gitkeep') && /\.(png|jpe?g|webp|avif|gif)$/i.test(keyPath);
-};
-
-export const CUSTOM_WHEEL_URLS: string[] = Object.keys(rawWheelFiles)
-  .filter(isImageFile)
-  .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
-  .map(normalizePublicUrl);
-
-export const CUSTOM_PANEL_URLS: string[] = Object.keys(rawPanelFiles)
-  .filter(isImageFile)
-  .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
-  .map(normalizePublicUrl);
+export const CUSTOM_PANEL_URLS: string[] =
+  typeof __PUBLIC_PANEL_IMAGES__ !== 'undefined' ? __PUBLIC_PANEL_IMAGES__ : [];
 
 // ----------------------------------------------------------------------------
 // YOUTUBE EMBED HELPER
@@ -152,6 +124,34 @@ export function getYoutubeEmbedUrl(url: string | undefined | null): string | nul
   }
   return null;
 }
+
+const defaultWheelAccents = [
+  '#FF1E38',
+  '#FF6B00',
+  '#FFB800',
+  '#00E5FF',
+  '#00F59B',
+  '#A855F7',
+  '#38BDF8',
+];
+
+// Build 21 wheel items strictly from __PUBLIC_WHEEL_IMAGES__
+export const INITIAL_WHEEL_ITEMS: WheelItemConfig[] = Array.from({ length: 21 }, (_, i) => {
+  const wheelUrls =
+    typeof __PUBLIC_WHEEL_IMAGES__ !== 'undefined' && __PUBLIC_WHEEL_IMAGES__.length > 0
+      ? __PUBLIC_WHEEL_IMAGES__
+      : CUSTOM_WHEEL_URLS;
+  const imgUrl = wheelUrls.length > 0 ? wheelUrls[i % wheelUrls.length] : '';
+  const filename = imgUrl.split('/').pop()?.split('.')[0] || `Artwork #${(i % Math.max(1, wheelUrls.length)) + 1}`;
+  const cleanTitle = decodeURIComponent(filename).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  return {
+    id: `stage-${String(i + 1).padStart(2, '0')}`,
+    title: cleanTitle || `Stage ${i + 1}`,
+    description: 'Production visual from /wheel/ archive.',
+    image: imgUrl,
+    accentColor: defaultWheelAccents[i % defaultWheelAccents.length],
+  };
+});
 
 // ----------------------------------------------------------------------------
 // MASTER SITE CONFIGURATION
@@ -177,7 +177,7 @@ export const siteConfig: SiteConfig = {
   // 2. NAVBAR & SHOWREEL POPUP
   navbar: {
     showreelTitle: 'DRAFTLINE STUDIO SHOWREEL',
-    // Paste any YouTube link here (e.g. 'https://www.youtube.com/watch?v=dQw4w9WgXcQ') to play YouTube in the Showreel popup!
+    // Paste any YouTube link here to play YouTube in the Showreel popup!
     // Leave empty to play the high-res MP4 fallback below.
     showreelYoutubeUrl: '',
     showreelFallbackVideoUrl:
@@ -199,116 +199,7 @@ export const siteConfig: SiteConfig = {
     brushSubtitle: 'Pure Energy',
     description:
       'Every frame, every cut, every character crafted to make your audience feel the impact.',
-    wheelItems: [
-      {
-        id: 'stage-01',
-        title: 'Raw Keyframe Sketch',
-        description:
-          'Rough pencil action frames drawn by our lead animator before clean-up, locking in character weight and explosive motion.',
-        accentColor: '#FF1E38',
-        image:
-          'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=600&q=75',
-      },
-      {
-        id: 'stage-02',
-        title: 'Storyboard Beat',
-        description:
-          'Director thumbnail sequence mapping camera angles and beat-by-beat tempo for the opening sword duel.',
-        accentColor: '#FF6B00',
-        image:
-          'https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=600&q=75',
-      },
-      {
-        id: 'stage-03',
-        title: 'Character Model Sheet',
-        description:
-          'Official turnaround blueprints and facial expressions to keep the hero on-model across all 24 episodes.',
-        accentColor: '#FFB800',
-        image:
-          'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=600&q=75',
-      },
-      {
-        id: 'stage-04',
-        title: '3D Camera Layout',
-        description:
-          'Blocking virtual anamorphic lenses and multiplane background parallax before hand-drawn animation begins.',
-        accentColor: '#00E5FF',
-        image:
-          'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=75',
-      },
-      {
-        id: 'stage-05',
-        title: 'FX & Smoke Simulation',
-        description:
-          'Hand-crafted 2D fluid shockwaves and debris bursts drawn frame-by-frame for peak combat impact.',
-        accentColor: '#00F59B',
-        image:
-          'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=600&q=75',
-      },
-      {
-        id: 'stage-06',
-        title: 'Lighting & Color Script',
-        description:
-          'Testing neon rain reflections and dramatic night illumination palettes for the downtown chase scene.',
-        accentColor: '#A855F7',
-        image:
-          'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=600&q=75',
-      },
-      {
-        id: 'stage-07',
-        title: 'Cel-Shader Pass',
-        description:
-          'Custom GLSL toon shader giving our 3D background mechs the warm, tactile texture of gouache and ink.',
-        accentColor: '#38BDF8',
-        image:
-          'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=600&q=75',
-      },
-      {
-        id: 'stage-08',
-        title: 'Mecha Kinematics',
-        description:
-          'Articulating heavy titanium hydraulics and compression joints so every mecha punch feels massive.',
-        accentColor: '#E61E32',
-        image:
-          'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=600&q=75',
-      },
-      {
-        id: 'stage-09',
-        title: 'Optical Composite Pass',
-        description:
-          'Adding 35mm anamorphic lens flares, subtle halation bloom, and real film grain to the final master render.',
-        accentColor: '#FF8C00',
-        image:
-          'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=600&q=75',
-      },
-      {
-        id: 'stage-10',
-        title: 'Sound Design & Foley',
-        description:
-          'Layering custom sub-bass sweeps with real samurai sword clangs recorded in our Tokyo foley stage.',
-        accentColor: '#10B981',
-        image:
-          'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=600&q=75',
-      },
-      {
-        id: 'stage-11',
-        title: 'Voice Acting Track',
-        description:
-          'Raw studio ADR session capturing the intense emotional scream for the climactic Episode 12 showdown.',
-        accentColor: '#EC4899',
-        image:
-          'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=600&q=75',
-      },
-      {
-        id: 'stage-12',
-        title: 'Master 4K Delivery',
-        description:
-          'Final theatrical Dolby Vision color grade and Atmos surround sound pass ready for worldwide premiere.',
-        accentColor: '#6366F1',
-        image:
-          'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=600&q=75',
-      },
-    ],
+    wheelItems: INITIAL_WHEEL_ITEMS,
   },
 
   // 5. STREAMING SECTION (Section 3 — Unlimited Series/Works)
@@ -331,7 +222,7 @@ export const siteConfig: SiteConfig = {
         color: '#FF1E38',
         previewImage:
           'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=1280&q=80',
-        trailerYoutubeUrl: '', // Paste YouTube URL here to play YouTube inside the popup
+        trailerYoutubeUrl: '',
         trailerFallbackVideoUrl:
           'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
       },
@@ -472,62 +363,47 @@ export const siteConfig: SiteConfig = {
     ctaButtonText: 'Start a Project',
   },
 
-  // 8. BACKGROUND WALL (Endless Scrolling Manga Wall)
+  // 8. BACKGROUND WALL (Endless Scrolling Manga Wall strictly from __PUBLIC_PANEL_IMAGES__)
   backgroundWall: {
-    fallbackPanels: [
-      'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=600&q=75',
-      'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=600&q=75',
-      'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=75',
-      'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=600&q=75',
-      'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=600&q=75',
-      'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=600&q=75',
-      'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=600&q=75',
-      'https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=600&q=75',
-      'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=600&q=75',
-      'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=600&q=75',
-      'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=600&q=75',
-      'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=600&q=75',
-    ],
+    fallbackPanels:
+      typeof __PUBLIC_PANEL_IMAGES__ !== 'undefined' && __PUBLIC_PANEL_IMAGES__.length > 0
+        ? __PUBLIC_PANEL_IMAGES__
+        : CUSTOM_PANEL_URLS,
   },
 };
 
 // ----------------------------------------------------------------------------
-// WHEEL ITEMS RESOLVER (Merged with /public/wheel/*)
+// WHEEL ITEMS RESOLVER (Strictly from __PUBLIC_WHEEL_IMAGES__)
 // ----------------------------------------------------------------------------
 export function getResolvedWheelItems(): WheelItemConfig[] {
-  if (CUSTOM_WHEEL_URLS.length === 0) {
-    return siteConfig.bigScreenSection.wheelItems;
-  }
+  const wheelUrls =
+    typeof __PUBLIC_WHEEL_IMAGES__ !== 'undefined' && __PUBLIC_WHEEL_IMAGES__.length > 0
+      ? __PUBLIC_WHEEL_IMAGES__
+      : CUSTOM_WHEEL_URLS;
 
-  const defaultAccents = [
-    '#FF1E38',
-    '#FF6B00',
-    '#FFB800',
-    '#00E5FF',
-    '#00F59B',
-    '#A855F7',
-    '#38BDF8',
-  ];
-
-  return CUSTOM_WHEEL_URLS.map((url, i) => {
-    const filename = url.split('/').pop()?.split('.')[0] || `Artwork #${i + 1}`;
-    const cleanTitle = filename.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  return Array.from({ length: 21 }, (_, i) => {
+    const imgUrl = wheelUrls.length > 0 ? wheelUrls[i % wheelUrls.length] : '';
+    const filename = imgUrl.split('/').pop()?.split('.')[0] || `Artwork #${(i % Math.max(1, wheelUrls.length)) + 1}`;
+    const cleanTitle = decodeURIComponent(filename).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     return {
       id: `custom-wheel-${i}`,
-      title: cleanTitle,
+      title: cleanTitle || `Artwork #${i + 1}`,
       description: 'Production visual from /wheel/ archive.',
-      image: url,
-      accentColor: defaultAccents[i % defaultAccents.length],
+      image: imgUrl,
+      accentColor: defaultWheelAccents[i % defaultWheelAccents.length],
     };
   });
 }
 
 // ----------------------------------------------------------------------------
-// BACKGROUND WALL RESOLVER (Merged with /public/panels/*)
+// BACKGROUND WALL RESOLVER (Strictly from __PUBLIC_PANEL_IMAGES__)
 // ----------------------------------------------------------------------------
 export function getResolvedBackgroundPanels(): string[] {
+  if (typeof __PUBLIC_PANEL_IMAGES__ !== 'undefined' && __PUBLIC_PANEL_IMAGES__.length > 0) {
+    return __PUBLIC_PANEL_IMAGES__;
+  }
   if (CUSTOM_PANEL_URLS.length > 0) {
     return CUSTOM_PANEL_URLS;
   }
-  return siteConfig.backgroundWall.fallbackPanels;
+  return [];
 }

@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { GLOBAL_TEXTURE_CACHE } from '../utils/assetCache';
 import { getResolvedBackgroundPanels, CUSTOM_PANEL_URLS } from '../config/siteConfig';
 
+declare const __PUBLIC_PANEL_IMAGES__: string[];
+
 // ---------------------------------------------------------------------------
 // Customizable Panel Media Config Array
 // Drop between 8 and 50 custom .jpg / .png / .mp4 files from /panels/ here:
@@ -120,8 +122,11 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
   glRef.current = gl;
 
   return useMemo(() => {
-    // 1. Dynamic Background Panels from siteConfig & /public/panels/
-    const panelUrls = CUSTOM_PANEL_URLS.length > 0 ? CUSTOM_PANEL_URLS : getResolvedBackgroundPanels();
+    // 1. Dynamic Background Panels strictly from __PUBLIC_PANEL_IMAGES__
+    const panelUrls =
+      typeof __PUBLIC_PANEL_IMAGES__ !== 'undefined' && __PUBLIC_PANEL_IMAGES__.length > 0
+        ? __PUBLIC_PANEL_IMAGES__
+        : (CUSTOM_PANEL_URLS.length > 0 ? CUSTOM_PANEL_URLS : getResolvedBackgroundPanels());
 
     const canvas = document.createElement('canvas');
     const canvasSize = isMobile ? 1024 : 2048;
@@ -210,7 +215,11 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
       ctx.fillRect(0, 0, canvasSize, canvasSize);
 
       MANGA_BENTO_SLOTS.forEach((slot, sIdx) => {
-        const targetImg = loadedImages[sIdx % loadedImages.length];
+        // Build Background Manga Wall strictly from __PUBLIC_PANEL_IMAGES__
+        const imgUrl = panelUrls.length > 0 ? panelUrls[sIdx % panelUrls.length] : '';
+        const targetImg =
+          loadedImages.find((img) => img.src.includes(imgUrl) || img.getAttribute('src') === imgUrl) ||
+          loadedImages[sIdx % loadedImages.length];
         if (targetImg) {
           drawImageCover(ctx, targetImg, slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
 

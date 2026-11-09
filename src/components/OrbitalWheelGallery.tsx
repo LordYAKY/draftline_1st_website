@@ -47,8 +47,7 @@ export interface FloatingCardData {
   isBlank?: boolean;
 }
 
-// Dynamically read wheel items from siteConfig (and any images placed in /public/wheel/)
-const resolvedWheelStages = getResolvedWheelItems();
+declare const __PUBLIC_WHEEL_IMAGES__: string[];
 
 export const VISIBLE_SLOTS = 21;
 export const TOTAL_CARDS = 21;
@@ -63,31 +62,23 @@ const defaultWheelAccents = [
   '#38BDF8',
 ];
 
+// Build the 21 wheel items strictly from __PUBLIC_WHEEL_IMAGES__
 export const WHEEL_ITEMS: FloatingCardData[] = Array.from(
   { length: TOTAL_CARDS },
   (_, i) => {
-    // When custom images exist in /public/wheel/, cycle through them across all 21 slots
-    if (CUSTOM_WHEEL_URLS.length > 0) {
-      const customUrl = CUSTOM_WHEEL_URLS[i % CUSTOM_WHEEL_URLS.length];
-      const filename = customUrl.split('/').pop()?.split('.')[0] || `Artwork #${(i % CUSTOM_WHEEL_URLS.length) + 1}`;
-      const cleanTitle = filename.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-      return {
-        id: i,
-        title: cleanTitle,
-        description: 'Production visual from /wheel/ archive.',
-        accent: defaultWheelAccents[i % defaultWheelAccents.length],
-        image: customUrl,
-        isBlank: false,
-      };
-    }
-
-    const base = resolvedWheelStages[i % resolvedWheelStages.length];
+    const wheelUrls =
+      typeof __PUBLIC_WHEEL_IMAGES__ !== 'undefined' && __PUBLIC_WHEEL_IMAGES__.length > 0
+        ? __PUBLIC_WHEEL_IMAGES__
+        : CUSTOM_WHEEL_URLS;
+    const imgUrl = wheelUrls.length > 0 ? wheelUrls[i % wheelUrls.length] : '';
+    const filename = imgUrl.split('/').pop()?.split('.')[0] || `Artwork #${(i % Math.max(1, wheelUrls.length)) + 1}`;
+    const cleanTitle = decodeURIComponent(filename).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     return {
       id: i,
-      title: base.title,
-      description: base.description,
-      accent: base.accentColor,
-      image: base.image,
+      title: cleanTitle || `Artwork #${i + 1}`,
+      description: 'Production visual from /wheel/ archive.',
+      accent: defaultWheelAccents[i % defaultWheelAccents.length],
+      image: imgUrl,
       isBlank: false,
     };
   }
@@ -1092,5 +1083,7 @@ export const OrbitalWheelGallery: React.FC = () => {
     </div>
   );
 };
+
+export const Section2Wheel = OrbitalWheelGallery;
 
 export default OrbitalWheelGallery;
