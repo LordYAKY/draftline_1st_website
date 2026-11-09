@@ -1,0 +1,1029 @@
+import React, { useRef, useState, useEffect, Suspense, useMemo, Component, ReactNode, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import { X } from 'lucide-react';
+import gsap from 'gsap';
+import { GLOBAL_TEXTURE_CACHE, createFallbackTexture } from '../utils/assetCache';
+import { getResolvedWheelItems } from '../config/siteConfig';
+import { PopupWebGLBackdrop, usePopup3DTilt } from './PopupWebGLBackdrop';
+
+interface ErrorBoundaryProps {
+  children: ReactNode;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+}
+
+class SafeCanvasBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  constructor(props: ErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(err: any) {
+    console.warn('Single Wheel Canvas caught error:', err);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return null;
+    }
+    return this.props.children;
+  }
+}
+
+export interface FloatingCardData {
+  id: number;
+  title: string;
+  description: string;
+  image: string;
+  accent: string;
+}
+
+// Dynamically read wheel items from siteConfig (and any images placed in /public/wheel/)
+const resolvedWheelStages = getResolvedWheelItems();
+
+export const VISIBLE_SLOTS = 21;
+export const TOTAL_CARDS = Math.max(resolvedWheelStages.length * 2, 36);
+
+export const WHEEL_ITEMS: FloatingCardData[] = Array.from(
+  { length: TOTAL_CARDS },
+  (_, i) => {
+    const base = resolvedWheelStages[i % resolvedWheelStages.length];
+    return {
+      id: i,
+      title: base.title,
+      description: base.description,
+      accent: base.accentColor,
+      image: base.image,
+    };
+  }
+);
+
+export const CARDS_DATA = WHEEL_ITEMS;
+
+// =============================================================================
+// 3D FILM-STRIP INERTIA BEND & CURSOR 3D SWELL VERTEX SHADER
+// =============================================================================
+const CARD_VERTEX_SHADER = `
+  uniform float uTime;
+  uniform float uHover;
+  uniform float uWheelVelocity;
+  uniform vec2 uMouseUv;
+  varying vec2 vUv;
+  varying vec3 vViewPos;
+  varying float vCursorDist;
+
+  void main() {
+    vUv = uv;
+    vec3 pos = position;
+
+    // 1. Subtle 3D curved glass lens profile:
+    float arch = sin(uv.x * 3.14159) * sin(uv.y * 3.14159) * 0.055;
+
+    // 2. 3D Film-Strip Inertia Curl when scrolling the wheel:
+    float inertia = sin(uv.y * 3.14159) * (uv.x - 0.5) * uWheelVelocity * 1.8;
+    float flutter = sin(uv.x * 5.0 + uTime * 6.0) * abs(uWheelVelocity) * 0.12;
+
+    // 3. Localized 3D Magnetic Bulge right under the mouse cursor (uMouseUv):
+    float dist = distance(uv, uMouseUv);
+    vCursorDist = dist;
+    float cursorBulge = exp(-dist * dist * 10.0) * uHover * 0.11;
+
+    // 4. 3D Tilt toward cursor on hover:
+    float tiltX = (uv.x - uMouseUv.x) * uHover * -0.06;
+    float tiltY = (uv.y - uMouseUv.y) * uHover * -0.06;
+
+    pos.z += arch + inertia + flutter + cursorBulge + tiltX + tiltY;
+
+    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+    vViewPos = -mvPosition.xyz;
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`;
+
+// =============================================================================
+// LIQUID CURSOR RIPPLE, HOLOGRAPHIC FOIL GLINT & WINDOW PARALLAX FRAGMENT SHADER
+// =============================================================================
+const CARD_FRAGMENT_SHADER = `
+  precision highp float;
+  uniform sampler2D uTex;
+  uniform float uTime;
+  uniform float uHover;
+  uniform float uWheelVelocity;
+  uniform float uDepthNorm; // 0.0 (deep back) to 1.0 (closest front)
+  uniform float uOpacity;
+  uniform vec2 uMouseUv;
+  uniform vec3 uAccentColor;
+  varying vec2 vUv;
+  varying vec3 vViewPos;
+  varying float vCursorDist;
+
+  void main() {
+    // 1. 3D Interior Window Parallax (zooms 5% & shifts based on 3D view angle & cursor):
+    vec2 parallaxOffset = (uMouseUv - 0.5) * uHover * 0.035;
+    vec2 uv = (vUv - 0.5) * (1.0 - 0.06 * uHover) + 0.5 + parallaxOffset;
+
+    // 2. Interactive Liquid Ripple radiating from cursor position:
+    vec2 toCursor = uv - uMouseUv;
+    float d = length(toCursor);
+    float ripple = sin(d * 32.0 - uTime * 9.0) * exp(-d * 6.5) * uHover * 0.018;
+    uv += normalize(toCursor + 0.0001) * ripple;
+
+    // 3. Motion + Hover RGB Chromatic Dispersion & Back-Arc Depth-of-Field Softness:
+    float chromaShift = (abs(uWheelVelocity) * 0.04 + uHover * 0.004 + (1.0 - uDepthNorm) * 0.003);
+    float dofOffset = (1.0 - smoothstep(0.3, 0.85, uDepthNorm)) * 0.0045;
+
+    vec3 col;
+    col.r = texture2D(uTex, uv + vec2(chromaShift + dofOffset, 0.0)).r;
+    col.g = texture2D(uTex, uv + vec2(0.0, dofOffset)).g;
+    col.b = texture2D(uTex, uv - vec2(chromaShift, dofOffset)).b;
+
+    // 4. Holographic Specular Foil Sweep following the cursor:
+    float sheenBand = smoothstep(0.28, 0.0, abs((vUv.x + vUv.y * 0.6) - (uMouseUv.x + uMouseUv.y * 0.6)));
+    vec3 foilColor = mix(vec3(1.0, 0.9, 0.8), uAccentColor, 0.5);
+    col += foilColor * sheenBand * uHover * 0.28;
+
+    // 5. Atmospheric depth tint for cards on the deep back arc (solid opaque):
+    col = mix(vec3(0.08, 0.05, 0.06), col, smoothstep(0.0, 1.0, uDepthNorm * 0.8 + 0.2));
+
+    // 6. Crisp glowing edge frame that tracks the cursor proximity:
+    vec2 edgeDist = min(vUv, 1.0 - vUv);
+    float borderMask = smoothstep(0.022, 0.006, min(edgeDist.x, edgeDist.y * 0.6));
+    float cursorEdgeGlow = exp(-d * 2.2) * uHover + 0.35;
+    col = mix(col, mix(uAccentColor, vec3(1.0), uHover * 0.5), borderMask * cursorEdgeGlow);
+
+    // 100% Solid Opaque (Zero See-Through Ghosting!)
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+// =============================================================================
+// MILKY WAY GALAXY VORTEX SHADER (3D Bumped-Out Core + Outward Scroll Wave)
+// =============================================================================
+const VORTEX_VERTEX_SHADER = `
+  attribute vec4 aParams; // [u, v, radialSeed, sizeSeed]
+  uniform float uTime;
+  uniform float uOrbSpin;
+  uniform float uWaveSpread;
+  uniform float uCardHover;
+  uniform float uPixelRatio;
+  varying float vRadiusNorm;
+  varying float vAlpha;
+  varying float vDepthCue;
+  varying float vIsCore;
+
+  void main() {
+    float u = aParams.x;
+    float v = aParams.y;
+    float radialSeed = aParams.z;
+    float sizeSeed = aParams.w;
+
+    // 1. 45% Inner Core + 55% Flat Spiral Disc:
+    float isCoreWave = step(0.55, radialSeed);
+    vIsCore = isCoreWave;
+
+    // 1. Static base radius per particle (NEVER oscillates with uTime!):
+    float baseR;
+    float effR;
+    if (isCoreWave > 0.5) {
+      float coreSeed = (radialSeed - 0.55) / 0.45;
+      baseR = 0.02 + 0.34 * pow(coreSeed, 0.65);
+      float waveOutR = 0.18 + 0.82 * pow(coreSeed, 0.75);
+      effR = mix(baseR, waveOutR, smoothstep(0.0, 1.0, uWaveSpread));
+    } else {
+      float discSeed = radialSeed / 0.55;
+      baseR = 0.16 + 0.84 * pow(discSeed, 0.78);
+      effR = baseR; // 100% steady — NO sin(uTime) back-and-forth wave!
+    }
+
+    // 2. Pure unidirectional rotation: multiply uOrbSpin ONLY by static baseR so theta NEVER rocks back and forth!
+    float armOffset = floor(sizeSeed * 2.0) * 3.14159;
+    float spiralAngle = u * 6.28318 + armOffset - log(baseR + 0.08) * 2.2;
+    float theta = spiralAngle + uOrbSpin * mix(1.15, 0.48, baseR);
+
+    // 3. Steady vertical profile (zero time oscillation):
+    float coreBumpHeight = exp(-baseR * baseR * 12.0) * 0.32;
+    float flatDiscHeight = 0.065 * (1.0 - effR * 0.4);
+    float totalThickness = coreBumpHeight + flatDiscHeight;
+
+    float verticalDist = (v - 0.5) * 2.0;
+    float discY = verticalDist * abs(verticalDist) * totalThickness;
+
+    // 4. Spread across inner wheel oval:
+    float discX = sin(theta) * effR * 1.76;
+    float discZ = cos(theta) * effR * 1.44;
+
+    // 5. Tilt along the wheel's exact 0.3805 rad inclination:
+    float inc = 0.3805;
+    vec3 pos;
+    pos.x = discX;
+    pos.y = discY * cos(inc) - discZ * sin(inc);
+    pos.z = discY * sin(inc) + discZ * cos(inc);
+
+    vRadiusNorm = clamp(effR, 0.0, 1.0);
+    vDepthCue = clamp((discZ / 1.44) * 0.5 + 0.5, 0.0, 1.0);
+
+    // Spiral arm brightness modulation + smooth outer edge fade:
+    float armDensity = 0.72 + 0.28 * cos(u * 12.566);
+    float outerFade = smoothstep(1.04, 0.72, effR);
+    float coreBoost = mix(0.68, 0.92, isCoreWave * (1.0 - effR));
+    vAlpha = armDensity * outerFade * coreBoost;
+
+    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+
+    float depthScale = mix(0.68, 1.28, vDepthCue);
+    float ptSize = mix(58.0, 24.0, vRadiusNorm) * (0.55 + sizeSeed * 0.75) * depthScale * (1.0 + uCardHover * 0.12);
+    gl_PointSize = ptSize * uPixelRatio * (1.0 / max(-mvPosition.z, 1.0));
+  }
+`;
+
+const VORTEX_FRAGMENT_SHADER = `
+  precision highp float;
+  uniform float uWaveSpread;
+  varying float vRadiusNorm;
+  varying float vAlpha;
+  varying float vDepthCue;
+  varying float vIsCore;
+
+  void main() {
+    float d = length(gl_PointCoord - vec2(0.5));
+    if (d > 0.5) discard;
+
+    float core = smoothstep(0.16, 0.0, d);
+    float halo = exp(-d * d * 9.5) * smoothstep(0.5, 0.02, d);
+
+    // Milky Way color gradient: Warm Cream-Gold Bulge -> Molten Amber Inner Arms -> Deep Crimson Outer Dust:
+    vec3 bulgeGold = vec3(1.0, 0.92, 0.74);
+    vec3 armAmber = vec3(1.0, 0.44, 0.12);
+    vec3 outerCrimson = vec3(0.86, 0.10, 0.22);
+
+    vec3 col = mix(bulgeGold, armAmber, smoothstep(0.0, 0.42, vRadiusNorm));
+    col = mix(col, outerCrimson, smoothstep(0.38, 1.0, vRadiusNorm));
+    col += vec3(1.0, 0.97, 0.90) * core * (0.45 + 0.35 * vIsCore);
+
+    col *= mix(0.62, 1.15, vDepthCue);
+
+    float scrollBrightness = 1.0 + uWaveSpread * 0.38;
+    float scrollAlphaBoost = 1.0 + uWaveSpread * 0.24;
+    col *= scrollBrightness;
+
+    gl_FragColor = vec4(col, (halo * 0.72 + core * 0.52) * vAlpha * scrollAlphaBoost * mix(0.65, 1.0, vDepthCue));
+  }
+`;
+
+function InkEmberVortex({
+  wheelAngleRef,
+  wheelVelocityRef,
+  hoveredCardIndexRef,
+  isMobile = false,
+}: {
+  wheelAngleRef: React.MutableRefObject<number>;
+  wheelVelocityRef: React.MutableRefObject<number>;
+  hoveredCardIndexRef?: React.MutableRefObject<number | null>;
+  isMobile?: boolean;
+}) {
+  const pointsRef = useRef<THREE.Points>(null);
+  const matRef = useRef<THREE.ShaderMaterial>(null);
+
+  const orbSpinRef = useRef(0.0);
+  const waveSpreadRef = useRef(0.0);
+  const cardHoverRef = useRef(0.0);
+  const hoveredThetaRef = useRef(0.0);
+
+  const count = isMobile ? 1500 : 4200;
+
+  const [positions, params] = useMemo(() => {
+    const pos = new Float32Array(count * 3);
+    const par = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = 0;
+      pos[i * 3 + 1] = 0;
+      pos[i * 3 + 2] = 0;
+
+      // aParams: [u, v, radialSeed, sizeSeed]
+      par[i * 4] = Math.random();
+      par[i * 4 + 1] = Math.random();
+      par[i * 4 + 2] = Math.random();
+      par[i * 4 + 3] = Math.random();
+    }
+    return [pos, par];
+  }, [count]);
+
+  const uniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uOrbSpin: { value: 0 },
+      uWaveSpread: { value: 0 },
+      uCardHover: { value: 0 },
+      uHoveredTheta: { value: 0 },
+      uPixelRatio: { value: typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1 },
+    }),
+    []
+  );
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.033);
+    if (matRef.current) {
+      const mat = matRef.current;
+      mat.uniforms.uTime.value = state.clock.elapsedTime;
+
+      const speed = wheelVelocityRef.current;
+      // Slower, calmer rotation speed & much gentler scroll spin coupling:
+      orbSpinRef.current += dt * 0.10 + speed * 0.24;
+
+      const isHoveringPic = hoveredCardIndexRef ? hoveredCardIndexRef.current !== null : false;
+      const targetHover = isHoveringPic ? 1.0 : 0.0;
+      cardHoverRef.current = THREE.MathUtils.lerp(cardHoverRef.current, targetHover, 0.08);
+
+      const finalWheelAngle = wheelAngleRef.current;
+      if (isHoveringPic && hoveredCardIndexRef && hoveredCardIndexRef.current !== null) {
+        const hoveredSlot = hoveredCardIndexRef.current;
+        hoveredThetaRef.current = (hoveredSlot / 21) * Math.PI * 2 + finalWheelAngle;
+      }
+
+      // 3.5x lower scroll sensitivity + slow, non-bouncing 0.022 lerp (glides slowly out and slowly back in):
+      const targetWave = THREE.MathUtils.clamp(Math.abs(speed) * 7.5, 0.0, 0.75);
+      waveSpreadRef.current = THREE.MathUtils.lerp(waveSpreadRef.current, targetWave, 0.022);
+
+      mat.uniforms.uOrbSpin.value = orbSpinRef.current;
+      mat.uniforms.uWaveSpread.value = waveSpreadRef.current;
+      mat.uniforms.uCardHover.value = cardHoverRef.current;
+      mat.uniforms.uHoveredTheta.value = hoveredThetaRef.current;
+      mat.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, 2);
+    }
+  });
+
+  return (
+    <points
+      ref={pointsRef}
+      position={[0, -0.03, -0.7]}
+      renderOrder={9300}
+      raycast={() => null}
+      frustumCulled={false}
+    >
+      <bufferGeometry>
+        <bufferAttribute
+          attach="attributes-position"
+          count={count}
+          array={positions}
+          itemSize={3}
+        />
+        <bufferAttribute
+          attach="attributes-aParams"
+          count={count}
+          array={params}
+          itemSize={4}
+        />
+      </bufferGeometry>
+      <shaderMaterial
+        ref={matRef}
+        vertexShader={VORTEX_VERTEX_SHADER}
+        fragmentShader={VORTEX_FRAGMENT_SHADER}
+        uniforms={uniforms}
+        transparent={true}
+        depthTest={false}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+      />
+    </points>
+  );
+}
+
+// 3D Card Slot with Subdivided 32x32 Plane [0.92, 0.56, 32, 32]
+function SingleWheelSlot({
+  slotIdx,
+  visibleSlots,
+  finalWheelAngle,
+  wheelVelocity,
+  totalItems,
+  onSelect,
+  cardMeshesRef,
+  shaderMatRefs,
+  isMobile = false,
+}: {
+  slotIdx: number;
+  visibleSlots: number;
+  finalWheelAngle: number;
+  wheelVelocity: number;
+  totalItems: number;
+  onSelect: (card: FloatingCardData) => void;
+  cardMeshesRef: React.MutableRefObject<(THREE.Mesh | null)[]>;
+  shaderMatRefs: React.MutableRefObject<(THREE.ShaderMaterial | null)[]>;
+  isMobile?: boolean;
+}) {
+  const meshRef = useRef<THREE.Mesh>(null);
+  const matRef = useRef<THREE.ShaderMaterial>(null);
+  const currentPos = useRef(new THREE.Vector3(0, 0, 0));
+  const currentScale = useRef(1.0);
+
+  const { gl } = useThree();
+
+  // 1. Open 3D Stadium Oval with edge-to-edge cards:
+  const theta = (slotIdx / visibleSlots) * Math.PI * 2 + finalWheelAngle;
+
+  // Wide horizontal sweep:
+  const x = Math.sin(theta) * 2.32;
+  // Open vertical stadium oval: Front Arc (cos > 0) sweeps across the lower half (-0.88),
+  // while Back Arc (cos < 0) arches cleanly ABOVE it (+0.88) so the front cards NEVER block the back cards!
+  const y = -Math.cos(theta) * 0.88;
+  // Deep 3D Z depth (+1.5 front to -2.9 back):
+  const z = Math.cos(theta) * 2.2 - 0.7;
+
+  // Depth normalized: 0.0 (deep back, z = -2.9) to 1.0 (closest front, z = +1.5)
+  const depthNorm = THREE.MathUtils.clamp((z + 2.9) / 4.4, 0.0, 1.0);
+  const baseScale = THREE.MathUtils.mapLinear(z, -2.9, 1.5, 0.46, 1.02);
+  const baseOpacity = 1.0;
+
+  // Seamless item cycling at the far back of the 3D wheel loop (theta = Math.PI)
+  const backAngle = Math.PI;
+  const shiftedTheta = theta - backAngle;
+  const rev = Math.floor(shiftedTheta / (2 * Math.PI));
+  const itemIndex = ((slotIdx + rev * visibleSlots) % totalItems + totalItems) % totalItems;
+  const card = WHEEL_ITEMS[itemIndex];
+
+  // Register mesh and shader material refs for central raycasting and hover driving
+  useEffect(() => {
+    cardMeshesRef.current[slotIdx] = meshRef.current;
+    shaderMatRefs.current[slotIdx] = matRef.current;
+    if (meshRef.current) {
+      meshRef.current.userData = { slotIndex: slotIdx, itemIndex };
+    }
+    return () => {
+      cardMeshesRef.current[slotIdx] = null;
+      shaderMatRefs.current[slotIdx] = null;
+    };
+  }, [slotIdx, itemIndex, cardMeshesRef, shaderMatRefs]);
+
+  // Inside EACH individual Wheel Card component, load its image texture directly
+  useEffect(() => {
+    let active = true;
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin('anonymous');
+    loader.load(card.image, (tex) => {
+      if (!active) return;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      GLOBAL_TEXTURE_CACHE.set(card.image, tex);
+      if (matRef.current) {
+        matRef.current.uniforms.uTex.value = tex;
+        matRef.current.uniformsNeedUpdate = true;
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [card.image]);
+
+  const initialTex = useMemo(() => {
+    return GLOBAL_TEXTURE_CACHE.get(card.image) || createFallbackTexture();
+  }, [card.image]);
+
+  const uniforms = useMemo(
+    () => ({
+      uTex: { value: initialTex },
+      uTime: { value: 0.0 },
+      uHover: { value: 0.0 },
+      uWheelVelocity: { value: 0.0 },
+      uDepthNorm: { value: 0.0 },
+      uOpacity: { value: 1.0 },
+      uMouseUv: { value: new THREE.Vector2(0.5, 0.5) },
+      uTargetMouseUv: { value: new THREE.Vector2(0.5, 0.5) },
+      uAccentColor: { value: new THREE.Color(card.accent) },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.033);
+    const lerpAlpha = 1.0 - Math.exp(-6.0 * dt);
+
+    if (!meshRef.current || !matRef.current) return;
+
+    meshRef.current.userData = { slotIndex: slotIdx, itemIndex };
+
+    // Smoothly lerp uMouseUv toward uTargetMouseUv
+    matRef.current.uniforms.uMouseUv.value.lerp(
+      matRef.current.uniforms.uTargetMouseUv.value,
+      0.12
+    );
+
+    // Position with hover lift
+    const currentHover = matRef.current.uniforms.uHover.value;
+    const hoverLiftZ = z + 0.32 * currentHover;
+    const targetPos = new THREE.Vector3(x, y, hoverLiftZ);
+    currentPos.current.lerp(targetPos, lerpAlpha);
+    meshRef.current.position.copy(currentPos.current);
+
+    // Scale with hover boost
+    const targetScaleVal = baseScale * (1.0 + 0.10 * currentHover);
+    currentScale.current = THREE.MathUtils.damp(currentScale.current, targetScaleVal, 8.0, dt);
+    meshRef.current.scale.setScalar(currentScale.current);
+
+    // Smooth 3D cylindrical turn at the left and right edges of the oval:
+    meshRef.current.rotation.set(0, -Math.sin(theta) * 0.48, 0);
+
+    // 2. Strict Z-Depth renderOrder (whole-card sorting, depthTest={false} prevents any diagonal slicing):
+    meshRef.current.renderOrder =
+      Math.round((z + 10.0) * 1000) + (currentHover > 0.1 ? 50 : 0);
+
+    // Update world matrix so central raycaster always has exact, up-to-date matrix:
+    meshRef.current.updateMatrixWorld();
+
+    // Update shader uniforms imperatively (ensuring real full-color pictures display immediately!)
+    const activeTex = GLOBAL_TEXTURE_CACHE.get(card.image);
+    if (activeTex && matRef.current.uniforms.uTex.value !== activeTex) {
+      matRef.current.uniforms.uTex.value = activeTex;
+      matRef.current.uniformsNeedUpdate = true;
+    }
+    matRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+    matRef.current.uniforms.uWheelVelocity.value = wheelVelocity;
+    matRef.current.uniforms.uDepthNorm.value = depthNorm;
+    matRef.current.uniforms.uAccentColor.value.set(card.accent);
+    matRef.current.uniforms.uOpacity.value = 1.0;
+  });
+
+  return (
+    <mesh
+      ref={meshRef}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect(card);
+      }}
+    >
+      {/* Subdivided plane mesh for 3D film-strip curvature (16x16 on mobile, 32x32 on desktop) */}
+      <planeGeometry args={[0.64, 0.40, isMobile ? 16 : 32, isMobile ? 16 : 32]} />
+      <shaderMaterial
+        ref={matRef}
+        vertexShader={CARD_VERTEX_SHADER}
+        fragmentShader={CARD_FRAGMENT_SHADER}
+        uniforms={uniforms}
+        transparent={true}
+        depthTest={false}
+        depthWrite={false}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
+  );
+}
+
+// 3D Scene containing the 18-Slot Wheel Loop
+function SingleWheelScene({
+  hoveredCardIndexRef,
+  isLightboxOpen,
+  onSelectCard,
+  isVisible = true,
+  isMobile = false,
+}: {
+  hoveredCardIndexRef: React.MutableRefObject<number | null>;
+  isLightboxOpen: boolean;
+  onSelectCard: (card: FloatingCardData) => void;
+  isVisible?: boolean;
+  isMobile?: boolean;
+}) {
+  const autoAngle = useRef(0);
+  const currentScrollOffset = useRef(0);
+  const targetScrollOffset = useRef(0);
+  const prevAngle = useRef(0);
+  const velocityRef = useRef(0);
+  const currentAngleRef = useRef(0);
+
+  const cardMeshesRef = useRef<(THREE.Mesh | null)[]>([]);
+  const shaderMatRefs = useRef<(THREE.ShaderMaterial | null)[]>([]);
+  const mouseNDC = useRef(new THREE.Vector2(-999, -999));
+  const isPointerInBoundsRef = useRef(false);
+
+  const { gl } = useThree();
+
+  const [wheelAngleState, setWheelAngleState] = useState(0);
+  const [velocityState, setVelocityState] = useState(0);
+
+  // Touch-Swipe Support on 3D Wheel for mobile phones
+  useEffect(() => {
+    let lastTouchY = 0;
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length > 0) {
+        lastTouchY = e.touches[0].clientY;
+      }
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length > 0 && !isLightboxOpen) {
+        const deltaTouchY = lastTouchY - e.touches[0].clientY;
+        lastTouchY = e.touches[0].clientY;
+        targetScrollOffset.current += deltaTouchY * 0.006;
+      }
+    };
+    const dom = gl.domElement;
+    dom.addEventListener('touchstart', onTouchStart, { passive: true });
+    dom.addEventListener('touchmove', onTouchMove, { passive: true });
+    return () => {
+      dom.removeEventListener('touchstart', onTouchStart);
+      dom.removeEventListener('touchmove', onTouchMove);
+    };
+  }, [gl, isLightboxOpen]);
+
+  // Synchronize GPU texture readiness for the Preloader gatekeeper
+  useEffect(() => {
+    const checkReady = () => {
+      let count = 0;
+      WHEEL_ITEMS.forEach((item) => {
+        const tex = GLOBAL_TEXTURE_CACHE.get(item.image);
+        if (tex) {
+          count++;
+          if (gl) {
+            try {
+              gl.initTexture(tex);
+            } catch (e) {}
+          }
+        }
+      });
+      if (typeof window !== 'undefined') {
+        (window as any).__WHEEL_READY = true;
+      }
+    };
+    checkReady();
+    const interval = setInterval(checkReady, 100);
+    const timeout = setTimeout(() => {
+      if (typeof window !== 'undefined') {
+        (window as any).__WHEEL_READY = true;
+      }
+      clearInterval(interval);
+    }, 2000);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [gl]);
+
+  // Track canvas-normalized pointer coordinates via window listener (never get stuck!)
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const rect = gl.domElement.getBoundingClientRect();
+      if (!rect) return;
+      mouseNDC.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouseNDC.current.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      isPointerInBoundsRef.current =
+        e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onMove);
+  }, [gl]);
+
+  // Handle click on canvas to open the currently hovered card's lightbox popup
+  useEffect(() => {
+    const onCanvasClick = () => {
+      if (isLightboxOpen) return;
+      if (hoveredCardIndexRef.current !== null) {
+        const slot = hoveredCardIndexRef.current;
+        const mesh = cardMeshesRef.current[slot];
+        if (mesh && mesh.userData && mesh.userData.itemIndex !== undefined) {
+          const item = WHEEL_ITEMS[mesh.userData.itemIndex];
+          if (item) onSelectCard(item);
+        }
+      }
+    };
+    const dom = gl.domElement;
+    dom.addEventListener('click', onCanvasClick);
+    return () => dom.removeEventListener('click', onCanvasClick);
+  }, [gl, isLightboxOpen, onSelectCard, hoveredCardIndexRef]);
+
+  // 1. STRICT MESH-ONLY RAYCASTING: ONLY intercept scroll when directly touching a Picture Card mesh!
+  useEffect(() => {
+    const handleWindowWheel = (e: WheelEvent) => {
+      if (hoveredCardIndexRef.current !== null && !isLightboxOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        const clamped = THREE.MathUtils.clamp(e.deltaY, -25, 25);
+        targetScrollOffset.current += clamped * 0.0025;
+      }
+    };
+
+    window.addEventListener('wheel', handleWindowWheel, { passive: false, capture: true });
+    return () => {
+      window.removeEventListener('wheel', handleWindowWheel, { capture: true } as any);
+    };
+  }, [hoveredCardIndexRef, isLightboxOpen]);
+
+  // 2. Wheel Movement & Central Raycaster Loop
+  useFrame((state, delta) => {
+    if (!isVisible) return;
+    const dt = Math.min(delta, 0.033);
+
+    // Calm auto-rotation when not hovered or looking at lightbox
+    if (hoveredCardIndexRef.current === null && !isLightboxOpen) {
+      autoAngle.current += dt * 0.06;
+    }
+
+    // Smoothly lerp scroll offset
+    const diff = targetScrollOffset.current - currentScrollOffset.current;
+    const step = THREE.MathUtils.clamp(diff * 0.08, -0.015, 0.015);
+    currentScrollOffset.current += step;
+
+    const currentTotalAngle = autoAngle.current + currentScrollOffset.current;
+    currentAngleRef.current = currentTotalAngle;
+    const angleDelta = (currentTotalAngle - prevAngle.current) / Math.max(dt, 0.001);
+    prevAngle.current = currentTotalAngle;
+
+    // Smoothly damp velocity
+    velocityRef.current = THREE.MathUtils.damp(velocityRef.current, angleDelta * 0.16, 7.0, dt);
+
+    setWheelAngleState(currentTotalAngle);
+    setVelocityState(velocityRef.current);
+
+    // Continuous Raycasting & Hover Driving directly inside useFrame:
+    let hitSlot: number | null = null;
+    if (isPointerInBoundsRef.current && !isLightboxOpen) {
+      state.raycaster.setFromCamera(mouseNDC.current, state.camera);
+      const activeMeshes = cardMeshesRef.current.filter(Boolean) as THREE.Mesh[];
+      const hits = state.raycaster.intersectObjects(activeMeshes, false);
+      if (hits.length > 0) {
+        // Pick the topmost hit card by highest renderOrder:
+        hits.sort((a, b) => (b.object.renderOrder || 0) - (a.object.renderOrder || 0));
+        hitSlot = hits[0].object.userData?.slotIndex ?? null;
+        const topHit = hits.find((h) => h.object.userData?.slotIndex === hitSlot);
+        if (topHit?.uv && hitSlot !== null && shaderMatRefs.current[hitSlot]) {
+          shaderMatRefs.current[hitSlot]!.uniforms.uTargetMouseUv.value.copy(topHit.uv);
+        }
+      }
+    }
+    hoveredCardIndexRef.current = hitSlot;
+    document.body.style.cursor = hitSlot !== null ? 'pointer' : 'auto';
+
+    // Drive uHover for ALL 18 cards directly here so no card can EVER stay stuck in hover mode!
+    for (let i = 0; i < VISIBLE_SLOTS; i++) {
+      const mat = shaderMatRefs.current[i];
+      if (!mat) continue;
+      const targetHover = hitSlot === i ? 1.0 : 0.0;
+      mat.uniforms.uHover.value = THREE.MathUtils.lerp(mat.uniforms.uHover.value, targetHover, 0.2);
+    }
+  });
+
+  return (
+    <>
+      <ambientLight intensity={1.8} />
+      <directionalLight position={[4, 5, 6]} intensity={2.2} color="#FFFFFF" />
+      <directionalLight position={[-4, -3, 3]} intensity={1.2} color="#FF5500" />
+
+      {/* 21 Wheel Cards + Center Core Orb Particle System */}
+      <group
+        position={isMobile ? [0, -0.35, -0.8] : [1.48, 0.34, 0]}
+        scale={isMobile ? 0.68 : 1.0}
+        rotation={[0, 0, -0.18]}
+      >
+        {/* 3D GPU Particle Vortex at 3D center of the ring (renderOrder={9300}) */}
+        <InkEmberVortex
+          wheelAngleRef={currentAngleRef}
+          wheelVelocityRef={velocityRef}
+          hoveredCardIndexRef={hoveredCardIndexRef}
+          isMobile={isMobile}
+        />
+
+        {Array.from({ length: VISIBLE_SLOTS }).map((_, slotIdx) => (
+          <SingleWheelSlot
+            key={slotIdx}
+            slotIdx={slotIdx}
+            visibleSlots={VISIBLE_SLOTS}
+            finalWheelAngle={wheelAngleState}
+            wheelVelocity={velocityState}
+            totalItems={TOTAL_CARDS}
+            onSelect={onSelectCard}
+            cardMeshesRef={cardMeshesRef}
+            shaderMatRefs={shaderMatRefs}
+            isMobile={isMobile}
+          />
+        ))}
+      </group>
+    </>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// REDESIGNED FULL-BLEED 3D-TILTING SHOWCASE CARD (SCREENSHOT 1 FIX)
+// -----------------------------------------------------------------------------
+function WheelImageLightbox({
+  card,
+  onClose,
+}: {
+  card: FloatingCardData;
+  onClose: () => void;
+}) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [revealVal, setRevealVal] = useState(0);
+  const [isClosing, setIsClosing] = useState(false);
+  const { tiltStyle, sheenStyle, handleMouseMove, handleMouseLeave } = usePopup3DTilt(2.0);
+
+  // Graceful Animated Exit Choreography: uReveal 1.0 -> 0.0 before unmounting!
+  const handleClose = useCallback(() => {
+    if (isClosing) return;
+    setIsClosing(true);
+
+    const revealObj = { val: 1 };
+    gsap.to(revealObj, {
+      val: 0,
+      duration: 0.45,
+      ease: 'power3.inOut',
+      onUpdate: () => setRevealVal(revealObj.val),
+    });
+
+    if (cardRef.current) {
+      gsap.to(cardRef.current, {
+        scale: 0.88,
+        opacity: 0,
+        filter: 'blur(10px)',
+        duration: 0.45,
+        ease: 'power3.inOut',
+        onComplete: () => {
+          onClose();
+          setIsClosing(false);
+        },
+      });
+    } else {
+      onClose();
+      setIsClosing(false);
+    }
+  }, [isClosing, onClose]);
+
+  // Graceful Animated Enter Choreography: uReveal 0.0 -> 1.0
+  useEffect(() => {
+    setIsClosing(false);
+    setRevealVal(0);
+
+    const revealObj = { val: 0 };
+    gsap.to(revealObj, {
+      val: 1,
+      duration: 0.68,
+      ease: 'expo.out',
+      onUpdate: () => setRevealVal(revealObj.val),
+    });
+
+    if (cardRef.current) {
+      gsap.fromTo(
+        cardRef.current,
+        { scale: 0.86, y: 28, opacity: 0, filter: 'blur(14px)' },
+        { scale: 1, y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.68, ease: 'expo.out' }
+      );
+    }
+  }, []);
+
+  return (
+    <div
+      data-lenis-prevent="true"
+      onWheel={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+      className="fixed inset-0 z-[300] flex items-center justify-center p-4 sm:p-8 select-none"
+    >
+      {/* Live Volumetric WebGL Corona & Swirling FBM Smoke Aura Backdrop */}
+      <PopupWebGLBackdrop accentColor={card.accent} reveal={revealVal} onClose={handleClose} />
+
+      {/* Frameless Floating 3D-Tilting Showcase Card (Zero Wireframe Boxes!) */}
+      <div
+        ref={cardRef}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        onClick={(e) => e.stopPropagation()}
+        style={tiltStyle}
+        className="relative z-10 w-[94vw] max-w-4xl max-h-[88vh] bg-[#07070D] border border-white/10 shadow-[0_25px_90px_rgba(0,0,0,0.95)] rounded-2xl overflow-hidden group select-none will-change-transform"
+      >
+        {/* Soft Diagonal Glass Sheen Sweeping Across Surface */}
+        <div
+          className="absolute inset-0 pointer-events-none z-30 transition-opacity duration-300 opacity-60 group-hover:opacity-100 rounded-2xl"
+          style={sheenStyle}
+        />
+
+        {/* Floating Circular Glass Close Button */}
+        <button
+          onClick={handleClose}
+          className="absolute top-4 right-4 z-40 w-10 h-10 rounded-full bg-black/50 backdrop-blur-md hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
+          title="Close"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        {/* 100% Full-Bleed Edge-to-Edge Artwork (No outer padding or wireframe box!) */}
+        <div className="relative aspect-video w-full bg-black overflow-hidden select-none">
+          <img
+            src={card.image}
+            alt={card.title}
+            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
+          />
+
+          {/* Smooth Dark Gradient Fade Over Bottom of Artwork */}
+          <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/70 to-transparent pt-28 pb-6 px-6 sm:px-8 flex flex-col justify-end">
+            <div className="flex flex-wrap items-baseline gap-3">
+              <h3 className="font-shoulders font-black text-2xl sm:text-4xl text-white tracking-wider uppercase drop-shadow-lg">
+                {card.title}
+              </h3>
+            </div>
+
+            {/* Normal, Human 1-Sentence Studio Note */}
+            <p className="text-sm sm:text-base text-white/85 font-outfit leading-relaxed mt-2 max-w-2xl drop-shadow-md">
+              {card.description}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Master Component with Native Full-Screen Lightbox Outside the Container
+export const OrbitalWheelGallery: React.FC = () => {
+  const hoveredCardIndexRef = useRef<number | null>(null);
+  const [lightboxCard, setLightboxCard] = useState<FloatingCardData | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isSection2Visible, setIsSection2Visible] = useState(true);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsSection2Visible(entry.isIntersecting);
+      },
+      { threshold: 0.02 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Manage Lenis and Keyboard Listener during Full-Screen Lightbox Popup
+  useEffect(() => {
+    if (lightboxCard) {
+      (window as any).__lenis?.stop();
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setLightboxCard(null);
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+        (window as any).__lenis?.start();
+      };
+    }
+  }, [lightboxCard]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative w-full h-full select-none overflow-visible flex items-center justify-center pointer-events-none"
+    >
+      <SafeCanvasBoundary>
+        {/* Camera Framing: full-screen [0, 0, 5.8], fov 42 */}
+        <Canvas
+          frameloop={isSection2Visible ? 'always' : 'never'}
+          camera={{ position: [0, 0, 5.8], fov: 42 }}
+          gl={{ antialias: true, powerPreference: 'high-performance', alpha: true }}
+          dpr={isMobile ? [1, 1.2] : [1.2, 1.6]}
+          style={{ width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'auto' }}
+          onPointerMissed={() => {
+            if (hoveredCardIndexRef.current !== null) {
+              hoveredCardIndexRef.current = null;
+              document.body.style.cursor = 'auto';
+              if (!lightboxCard) {
+                (window as any).__lenis?.start();
+              }
+            }
+          }}
+        >
+          <Suspense fallback={null}>
+            <SingleWheelScene
+              hoveredCardIndexRef={hoveredCardIndexRef}
+              isLightboxOpen={lightboxCard !== null}
+              onSelectCard={(card) => setLightboxCard(card)}
+              isVisible={isSection2Visible}
+              isMobile={isMobile}
+            />
+          </Suspense>
+        </Canvas>
+      </SafeCanvasBoundary>
+
+      {/* FULL-SCREEN CENTERED LIGHTBOX POPUP WITH LIVING WEBGL CORONA (ZERO CLIPPING) */}
+      {lightboxCard && typeof document !== 'undefined' && createPortal(
+        <WheelImageLightbox
+          card={lightboxCard}
+          onClose={() => setLightboxCard(null)}
+        />,
+        document.body
+      )}
+    </div>
+  );
+};
+
+export default OrbitalWheelGallery;

@@ -1,0 +1,294 @@
+import React, { useRef, useEffect, useState, useCallback } from 'react';
+
+interface PopupWebGLBackdropProps {
+  accentColor?: string;
+  reveal?: number; // 0.0 to 1.0 for synchronized entry/exit
+  onClose?: () => void;
+}
+
+const VERT_SHADER = `
+  attribute vec2 position;
+  void main() {
+    gl_Position = vec4(position, 0.0, 1.0);
+  }
+`;
+
+const FRAG_SHADER = `
+  precision highp float;
+  uniform float uTime;
+  uniform float uReveal;
+  uniform vec3 uAccentColor;
+  uniform vec2 uResolution;
+
+  vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+  vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+  vec3 permute(vec3 x) { return mod289(((x * 34.0) + 1.0) * x); }
+
+  float snoise(vec2 v) {
+    const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
+    vec2 i  = floor(v + dot(v, C.yy));
+    vec2 x0 = v - i + dot(i, C.xx);
+    vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+    vec4 x12 = x0.xyxy + C.xxzz;
+    x12.xy -= i1;
+    i = mod289(i);
+    vec3 p = permute(permute(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));
+    vec3 m = max(0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)), 0.0);
+    m = m * m; m = m * m;
+    vec3 x = 2.0 * fract(p * C.www) - 1.0;
+    vec3 h = abs(x) - 0.5;
+    vec3 ox = floor(x + 0.5);
+    vec3 a0 = x - ox;
+    m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
+    vec3 g;
+    g.x  = a0.x  * x0.x  + h.x  * x0.y;
+    g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+    return 130.0 * dot(m, g);
+  }
+
+  float fbm(vec2 p) {
+    float total = 0.0;
+    float amp = 0.5;
+    for (int i = 0; i < 5; i++) {
+      total += amp * (snoise(p) * 0.5 + 0.5);
+      p = p * 2.05 + vec2(1.7, 4.3);
+      amp *= 0.5;
+    }
+    return total;
+  }
+
+  float flowParticles(vec2 p, vec2 warp, float speed, float scale, float density) {
+    float t = mod(uTime * speed, 20.0);
+    vec2 uv = p * scale - vec2(0.3, 0.7) * t + warp * 1.2;
+    vec2 id = floor(uv);
+    vec2 local = fract(uv) - 0.5;
+    float seed = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453);
+    if (seed < density) return 0.0;
+    vec2 offset = (vec2(fract(seed * 17.3), fract(seed * 53.7)) - 0.5) * 0.65;
+    float d = length(local - offset);
+    // Crisp bright core + soft punchy halo:
+    float core = smoothstep(0.09, 0.01, d);
+    float halo = smoothstep(0.26, 0.02, d) * 0.45;
+    float twinkle = 0.65 + 0.35 * sin(uTime * 4.0 + seed * 62.8);
+    return (core + halo) * twinkle;
+  }
+
+  void main() {
+    vec2 uv = gl_FragCoord.xy / uResolution.xy;
+    vec2 p = (uv - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
+    float r = length(p);
+    vec2 dir = p / (r + 0.0001);
+
+    // 1. Bounded circular orbital drift (never grows with uTime, never stretches!):
+    vec2 orbit1 = vec2(cos(uTime * 0.22), sin(uTime * 0.18)) * 0.85;
+    vec2 orbit2 = vec2(sin(uTime * 0.16), -cos(uTime * 0.24)) * 0.85;
+
+    // Dual-phase radial flow loop (each phase only moves 0.0 -> 0.55 units, then crossfades seamlessly!):
+    float cycle = uTime * 0.11;
+    float ph0 = fract(cycle);
+    float ph1 = fract(cycle + 0.5);
+    float flowBlend = smoothstep(0.0, 1.0, abs(ph0 * 2.0 - 1.0));
+
+    vec2 p0 = p * 2.2 - dir * (ph0 * 0.55) + orbit1 * 0.35;
+    vec2 p1 = p * 2.2 - dir * (ph1 * 0.55) + orbit2 * 0.35 + vec2(4.7, 2.3);
+
+    vec2 q0 = vec2(fbm(p0), fbm(p0 + vec2(5.2, 1.3)));
+    vec2 q1 = vec2(fbm(p1), fbm(p1 + vec2(5.2, 1.3)));
+    vec2 q = mix(q0, q1, flowBlend);
+
+    float smoke0 = fbm(p0 * 1.25 + q * 1.6);
+    float smoke1 = fbm(p1 * 1.25 + q * 1.6);
+    float rawSmoke = mix(smoke0, smoke1, flowBlend);
+
+    // 2. Carve DEEP DARK OBSIDIAN VALLEYS so smoke plumes are distinct & never blinding:
+    float plumes = pow(smoothstep(0.32, 0.86, rawSmoke), 2.2);
+    // Sharp glowing energy filaments inside the flow (bounded dual-phase crossfade):
+    float fil0 = pow(1.0 - abs(snoise(p0 * 1.8 + q * 1.8)), 4.5);
+    float fil1 = pow(1.0 - abs(snoise(p1 * 1.8 + q * 1.8)), 4.5);
+    float filaments = mix(fil0, fil1, flowBlend);
+
+    // 3. Radial framing: punchy around the popup center, dark obsidian toward monitor edges:
+    float radialFrame = smoothstep(1.25 * uReveal, 0.12, r);
+    float innerRim = exp(-pow(max(r - 0.22, 0.0) * 2.6, 2.0)) * uReveal;
+
+    // 4. Two layers of crisp, visible Flow Particles riding the smoke streams (bounded loop):
+    float pLayer1 = flowParticles(p, q, 0.45, 7.5, 0.55);  // Larger foreground embers
+    float pLayer2 = flowParticles(p + 3.1, q, 0.28, 13.0, 0.62) * 0.75; // Finer mid-depth sparks
+    float particles = (pLayer1 + pLayer2) * smoothstep(1.15, 0.15, r) * uReveal;
+
+    // 5. High-contrast color composition over Deep Obsidian (#050508):
+    vec3 obsidianBase = vec3(0.02, 0.02, 0.035);
+    vec3 deepTint = uAccentColor * 0.28;
+    vec3 punchyAccent = mix(uAccentColor, vec3(1.0, 0.95, 0.9), 0.18);
+    vec3 hotCore = mix(uAccentColor, vec3(1.0), 0.75);
+
+    vec3 col = obsidianBase;
+    // Blend sculpted dark-to-punchy smoke plumes:
+    col = mix(col, deepTint, plumes * radialFrame * 0.85);
+    col += punchyAccent * (plumes * 0.55 + filaments * 0.65) * innerRim;
+    // Add bright, unmistakable flow particles on top of the dark valleys:
+    col += mix(punchyAccent, hotCore, 0.65) * particles * 1.65;
+
+    float finalAlpha = clamp(0.92 * uReveal, 0.0, 0.94);
+    gl_FragColor = vec4(col, finalAlpha);
+  }
+`;
+
+function hexToRgb(hex: string): [number, number, number] {
+  let c = hex.replace('#', '');
+  if (c.length === 3) {
+    c = c.split('').map((char) => char + char).join('');
+  }
+  const num = parseInt(c, 16);
+  if (isNaN(num)) return [0.9, 0.12, 0.2];
+  return [
+    ((num >> 16) & 255) / 255,
+    ((num >> 8) & 255) / 255,
+    (num & 255) / 255,
+  ];
+}
+
+export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
+  accentColor = '#E61E32',
+  reveal = 1.0,
+  onClose,
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const revealRef = useRef(reveal);
+  revealRef.current = reveal;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const gl = canvas.getContext('webgl', {
+      alpha: true,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    if (!gl) return;
+
+    const vert = gl.createShader(gl.VERTEX_SHADER)!;
+    gl.shaderSource(vert, VERT_SHADER);
+    gl.compileShader(vert);
+
+    const frag = gl.createShader(gl.FRAGMENT_SHADER)!;
+    gl.shaderSource(frag, FRAG_SHADER);
+    gl.compileShader(frag);
+
+    const program = gl.createProgram()!;
+    gl.attachShader(program, vert);
+    gl.attachShader(program, frag);
+    gl.linkProgram(program);
+
+    gl.useProgram(program);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+      gl.STATIC_DRAW
+    );
+
+    const posAttr = gl.getAttribLocation(program, 'position');
+    gl.enableVertexAttribArray(posAttr);
+    gl.vertexAttribPointer(posAttr, 2, gl.FLOAT, false, 0, 0);
+
+    const uResLoc = gl.getUniformLocation(program, 'uResolution');
+    const uTimeLoc = gl.getUniformLocation(program, 'uTime');
+    const uAccentLoc = gl.getUniformLocation(program, 'uAccentColor');
+    const uRevealLoc = gl.getUniformLocation(program, 'uReveal');
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    let animId: number;
+    const startTime = performance.now();
+
+    const render = (now: number) => {
+      animId = requestAnimationFrame(render);
+      const elapsed = (now - startTime) * 0.001;
+      const [r, g, b] = hexToRgb(accentColor);
+
+      gl.useProgram(program);
+      gl.uniform2f(uResLoc, canvas.width, canvas.height);
+      gl.uniform1f(uTimeLoc, elapsed);
+      gl.uniform3f(uAccentLoc, r, g, b);
+      // Instant synchronization with popup entry/exit
+      gl.uniform1f(uRevealLoc, revealRef.current);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    };
+
+    animId = requestAnimationFrame(render);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      window.removeEventListener('resize', resize);
+      if (buf) gl.deleteBuffer(buf);
+      if (program) gl.deleteProgram(program);
+      if (vert) gl.deleteShader(vert);
+      if (frag) gl.deleteShader(frag);
+    };
+  }, [accentColor]);
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-0 bg-[#040407]/85 backdrop-blur-xl overflow-hidden select-none pointer-events-auto"
+      style={{ opacity: Math.max(reveal, 0.001) }}
+    >
+      <canvas
+        ref={canvasRef}
+        className="w-full h-full block absolute inset-0 pointer-events-none"
+      />
+    </div>
+  );
+};
+
+// Interactive 3D Card Tilt Hook with Dynamic Specular Glass Sheen (Used EXCLUSIVELY for Section 2 Picture Card Lightbox)
+export function usePopup3DTilt(maxTilt = 2.5) {
+  const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, sheenX: 50, sheenY: 50 });
+
+  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const normX = (x / rect.width) * 2 - 1; // -1 to 1
+    const normY = (y / rect.height) * 2 - 1; // -1 to 1
+
+    setTilt({
+      rotateX: -normY * maxTilt,
+      rotateY: normX * maxTilt,
+      sheenX: (x / rect.width) * 100,
+      sheenY: (y / rect.height) * 100,
+    });
+  }, [maxTilt]);
+
+  const handleMouseLeave = useCallback(() => {
+    setTilt({ rotateX: 0, rotateY: 0, sheenX: 50, sheenY: 50 });
+  }, []);
+
+  return {
+    tiltStyle: {
+      transform: `perspective(1200px) rotateX(${tilt.rotateX.toFixed(2)}deg) rotateY(${tilt.rotateY.toFixed(2)}deg)`,
+      transition: 'transform 0.12s ease-out',
+    },
+    sheenStyle: {
+      background: `radial-gradient(circle 420px at ${tilt.sheenX}% ${tilt.sheenY}%, rgba(255, 255, 255, 0.08), transparent 75%)`,
+    },
+    handleMouseMove,
+    handleMouseLeave,
+  };
+}
+
+export default PopupWebGLBackdrop;

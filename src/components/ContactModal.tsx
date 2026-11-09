@@ -1,0 +1,343 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { X, Check, ChevronDown } from 'lucide-react';
+import gsap from 'gsap';
+import { PopupWebGLBackdrop } from './PopupWebGLBackdrop';
+import { siteConfig } from '../config/siteConfig';
+
+interface ContactModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+const STUDIO_PROJECT_OPTIONS = [
+  'Original Anime Series',
+  'Game Opening / Cinematic Trailer',
+  'Manga & Webtoon',
+  'Character Design',
+  'Music Video / Commercial',
+  '2D / 3D Action & VFX',
+  'Co-Production',
+  'Something Else',
+];
+
+export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) => {
+  const modalRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const messageInputRef = useRef<HTMLTextAreaElement>(null);
+
+  const [projectType, setProjectType] = useState(STUDIO_PROJECT_OPTIONS[0]);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [message, setMessage] = useState('');
+  const [errors, setErrors] = useState<{ email?: string; message?: string }>({});
+  const [submitted, setSubmitted] = useState(false);
+
+  const [revealVal, setRevealVal] = useState(0);
+  const [isClosing, setIsClosing] = useState(false);
+
+  // Click outside listener for custom dropdown
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    if (isDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isDropdownOpen]);
+
+  // Graceful Animated Exit Choreography: uReveal 1.0 -> 0.0 before unmounting!
+  const handleClose = useCallback(() => {
+    if (isClosing) return;
+    setIsClosing(true);
+
+    const revealObj = { val: 1 };
+    gsap.to(revealObj, {
+      val: 0,
+      duration: 0.45,
+      ease: 'power3.inOut',
+      onUpdate: () => setRevealVal(revealObj.val),
+    });
+
+    if (modalRef.current) {
+      gsap.to(modalRef.current, {
+        scale: 0.88,
+        opacity: 0,
+        filter: 'blur(10px)',
+        duration: 0.45,
+        ease: 'power3.inOut',
+        onComplete: () => {
+          onClose();
+          setIsClosing(false);
+        },
+      });
+    } else {
+      onClose();
+      setIsClosing(false);
+    }
+  }, [isClosing, onClose]);
+
+  // Graceful Animated Enter Choreography: uReveal 0.0 -> 1.0
+  useEffect(() => {
+    if (isOpen) {
+      setIsClosing(false);
+      setRevealVal(0);
+      setIsDropdownOpen(false);
+
+      const revealObj = { val: 0 };
+      gsap.to(revealObj, {
+        val: 1,
+        duration: 0.68,
+        ease: 'expo.out',
+        onUpdate: () => setRevealVal(revealObj.val),
+      });
+
+      if (modalRef.current) {
+        gsap.fromTo(
+          modalRef.current,
+          { scale: 0.86, y: 28, opacity: 0, filter: 'blur(14px)' },
+          { scale: 1, y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.68, ease: 'expo.out' }
+        );
+      }
+    }
+  }, [isOpen]);
+
+  // Escape key handler & scroll freeze
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (isDropdownOpen) {
+          setIsDropdownOpen(false);
+        } else {
+          handleClose();
+        }
+      }
+    };
+    if (isOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = 'hidden';
+      setSubmitted(false);
+      setEmail('');
+      setMessage('');
+      setErrors({});
+    }
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = '';
+    };
+  }, [isOpen, isDropdownOpen, handleClose]);
+
+  const handleSelectOption = (opt: string) => {
+    setProjectType(opt);
+    setIsDropdownOpen(false);
+    if (opt === 'Something Else') {
+      setTimeout(() => {
+        messageInputRef.current?.focus();
+      }, 60);
+    }
+  };
+
+  const validate = () => {
+    const errs: { email?: string; message?: string } = {};
+    if (!email) {
+      errs.email = 'Email address is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errs.email = 'Please provide a valid corporate or studio email';
+    }
+    if (!message || message.trim().length < 10) {
+      errs.message = 'Please provide a brief project summary (at least 10 characters)';
+    }
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validate()) return;
+    setSubmitted(true);
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      data-lenis-prevent="true"
+      onWheel={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 select-none"
+    >
+      {/* Live Volumetric WebGL Corona & Swirling FBM Smoke Aura Backdrop */}
+      <PopupWebGLBackdrop accentColor="#FFB800" reveal={revealVal} onClose={handleClose} />
+
+      {/* Rock-Steady Flat Modal Window (Translucent Smoked Amber-Obsidian Glass) */}
+      <div
+        ref={modalRef}
+        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 w-[94vw] max-w-xl max-h-[88vh] overflow-y-auto overscroll-contain rounded-2xl p-6 sm:p-8 md:p-10 bg-gradient-to-b from-[#1a130b]/80 via-[#0c0a0e]/88 to-[#140d08]/92 backdrop-blur-2xl border border-amber-400/20 shadow-[0_25px_90px_rgba(0,0,0,0.85),0_0_70px_-10px_rgba(245,158,11,0.22),inset_0_1px_24px_rgba(255,190,90,0.08)] select-none will-change-transform"
+      >
+        {/* Floating Close Button */}
+        <button
+          onClick={handleClose}
+          className="absolute top-6 right-6 w-10 h-10 rounded-full bg-white/[0.06] hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-md z-20"
+          title="Close"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        {submitted ? (
+          <div className="py-10 text-center space-y-4">
+            <div className="w-16 h-16 bg-[#E61E32] text-white rounded-full flex items-center justify-center mx-auto shadow-[0_0_30px_rgba(230,30,50,0.6)]">
+              <Check className="w-8 h-8" />
+            </div>
+            <h3 className="anime-title text-4xl sm:text-5xl text-white">
+              MESSAGE SENT!
+            </h3>
+            <p className="font-outfit text-sm sm:text-base text-white/80 max-w-md mx-auto leading-relaxed">
+              Thank you for reaching out. We will review your project and get back to you within 24 hours.
+            </p>
+            <div className="pt-4">
+              <button
+                onClick={onClose}
+                className="px-7 py-3 bg-white/10 hover:bg-white text-white hover:text-black font-cabinet font-bold text-xs uppercase tracking-widest transition-colors cursor-pointer rounded-full"
+              >
+                Return to Studio
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form noValidate onSubmit={handleSubmit} className="space-y-5">
+            <div className="space-y-1 pr-8">
+              <div className="brush-text text-xl sm:text-2xl text-amber-400 tracking-wide mb-1">
+                Start a Conversation
+              </div>
+              <h2 className="anime-title text-4xl sm:text-5xl text-white tracking-tight">
+                {siteConfig.contactSection.modalTitle}
+              </h2>
+              <p className="font-outfit text-sm text-white/70">
+                {siteConfig.contactSection.modalSubtitle}
+              </p>
+            </div>
+
+            <div className="space-y-4 pt-2">
+              {/* Custom Rounded Dropdown Component (Zero Native Select, Zero Windows Blue!) */}
+              <div ref={dropdownRef} className="space-y-1.5 text-left relative z-30">
+                <label className="block text-xs font-cabinet font-semibold uppercase tracking-wider text-white/70">
+                  Project Type
+                </label>
+
+                {/* Dropdown Trigger Button with Smooth Rounded Corners */}
+                <button
+                  type="button"
+                  onClick={() => setIsDropdownOpen((prev) => !prev)}
+                  className={`w-full flex items-center justify-between bg-[#12121E]/95 border rounded-xl text-white font-sans text-sm p-3.5 outline-none cursor-pointer transition-all ${
+                    isDropdownOpen
+                      ? 'border-amber-400/80 shadow-[0_0_15px_rgba(251,191,36,0.25)]'
+                      : 'border-white/15 hover:border-white/30'
+                  }`}
+                >
+                  <span className="truncate">{projectType}</span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-white/60 transition-transform duration-300 ${
+                      isDropdownOpen ? 'rotate-180 text-amber-400' : ''
+                    }`}
+                  />
+                </button>
+
+                {/* Floating Dark Obsidian Glass Dropdown Menu (100% Solid Opaque!) */}
+                {isDropdownOpen && (
+                  <div
+                    style={{ backgroundColor: '#0d0a08', opacity: 1 }}
+                    className="absolute top-full left-0 right-0 mt-2 z-50 bg-[#0d0a08] border border-amber-500/30 rounded-xl shadow-[0_25px_70px_rgba(0,0,0,0.98)] py-1.5 overflow-hidden max-h-80 overflow-y-auto scrollbar-thin scrollbar-thumb-white/20 transition-all duration-150"
+                  >
+                    {STUDIO_PROJECT_OPTIONS.map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => handleSelectOption(opt)}
+                        style={{ backgroundColor: projectType === opt ? 'rgba(245, 158, 11, 0.22)' : 'transparent' }}
+                        className={`w-full text-left px-4 py-2.5 text-sm transition-colors cursor-pointer flex items-center justify-between ${
+                          projectType === opt
+                            ? 'text-amber-200 font-semibold'
+                            : 'text-white/85 hover:bg-amber-500/15 hover:text-white'
+                        }`}
+                      >
+                        <span>{opt}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Your Email */}
+              <div className="space-y-1.5 text-left">
+                <label className="block text-xs font-cabinet font-semibold uppercase tracking-wider text-white/70">
+                  Your Email
+                </label>
+                <input
+                  type="email"
+                  placeholder="name@company.com"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                  }}
+                  className={`w-full bg-[#12121E]/90 border rounded-xl text-white font-sans text-sm p-3.5 outline-none transition-all ${
+                    errors.email ? 'border-[#E61E32]' : 'border-white/15 focus:border-amber-400/70 focus:shadow-[0_0_15px_rgba(251,191,36,0.2)]'
+                  }`}
+                />
+                {errors.email && (
+                  <p className="text-[#E61E32] text-xs font-sans tracking-wide mt-1">
+                    {errors.email}
+                  </p>
+                )}
+              </div>
+
+              {/* Tell us about your project */}
+              <div className="space-y-1.5 text-left">
+                <label className="block text-xs font-cabinet font-semibold uppercase tracking-wider text-white/70">
+                  Tell us about your project
+                </label>
+                <textarea
+                  ref={messageInputRef}
+                  rows={4}
+                  placeholder={
+                    projectType === 'Something Else'
+                      ? 'Tell us about your project, idea, or custom collaboration...'
+                      : 'Describe your vision, target timeline, format, or creative goals...'
+                  }
+                  value={message}
+                  onChange={(e) => {
+                    setMessage(e.target.value);
+                    if (errors.message) setErrors((prev) => ({ ...prev, message: undefined }));
+                  }}
+                  className={`w-full bg-[#12121E]/90 border rounded-xl text-white font-sans text-sm p-3.5 outline-none resize-none transition-all ${
+                    errors.message ? 'border-[#E61E32]' : 'border-white/15 focus:border-amber-400/70 focus:shadow-[0_0_15px_rgba(251,191,36,0.2)]'
+                  }`}
+                />
+                {errors.message && (
+                  <p className="text-[#E61E32] text-xs font-sans tracking-wide mt-1">
+                    {errors.message}
+                  </p>
+                )}
+              </div>
+
+              {/* Submit Button */}
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  className="w-full py-4 bg-gradient-to-r from-[#E61E32] via-[#FF6B00] to-amber-500 hover:brightness-110 text-white font-cabinet font-bold text-xs uppercase tracking-widest rounded-xl shadow-[0_0_25px_rgba(230,30,50,0.45)] transition-all cursor-pointer"
+                >
+                  SEND MESSAGE
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default ContactModal;

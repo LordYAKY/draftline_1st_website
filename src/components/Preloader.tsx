@@ -1,0 +1,574 @@
+import React, { useRef, useEffect, useState } from 'react';
+import gsap from 'gsap';
+import {
+  preloadAllThreeTextures,
+  preloadAllFonts,
+  preloadModelAsset,
+  ALL_SITE_IMAGE_URLS,
+} from '../utils/assetCache';
+import { siteConfig } from '../config/siteConfig';
+
+// Global Readiness Flags (window.__WALL_PAINTED, window.__WHEEL_READY, window.__FBX_READY)
+if (typeof window !== 'undefined') {
+  (window as any).__WALL_PAINTED = false;
+  (window as any).__WHEEL_READY = false;
+  (window as any).__FBX_READY = false;
+}
+
+interface PreloaderProps {
+  onComplete: () => void;
+  onBurnStart?: () => void;
+}
+
+const VERTEX_SHADER = `
+  attribute vec2 position;
+  void main() {
+    gl_Position = vec4(position, 0.0, 1.0);
+  }
+`;
+
+const FRAGMENT_SHADER = `
+  precision highp float;
+  uniform float uTime;
+  uniform float uProgress;
+  uniform float uBurn;
+  uniform vec2 uResolution;
+  uniform sampler2D uContentTex;
+
+  // 5-Octave 2D Simplex Noise & Domain-Warped FBM
+  vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+  vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+  vec3 permute(vec3 x) { return mod289(((x*34.0)+1.0)*x); }
+
+  float snoise(vec2 v) {
+    const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
+    vec2 i  = floor(v + dot(v, C.yy));
+    vec2 x0 = v - i + dot(i, C.xx);
+    vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+    vec4 x12 = x0.xyxy + C.xxzz;
+    x12.xy -= i1;
+    i = mod289(i);
+    vec3 p = permute(permute(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));
+    vec3 m = max(0.5 - vec3(dot(x0,x0), dot(x12.xy,x12.xy), dot(x12.zw,x12.zw)), 0.0);
+    m = m*m; m = m*m;
+    vec3 x = 2.0 * fract(p * C.www) - 1.0;
+    vec3 h = abs(x) - 0.5;
+    vec3 ox = floor(x + 0.5);
+    vec3 a0 = x - ox;
+    m *= 1.79284291400159 - 0.85373472095314 * (a0*a0 + h*h);
+    vec3 g;
+    g.x  = a0.x  * x0.x  + h.x  * x0.y;
+    g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+    return 130.0 * dot(m, g);
+  }
+
+  float fbm(vec2 p) {
+    float f = 0.0;
+    float w = 0.5;
+    for (int i = 0; i < 5; i++) {
+      f += w * (snoise(p) * 0.5 + 0.5);
+      p = p * 2.08 + vec2(1.7, 9.2);
+      w *= 0.5;
+    }
+    return f;
+  }
+
+  void main() {
+    vec2 uv = gl_FragCoord.xy / uResolution.xy;
+    vec2 aspect = vec2(uResolution.x / uResolution.y, 1.0);
+    vec2 centered = (uv - vec2(0.5)) * aspect;
+    float coreDist = length(centered);
+
+    // Deep, sleek Obsidian screen (#060609)
+    vec3 obsidian = vec3(0.024, 0.024, 0.035);
+
+    // Subtle, slow-breathing crimson radial core glow
+    float breathe = 0.5 + 0.5 * sin(uTime * 1.5);
+    float coreGlow = exp(-coreDist * 2.2) * (0.28 + 0.12 * breathe) * (0.6 + 0.4 * uProgress);
+    vec3 crimson = vec3(0.85, 0.1, 0.18);
+    vec3 preloaderBgColor = mix(obsidian, crimson, clamp(coreGlow, 0.0, 1.0));
+
+    // Flip Y for 2D canvas texture sampling (0,0 is top-left in 2D canvas)
+    vec2 texUv = vec2(uv.x, 1.0 - uv.y);
+
+    // Solid Background & Content During Loading (0% to 100%, uBurn <= 0.001)
+    if (uBurn <= 0.001) {
+      vec4 content = texture2D(uContentTex, texUv);
+      vec3 finalColor = mix(preloaderBgColor, content.rgb, content.a);
+      gl_FragColor = vec4(finalColor, 1.0);
+      return;
+    }
+
+    // 100% Complete: 5-octave domain-warped FBM noise molten burn wave
+    vec2 warp = vec2(
+      fbm(uv * 5.0 + vec2(uTime * 0.4, -uTime * 0.3)),
+      fbm(uv * 5.0 + vec2(7.3 - uTime * 0.3, 2.1 + uTime * 0.4))
+    );
+    float burnNoise = fbm(uv * 5.0 + warp * 1.6 - vec2(0.0, uTime * 0.2)) * 0.25;
+    float dist = coreDist - burnNoise;
+
+    float burnEdge = dist - uBurn;
+
+    // Fully incinerated hole in center
+    if (burnEdge < -0.05) {
+      gl_FragColor = vec4(0.0);
+      return;
+    }
+
+    // Hole alpha: inside burn hole, falls smoothly to 0.0
+    float holeAlpha = smoothstep(-0.05, 0.02, burnEdge);
+
+    // Physical heat distortion on the content texture right at the fire burn edge
+    float heatDistort = smoothstep(0.35, 0.0, abs(burnEdge));
+    vec2 distortedTexUv = texUv + (warp - 0.5) * heatDistort * 0.035;
+    vec4 content = texture2D(uContentTex, distortedTexUv);
+    vec3 baseColor = mix(preloaderBgColor, content.rgb, content.a);
+
+    // Charring effect eating the text and background ahead of the flame front
+    float charring = smoothstep(0.24, 0.01, burnEdge) * smoothstep(-0.02, 0.12, burnEdge);
+    vec3 charredColor = mix(baseColor, vec3(0.01, 0.005, 0.005), charring * 0.95);
+
+    // Molten white-hot & crimson fiery burning edge
+    float fireIntensity = smoothstep(0.18, 0.0, abs(burnEdge));
+    float whiteHotEdge = smoothstep(0.05, 0.0, abs(burnEdge));
+
+    vec3 moltenFire = mix(vec3(0.9, 0.1, 0.15), vec3(1.0, 0.55, 0.05), fireIntensity);
+    vec3 whiteHot = vec3(1.0, 0.96, 0.88);
+    vec3 burnColor = mix(moltenFire, whiteHot, whiteHotEdge);
+
+    vec3 finalColor = mix(charredColor, burnColor, fireIntensity * 2.2);
+
+    gl_FragColor = vec4(finalColor, holeAlpha);
+  }
+`;
+
+export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const progressRef = useRef(0);
+  const burnRef = useRef(0);
+  const hasTriggered = useRef(false);
+  const [isBurning, setIsBurning] = useState(false);
+  const [fontReady, setFontReady] = useState(false);
+  const fontReadyRef = useRef(false);
+
+  // Lock to ONE font from Frame 0 (eliminate FOUT completely)
+  useEffect(() => {
+    if (typeof document !== 'undefined' && (document as any).fonts) {
+      document.fonts
+        .load('900 120px "Big Shoulders Display"')
+        .then(() => {
+          fontReadyRef.current = true;
+          setFontReady(true);
+        })
+        .catch(() => {
+          fontReadyRef.current = true;
+          setFontReady(true);
+        });
+    } else {
+      fontReadyRef.current = true;
+      setFontReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const gl = canvas.getContext('webgl', {
+      alpha: true,
+      premultipliedAlpha: false,
+      antialias: true,
+    });
+
+    if (!gl) {
+      onComplete();
+      return;
+    }
+
+    // Compile Shaders
+    const vertShader = gl.createShader(gl.VERTEX_SHADER);
+    if (!vertShader) return;
+    gl.shaderSource(vertShader, VERTEX_SHADER);
+    gl.compileShader(vertShader);
+
+    const fragShader = gl.createShader(gl.FRAGMENT_SHADER);
+    if (!fragShader) return;
+    gl.shaderSource(fragShader, FRAGMENT_SHADER);
+    gl.compileShader(fragShader);
+
+    if (!gl.getShaderParameter(fragShader, gl.COMPILE_STATUS)) {
+      console.error('Preloader frag shader compile error:', gl.getShaderInfoLog(fragShader));
+      onComplete();
+      return;
+    }
+
+    const program = gl.createProgram();
+    if (!program) {
+      onComplete();
+      return;
+    }
+    gl.attachShader(program, vertShader);
+    gl.attachShader(program, fragShader);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error('Preloader program link error:', gl.getProgramInfoLog(program));
+      onComplete();
+      return;
+    }
+    gl.useProgram(program);
+
+    const quadBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([
+        -1.0, -1.0,
+         1.0, -1.0,
+        -1.0,  1.0,
+        -1.0,  1.0,
+         1.0, -1.0,
+         1.0,  1.0,
+      ]),
+      gl.STATIC_DRAW
+    );
+
+    const posAttr = gl.getAttribLocation(program, 'position');
+    gl.enableVertexAttribArray(posAttr);
+    gl.vertexAttribPointer(posAttr, 2, gl.FLOAT, false, 0, 0);
+
+    const uTimeLoc = gl.getUniformLocation(program, 'uTime');
+    const uProgressLoc = gl.getUniformLocation(program, 'uProgress');
+    const uBurnLoc = gl.getUniformLocation(program, 'uBurn');
+    const uResolutionLoc = gl.getUniformLocation(program, 'uResolution');
+    const uContentTexLoc = gl.getUniformLocation(program, 'uContentTex');
+
+    gl.disable(gl.BLEND);
+
+    // -------------------------------------------------------------------------
+    // 2.5x SUPERSAMPLED 4K RETINA OFFSCREEN 2D CONTENT CANVAS & TEXTURE
+    // -------------------------------------------------------------------------
+    const textCanvas = document.createElement('canvas');
+    const contentTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, contentTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    const resize = () => {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const dpr = Math.max(window.devicePixelRatio || 1, 2.5);
+      const displayW = Math.floor(width * dpr);
+      const displayH = Math.floor(height * dpr);
+
+      if (canvas.width !== displayW || canvas.height !== displayH) {
+        canvas.width = displayW;
+        canvas.height = displayH;
+        gl.viewport(0, 0, displayW, displayH);
+      }
+
+      if (textCanvas.width !== displayW || textCanvas.height !== displayH) {
+        textCanvas.width = displayW;
+        textCanvas.height = displayH;
+      }
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    // Draw typography and progress bar directly into the 2.5x offscreen canvas
+    const drawTextCanvas = (prog: number) => {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const dpr = Math.max(window.devicePixelRatio || 1, 2.5);
+
+      const ctx = textCanvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+
+      ctx.clearRect(0, 0, width, height);
+
+      // Lock screen solid dark obsidian until custom font is 100% loaded (ZERO FOUT!)
+      if (!fontReadyRef.current) {
+        return;
+      }
+
+      const centerX = width * 0.5;
+      const centerY = height * 0.5;
+
+      // Responsive font size
+      const fontSize = width < 640 ? 54 : width < 768 ? 70 : width < 1024 ? 88 : 106;
+      const fontStr = `900 ${fontSize}px "Big Shoulders Display", sans-serif`;
+
+      ctx.save();
+      ctx.translate(centerX, centerY - 28);
+      // Apply -4deg horizontal skew matching brand aesthetics
+      ctx.transform(1, 0, -0.0699, 1, 0, 0);
+
+      ctx.font = fontStr;
+      ctx.textBaseline = 'middle';
+
+      const draftText = 'DRAFTLINE ';
+      const studioText = 'STUDIO';
+      const wDraft = ctx.measureText(draftText).width;
+      const wStudio = ctx.measureText(studioText).width;
+      const totalTextW = wDraft + wStudio;
+      const startX = -totalTextW * 0.5;
+
+      // 1. Ghost Background Layer (0.12 opacity)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.fillText(draftText, startX, 0);
+      ctx.fillText(studioText, startX + wDraft, 0);
+
+      // 2. Crisp Filled Foreground Text Clipped by Progress
+      const clipWidth = totalTextW * Math.min(Math.max(prog / 100, 0), 1);
+      if (clipWidth > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(startX, -fontSize * 0.85, clipWidth, fontSize * 1.7);
+        ctx.clip();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(draftText, startX, 0);
+
+        ctx.fillStyle = '#E61E32';
+        ctx.fillText(studioText, startX + wDraft, 0);
+
+        ctx.restore();
+      }
+
+      ctx.restore();
+
+      // 3. Laser Progress Bar
+      const barW = Math.min(width * 0.75, 440);
+      const barH = 3.5;
+      const barX = centerX - barW * 0.5;
+      const barY = centerY + fontSize * 0.44;
+
+      // Track background
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(barX, barY, barW, barH, 2);
+      } else {
+        ctx.rect(barX, barY, barW, barH);
+      }
+      ctx.fill();
+
+      // Progress fill
+      const fillW = barW * Math.min(Math.max(prog / 100, 0), 1);
+      if (fillW > 0) {
+        const grad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+        grad.addColorStop(0, '#E61E32');
+        grad.addColorStop(0.5, '#FF6B00');
+        grad.addColorStop(1, '#FFFFFF');
+
+        ctx.save();
+        ctx.shadowColor = '#FF4500';
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(barX, barY, fillW, barH, 2);
+        } else {
+          ctx.rect(barX, barY, fillW, barH);
+        }
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 4. Subtitle Text
+      ctx.save();
+      ctx.font = '500 14px "Outfit", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.fillText(siteConfig.brand.loadingMessage, centerX, barY + 18);
+      ctx.restore();
+    };
+
+    let animId: number;
+    let startTime = performance.now();
+
+    // -------------------------------------------------------------------------
+    // HARD GATEKEEPER ASSET PRELOADER & REAL ASSET TRACKING
+    // -------------------------------------------------------------------------
+    let texturesDone = false;
+    let fontsDone = false;
+    let fbxDone = false;
+
+    let loadedTexturesCount = 0;
+    const uniqueUrlTotal = new Set(ALL_SITE_IMAGE_URLS).size;
+
+    // Trigger Burn Incineration Wave (100% -> Burn -> Unmount)
+    const triggerBurnTransition = () => {
+      if (hasTriggered.current) return;
+      hasTriggered.current = true;
+
+      progressRef.current = 100;
+
+      // Signal burn wave start so background becomes transparent for the punch hole
+      setIsBurning(true);
+      onBurnStart?.();
+
+      const burnObj = { val: 0 };
+      gsap.to(burnObj, {
+        val: 1.85,
+        duration: 0.95,
+        ease: 'power2.in',
+        onUpdate: () => {
+          burnRef.current = burnObj.val;
+        },
+        onComplete: () => {
+          onComplete();
+        },
+      });
+    };
+
+    // 1. Preload and decode ALL Three.js textures into GLOBAL_TEXTURE_CACHE
+    preloadAllThreeTextures((loaded) => {
+      loadedTexturesCount = loaded;
+    }).then(() => {
+      texturesDone = true;
+    });
+
+    // 2. Force-download and rasterize ALL WebFonts used across the site
+    preloadAllFonts().then(() => {
+      fontsDone = true;
+    });
+
+    // 3. Preload 3D Model Asset into browser cache
+    preloadModelAsset().then(() => {
+      fbxDone = true;
+      if (typeof window !== 'undefined') {
+        (window as any).__FBX_READY = true;
+      }
+    });
+
+    // Display progress state (lerped smoothly toward targetProgress)
+    let displayedProgress = 0;
+    let simulatedPacing = 0;
+    let warmFramesCount = 0;
+
+    // Main render loop
+    const render = (now: number) => {
+      animId = requestAnimationFrame(render);
+      const elapsed = (now - startTime) * 0.001;
+
+      // Real asset calculation (max 90% while GPU buffers compile)
+      const texturePercent = (loadedTexturesCount / Math.max(uniqueUrlTotal, 1)) * 70;
+      const fontPercent = fontsDone ? 15 : 0;
+      const fbxPercent = (fbxDone || (typeof window !== 'undefined' && (window as any).__FBX_READY)) ? 5 : 0;
+      const realTotalPercent = texturePercent + fontPercent + fbxPercent;
+
+      // Simulated smooth pacing strictly capped at 90% until all GPU assets are confirmed ready
+      simulatedPacing = Math.min(simulatedPacing + 0.8, 90);
+
+      const wallPainted = typeof window !== 'undefined' && Boolean((window as any).__WALL_PAINTED);
+      const wheelReady = typeof window !== 'undefined' && Boolean((window as any).__WHEEL_READY);
+      const fbxReady = typeof window !== 'undefined' && Boolean((window as any).__FBX_READY);
+
+      const isGpuSceneReady = wallPainted && wheelReady && fbxReady;
+      if (isGpuSceneReady) {
+        warmFramesCount++;
+      }
+
+      const allAssetsReady =
+        texturesDone &&
+        fontsDone &&
+        (fbxDone || fbxReady) &&
+        isGpuSceneReady &&
+        warmFramesCount >= 2;
+
+      // HARD GATEKEEPER LOCK:
+      // While !__WALL_PAINTED || !__WHEEL_READY || !__FBX_READY (or !allAssetsReady),
+      // progress is strictly capped at max 90%!
+      let targetProgress: number;
+      if (!allAssetsReady) {
+        targetProgress = Math.min(Math.max(realTotalPercent, simulatedPacing), 90);
+      } else {
+        // Only after all three flags are true AND 2 full WebGL RAF frames rendered behind the preloader
+        // to warm GPU buffers, advance from 90% to 100%!
+        targetProgress = 100;
+      }
+
+      // Smooth lerp towards targetProgress
+      const lerpSpeed = allAssetsReady ? 0.25 : 0.08;
+      displayedProgress += (targetProgress - displayedProgress) * lerpSpeed;
+
+      // When all assets are confirmed ready and displayed progress hits 99.2+, execute burn transition!
+      if (allAssetsReady && displayedProgress >= 99.2 && !hasTriggered.current) {
+        triggerBurnTransition();
+      }
+
+      progressRef.current = displayedProgress;
+
+      // Draw the text canvas at 2.5x supersampled resolution
+      drawTextCanvas(displayedProgress);
+
+      gl.useProgram(program);
+
+      // Upload textCanvas directly into the WebGL texture uContentTex
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, contentTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textCanvas);
+      gl.uniform1i(uContentTexLoc, 0);
+
+      gl.uniform1f(uTimeLoc, elapsed);
+      gl.uniform1f(uProgressLoc, progressRef.current / 100);
+      gl.uniform1f(uBurnLoc, burnRef.current);
+      gl.uniform2f(uResolutionLoc, canvas.width, canvas.height);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    };
+
+    animId = requestAnimationFrame(render);
+
+    // Guaranteed Safety Fallback (8.5s): prevents site from staying stuck if network goes completely offline
+    const safetyTimeout = setTimeout(() => {
+      if (!hasTriggered.current) {
+        texturesDone = true;
+        fontsDone = true;
+        fbxDone = true;
+        if (typeof window !== 'undefined') {
+          (window as any).__WALL_PAINTED = true;
+          (window as any).__WHEEL_READY = true;
+          (window as any).__FBX_READY = true;
+        }
+        warmFramesCount = 2;
+        triggerBurnTransition();
+      }
+    }, 8500);
+
+    return () => {
+      clearTimeout(safetyTimeout);
+      cancelAnimationFrame(animId);
+      window.removeEventListener('resize', resize);
+      if (contentTex) gl.deleteTexture(contentTex);
+      if (quadBuffer) gl.deleteBuffer(quadBuffer);
+      if (program) gl.deleteProgram(program);
+      if (vertShader) gl.deleteShader(vertShader);
+      if (fragShader) gl.deleteShader(fragShader);
+    };
+  }, [onComplete, onBurnStart]);
+
+  return (
+    <div
+      className={`fixed inset-0 z-[9999] pointer-events-none select-none overflow-hidden transition-colors duration-150 ${
+        isBurning ? 'bg-transparent' : 'bg-[#060609]'
+      }`}
+    >
+      {/* 100% Native Retina/4K WebGL Canvas: Background, Supersampled 2D Text, and FBM Molten Burn Combined */}
+      <canvas
+        ref={canvasRef}
+        data-preloader-canvas="true"
+        className="w-full h-full block absolute inset-0"
+      />
+    </div>
+  );
+};
+
+export default Preloader;
