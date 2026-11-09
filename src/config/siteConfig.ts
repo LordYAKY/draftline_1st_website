@@ -94,31 +94,43 @@ export interface SiteConfig {
 
 // ----------------------------------------------------------------------------
 // AUTOMATIC FOLDER SCANNERS (Vite Glob Import)
-// Drop any images into /public/wheel/ or /public/panels/ to use them automatically!
+// Matches all extensions (.png, .PNG, .jpg, .JPG, .jpeg, .JPEG, .webp, .WEBP, .avif, .AVIF)
 // ----------------------------------------------------------------------------
-const customWheelFiles = ((import.meta as any).glob
-  ? (import.meta as any).glob('/public/wheel/*.{png,jpg,jpeg,webp,avif}', {
+const rawWheelFiles = ((import.meta as any).glob
+  ? (import.meta as any).glob('/public/wheel/*.*', {
       eager: true,
       query: '?url',
       import: 'default',
     })
-  : {}) as Record<string, string>;
+  : {}) as Record<string, unknown>;
 
-export const CUSTOM_WHEEL_URLS = Object.entries(customWheelFiles)
-  .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
-  .map(([, url]) => url as string);
-
-const customPanelFiles = ((import.meta as any).glob
-  ? (import.meta as any).glob('/public/panels/*.{png,jpg,jpeg,webp,avif}', {
+const rawPanelFiles = ((import.meta as any).glob
+  ? (import.meta as any).glob('/public/panels/*.*', {
       eager: true,
       query: '?url',
       import: 'default',
     })
-  : {}) as Record<string, string>;
+  : {}) as Record<string, unknown>;
 
-export const CUSTOM_PANEL_URLS = Object.entries(customPanelFiles)
-  .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
-  .map(([, url]) => url as string);
+const normalizePublicUrl = (keyPath: string): string => {
+  // Strip '/public/' prefix so browser requests clean root '/wheel/...' and '/panels/...'
+  const cleanPath = keyPath.replace(/^\/public\//, '/');
+  return encodeURI(cleanPath);
+};
+
+const isImageFile = (keyPath: string): boolean => {
+  return !keyPath.endsWith('.gitkeep') && /\.(png|jpe?g|webp|avif|gif)$/i.test(keyPath);
+};
+
+export const CUSTOM_WHEEL_URLS: string[] = Object.keys(rawWheelFiles)
+  .filter(isImageFile)
+  .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+  .map(normalizePublicUrl);
+
+export const CUSTOM_PANEL_URLS: string[] = Object.keys(rawPanelFiles)
+  .filter(isImageFile)
+  .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+  .map(normalizePublicUrl);
 
 // ----------------------------------------------------------------------------
 // YOUTUBE EMBED HELPER
@@ -503,7 +515,7 @@ export function getResolvedWheelItems(): WheelItemConfig[] {
     return {
       id: `custom-wheel-${i}`,
       title: cleanTitle,
-      description: 'Production visual from /public/wheel/ archive.',
+      description: 'Production visual from /wheel/ archive.',
       image: url,
       accentColor: defaultAccents[i % defaultAccents.length],
     };
@@ -514,17 +526,8 @@ export function getResolvedWheelItems(): WheelItemConfig[] {
 // BACKGROUND WALL RESOLVER (Merged with /public/panels/*)
 // ----------------------------------------------------------------------------
 export function getResolvedBackgroundPanels(): string[] {
-  const custom = CUSTOM_PANEL_URLS;
-  const panels = custom.length > 0 ? custom : siteConfig.backgroundWall.fallbackPanels;
-
-  // If too few images for the 10 background bento slots, duplicate them for remaining slots:
-  const TARGET_SLOTS = 10;
-  if (panels.length > 0 && panels.length < TARGET_SLOTS) {
-    const filled: string[] = [];
-    for (let i = 0; i < TARGET_SLOTS; i++) {
-      filled.push(panels[i % panels.length]);
-    }
-    return filled;
+  if (CUSTOM_PANEL_URLS.length > 0) {
+    return CUSTOM_PANEL_URLS;
   }
-  return panels;
+  return siteConfig.backgroundWall.fallbackPanels;
 }

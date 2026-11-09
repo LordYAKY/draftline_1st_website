@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { GLOBAL_TEXTURE_CACHE } from '../utils/assetCache';
-import { getResolvedBackgroundPanels } from '../config/siteConfig';
+import { getResolvedBackgroundPanels, CUSTOM_PANEL_URLS } from '../config/siteConfig';
 
 // ---------------------------------------------------------------------------
 // Customizable Panel Media Config Array
@@ -121,7 +121,7 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
 
   return useMemo(() => {
     // 1. Dynamic Background Panels from siteConfig & /public/panels/
-    const panelUrls = getResolvedBackgroundPanels();
+    const panelUrls = CUSTOM_PANEL_URLS.length > 0 ? CUSTOM_PANEL_URLS : getResolvedBackgroundPanels();
 
     const canvas = document.createElement('canvas');
     const canvasSize = isMobile ? 1024 : 2048;
@@ -207,59 +207,10 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
     const redrawSlots = () => {
       if (loadedImages.length === 0) return;
       ctx.fillStyle = '#07070B';
-      ctx.fillRect(0, 0, 2048, 2048);
-
-      const portraitImgs: HTMLImageElement[] = [];
-      const landscapeImgs: HTMLImageElement[] = [];
-      const mediumImgs: HTMLImageElement[] = [];
-
-      loadedImages.forEach((img) => {
-        const ratio =
-          (img.naturalWidth || img.width || 1) /
-          (img.naturalHeight || img.height || 1);
-        if (ratio < 0.88) portraitImgs.push(img);
-        else if (ratio > 1.25) landscapeImgs.push(img);
-        else mediumImgs.push(img);
-      });
-
-      let portraitIdx = 0;
-      let landscapeIdx = 0;
-      let mediumIdx = 0;
+      ctx.fillRect(0, 0, canvasSize, canvasSize);
 
       MANGA_BENTO_SLOTS.forEach((slot, sIdx) => {
-        let targetImg: HTMLImageElement | undefined;
-        if (slot.type === 'portrait') {
-          if (portraitImgs.length > 0) {
-            targetImg = portraitImgs[portraitIdx % portraitImgs.length];
-            portraitIdx++;
-          } else if (mediumImgs.length > 0) {
-            targetImg = mediumImgs[mediumIdx % mediumImgs.length];
-            mediumIdx++;
-          } else {
-            targetImg = loadedImages[sIdx % loadedImages.length];
-          }
-        } else if (slot.type === 'landscape') {
-          if (landscapeImgs.length > 0) {
-            targetImg = landscapeImgs[landscapeIdx % landscapeImgs.length];
-            landscapeIdx++;
-          } else if (mediumImgs.length > 0) {
-            targetImg = mediumImgs[mediumIdx % mediumImgs.length];
-            mediumIdx++;
-          } else {
-            targetImg = loadedImages[sIdx % loadedImages.length];
-          }
-        } else {
-          if (mediumImgs.length > 0) {
-            targetImg = mediumImgs[mediumIdx % mediumImgs.length];
-            mediumIdx++;
-          } else if (landscapeImgs.length > 0) {
-            targetImg = landscapeImgs[landscapeIdx % landscapeImgs.length];
-            landscapeIdx++;
-          } else {
-            targetImg = loadedImages[sIdx % loadedImages.length];
-          }
-        }
-
+        const targetImg = loadedImages[sIdx % loadedImages.length];
         if (targetImg) {
           drawImageCover(ctx, targetImg, slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
 

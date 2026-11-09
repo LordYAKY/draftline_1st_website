@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { X } from 'lucide-react';
 import gsap from 'gsap';
 import { GLOBAL_TEXTURE_CACHE, createFallbackTexture } from '../utils/assetCache';
-import { getResolvedWheelItems } from '../config/siteConfig';
+import { getResolvedWheelItems, CUSTOM_WHEEL_URLS } from '../config/siteConfig';
 import { PopupWebGLBackdrop, usePopup3DTilt } from './PopupWebGLBackdrop';
 
 interface ErrorBoundaryProps {
@@ -53,28 +53,42 @@ const resolvedWheelStages = getResolvedWheelItems();
 export const VISIBLE_SLOTS = 21;
 export const TOTAL_CARDS = 21;
 
+const defaultWheelAccents = [
+  '#FF1E38',
+  '#FF6B00',
+  '#FFB800',
+  '#00E5FF',
+  '#00F59B',
+  '#A855F7',
+  '#38BDF8',
+];
+
 export const WHEEL_ITEMS: FloatingCardData[] = Array.from(
   { length: TOTAL_CARDS },
   (_, i) => {
-    if (i < resolvedWheelStages.length) {
-      const base = resolvedWheelStages[i];
+    // When custom images exist in /public/wheel/, cycle through them across all 21 slots
+    if (CUSTOM_WHEEL_URLS.length > 0) {
+      const customUrl = CUSTOM_WHEEL_URLS[i % CUSTOM_WHEEL_URLS.length];
+      const filename = customUrl.split('/').pop()?.split('.')[0] || `Artwork #${(i % CUSTOM_WHEEL_URLS.length) + 1}`;
+      const cleanTitle = filename.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
       return {
         id: i,
-        title: base.title,
-        description: base.description,
-        accent: base.accentColor,
-        image: base.image,
+        title: cleanTitle,
+        description: 'Production visual from /wheel/ archive.',
+        accent: defaultWheelAccents[i % defaultWheelAccents.length],
+        image: customUrl,
         isBlank: false,
       };
     }
-    // Remaining slots left blank
+
+    const base = resolvedWheelStages[i % resolvedWheelStages.length];
     return {
       id: i,
-      title: '',
-      description: '',
-      accent: '#222230',
-      image: '',
-      isBlank: true,
+      title: base.title,
+      description: base.description,
+      accent: base.accentColor,
+      image: base.image,
+      isBlank: false,
     };
   }
 );
