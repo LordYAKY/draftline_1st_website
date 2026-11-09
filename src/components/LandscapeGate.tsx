@@ -1,15 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { RotateCw } from 'lucide-react';
 
-interface LandscapeGateProps {
-  forceRotated: boolean;
-  onToggleForceRotate: () => void;
-}
-
-export const LandscapeGate: React.FC<LandscapeGateProps> = ({
-  forceRotated,
-  onToggleForceRotate,
-}) => {
+export const LandscapeGate: React.FC = () => {
   const [isPortraitTouch, setIsPortraitTouch] = useState(false);
 
   useEffect(() => {
@@ -20,10 +11,10 @@ export const LandscapeGate: React.FC<LandscapeGateProps> = ({
         navigator.maxTouchPoints > 0 ||
         (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
       const isPortrait = window.innerHeight > window.innerWidth;
-      const isSmall = window.innerWidth < 900 || window.innerHeight < 900;
+      const isSmall = window.innerWidth < 1024 || window.innerHeight < 1024;
 
-      // Gate activates when device is touch-enabled, in portrait, and under 900px
-      setIsPortraitTouch(isTouch && isPortrait && isSmall && !forceRotated);
+      // Gate activates purely when a touch device is held vertically in Portrait orientation
+      setIsPortraitTouch(isTouch && isPortrait && isSmall);
     };
 
     checkOrientation();
@@ -33,21 +24,7 @@ export const LandscapeGate: React.FC<LandscapeGateProps> = ({
       window.removeEventListener('resize', checkOrientation);
       window.removeEventListener('orientationchange', checkOrientation);
     };
-  }, [forceRotated]);
-
-  // Handle Rotation Lock Bypass tap
-  const handleManualRotate = async () => {
-    try {
-      if (screen.orientation && (screen.orientation as any).lock) {
-        await (screen.orientation as any).lock('landscape').catch(() => {});
-      }
-      if (document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen().catch(() => {});
-      }
-    } catch (e) {}
-
-    onToggleForceRotate();
-  };
+  }, []);
 
   if (!isPortraitTouch) return null;
 
@@ -62,13 +39,13 @@ export const LandscapeGate: React.FC<LandscapeGateProps> = ({
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(230,30,50,0.18)_0%,transparent_70%)] pointer-events-none" />
 
       {/* Atmospheric Smoke / Aura Ring */}
-      <div className="relative w-40 h-40 mb-8 flex items-center justify-center">
+      <div className="relative w-36 h-36 mb-6 flex items-center justify-center">
         <div className="absolute inset-0 rounded-full border border-[#FF1E38]/25 animate-ping opacity-40 duration-1000" />
         <div className="absolute inset-2 rounded-full bg-gradient-to-tr from-[#E61E32]/20 via-[#FF5500]/15 to-transparent blur-xl" />
 
         {/* Sleek Animated Rotating Phone SVG */}
         <div
-          className="relative z-10 w-24 h-24 flex items-center justify-center"
+          className="relative z-10 w-20 h-20 flex items-center justify-center"
           style={{ animation: 'phone-rotate-flip 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite' }}
         >
           <svg
@@ -117,7 +94,6 @@ export const LandscapeGate: React.FC<LandscapeGateProps> = ({
               fill="#FFFFFF"
               opacity="0.5"
             />
-
             <defs>
               <linearGradient
                 id="phoneScreenGrad"
@@ -149,21 +125,6 @@ export const LandscapeGate: React.FC<LandscapeGateProps> = ({
         </p>
       </div>
 
-      {/* Rotation Lock Bypass Button */}
-      <div className="relative z-10 mt-8 flex flex-col items-center gap-2">
-        <button
-          type="button"
-          onClick={handleManualRotate}
-          className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-gradient-to-r from-[#E61E32] to-[#FF5500] hover:brightness-110 active:scale-95 text-white font-shoulders font-black text-lg tracking-wider uppercase rounded-full shadow-[0_0_30px_rgba(230,30,50,0.6)] transition-all cursor-pointer border border-white/20"
-        >
-          <RotateCw className="w-5 h-5 animate-spin-slow" />
-          <span>Rotate Screen Manually</span>
-        </button>
-        <span className="font-outfit text-[11px] text-white/50 tracking-wider">
-          (Bypasses phone orientation lock)
-        </span>
-      </div>
-
       <style>{`
         @keyframes phone-rotate-flip {
           0%, 18% {
@@ -175,13 +136,6 @@ export const LandscapeGate: React.FC<LandscapeGateProps> = ({
           92%, 100% {
             transform: rotate(0deg) scale(1);
           }
-        }
-        @keyframes spin-slow {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-        .animate-spin-slow {
-          animation: spin-slow 8s linear infinite;
         }
       `}</style>
     </aside>

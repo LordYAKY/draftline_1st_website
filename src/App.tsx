@@ -12,14 +12,12 @@ import { SeriesModal, SeriesDetail } from './components/SeriesModal';
 import { ContactModal } from './components/ContactModal';
 import { AboutStudioModal } from './components/AboutStudioModal';
 import { siteConfig } from './config/siteConfig';
-import { RotateCw } from 'lucide-react';
 import { LandscapeGate } from './components/LandscapeGate';
 
 gsap.registerPlugin(ScrollTrigger);
 
 export function App() {
   const [scrollProgress, setScrollProgress] = useState(0);
-  const [forceRotated, setForceRotated] = useState(false);
   const [isExploded, setIsExploded] = useState(false);
   const [isBurnStarted, setIsBurnStarted] = useState(false);
   const [tintColor, setTintColor] = useState('#E61E32');
@@ -87,23 +85,10 @@ export function App() {
   }, [isShowreelOpen, selectedSeries, isContactOpen, isAboutOpen]);
 
   return (
-    <div className={`relative w-full min-h-screen bg-[#0B0B10] text-[#F5F0E6] overflow-x-hidden selection:bg-[#E61E32] selection:text-white ${forceRotated ? 'force-landscape-wrapper' : ''}`}>
+    <div className="relative w-full min-h-screen bg-[#0B0B10] text-[#F5F0E6] overflow-x-hidden selection:bg-[#E61E32] selection:text-white">
       {/* 0. Landscape Gate Screen for Portrait Touch Devices */}
-      <LandscapeGate
-        forceRotated={forceRotated}
-        onToggleForceRotate={() => setForceRotated((prev) => !prev)}
-      />
+      <LandscapeGate />
 
-      {/* Floating Toggle to Exit Manual Rotation if active */}
-      {forceRotated && (
-        <button
-          onClick={() => setForceRotated(false)}
-          className="fixed bottom-4 right-4 z-[9999] px-4 py-2 bg-black/80 backdrop-blur-md border border-white/20 text-white rounded-full text-xs font-cabinet uppercase tracking-widest cursor-pointer shadow-xl flex items-center gap-2 hover:bg-[#E61E32] transition-colors"
-        >
-          <RotateCw className="w-3.5 h-3.5" />
-          <span>Exit Rotation</span>
-        </button>
-      )}
       {/* ========================================================================= */}
       {/* 1. SEAMLESS SINGLE-CANVAS 3D SCENE (With 3D Character Zoom & Shaders)     */}
       {/* ========================================================================= */}
@@ -151,7 +136,7 @@ export function App() {
                 href={siteConfig.promoBanner.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden sm:inline-flex items-center gap-3 px-4 py-2 bg-[#09080e]/90 hover:bg-[#120d16]/95 backdrop-blur-md border border-amber-400/40 hover:border-[#FFB800] shadow-[0_0_15px_rgba(255,184,0,0.12)] hover:shadow-[0_0_24px_rgba(230,30,50,0.4),0_0_16px_rgba(255,184,0,0.35)] transition-all duration-300 select-none cursor-pointer group"
+                className="header-contra-badge hidden sm:inline-flex items-center gap-3 px-4 py-2 bg-[#09080e]/90 hover:bg-[#120d16]/95 backdrop-blur-md border border-amber-400/40 hover:border-[#FFB800] shadow-[0_0_15px_rgba(255,184,0,0.12)] hover:shadow-[0_0_24px_rgba(230,30,50,0.4),0_0_16px_rgba(255,184,0,0.35)] transition-all duration-300 select-none cursor-pointer group"
                 style={{
                   clipPath: 'polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%)',
                 }}

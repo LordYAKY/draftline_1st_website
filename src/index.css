@@ -106,33 +106,125 @@ html.lenis, html.lenis body {
   animation: fire-text-thermal 2.8s ease-in-out infinite !important;
 }
 
-
 /* --------------------------------------------------------------------------- */
-/* Landscape Cinema Scaling for Horizontal Mobile Viewports (height <= 520px) */
+/* Landscape Mobile Viewports (height <= 540px and orientation: landscape)      */
+/* Clean Proportional Typography, Uniform Section Heights & Modal Sizing       */
 /* --------------------------------------------------------------------------- */
-@media (max-height: 520px) and (orientation: landscape) {
-  .landscape-cinema-content,
-  .landscape-cinema-modal {
-    zoom: 0.52;
+@media (max-height: 540px) and (orientation: landscape) {
+  /* 1. Uniform Section Height: identical breathing room, zero simultaneous dividers */
+  #section-01,
+  #section-02,
+  #section-03,
+  #section-04 {
+    min-height: 125vh !important;
+    padding-top: 3.5rem !important;
+    padding-bottom: 3.5rem !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
-}
 
-/* Force 90deg rotation lock bypass for portrait mobile devices */
-.force-landscape-wrapper {
-  position: fixed !important;
-  top: 0 !important;
-  left: 100vw !important;
-  width: 100dvh !important;
-  height: 100dvw !important;
-  transform: rotate(90deg) !important;
-  transform-origin: top left !important;
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-  -webkit-overflow-scrolling: touch !important;
-  z-index: 50 !important;
-}
+  /* Section 2 & 3 content alignment */
+  #section-02,
+  #section-03 {
+    justify-content: center !important;
+    align-items: stretch !important;
+  }
 
-.force-landscape-wrapper .landscape-cinema-content,
-.force-landscape-wrapper .landscape-cinema-modal {
-  zoom: 0.52;
+  /* 2. Top Navbar */
+  header {
+    height: 2.75rem !important; /* h-11 */
+    padding-left: 1.25rem !important; /* px-5 */
+    padding-right: 1.25rem !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  .header-logo,
+  .header-logo span {
+    font-size: 1.125rem !important; /* text-lg */
+    line-height: 1.25rem !important;
+  }
+
+  .header-contra-badge {
+    display: inline-flex !important;
+    transform: scale(0.75) !important;
+    transform-origin: left center !important;
+  }
+
+  header nav {
+    gap: 1rem !important; /* gap-4 */
+  }
+
+  header nav button span {
+    font-size: 10px !important;
+  }
+
+  /* 3. Section 1, 2, 3, 4 Main Headlines */
+  .anime-title {
+    font-size: 2.2rem !important;
+    line-height: 0.95 !important;
+  }
+
+  /* 4. Brush Subtitles */
+  .brush-text {
+    font-size: 1rem !important; /* text-base */
+    line-height: 1.25rem !important;
+    margin-top: 0.25rem !important; /* mt-1 */
+  }
+
+  /* 5. Body Paragraphs */
+  #section-01 p,
+  #section-02 p,
+  #section-03 p,
+  #section-04 p {
+    font-size: 11px !important;
+    line-height: 1.5 !important;
+    max-width: 20rem !important; /* max-w-xs */
+    margin-top: 0.5rem !important; /* mt-2 */
+  }
+
+  /* Section 1 CTA button proportion */
+  #section-01 button {
+    margin-top: 0.75rem !important;
+    padding: 0.5rem 1.25rem !important;
+    font-size: 0.875rem !important;
+  }
+
+  /* 6. Section 3 Left Preview & Right Column */
+  #section-03 .preview-card-caption {
+    bottom: 0.5rem !important;
+    left: 0.6rem !important;
+    right: 0.6rem !important;
+  }
+
+  #section-03 .preview-card-title {
+    font-size: 1.15rem !important;
+    line-height: 1.15rem !important;
+  }
+
+  #section-03 .preview-card-meta {
+    font-size: 9px !important;
+    margin-top: 0.15rem !important;
+  }
+
+  #section-03 .series-title-btn span {
+    font-size: 1.25rem !important; /* text-xl */
+    line-height: 1.25 !important; /* leading-tight */
+    padding-top: 0.125rem !important; /* py-0.5 */
+    padding-bottom: 0.125rem !important;
+  }
+
+  #section-03 .series-list-container {
+    gap: 0.375rem !important; /* gap-1.5 */
+    padding-top: 0.25rem !important;
+  }
+
+  /* 7. Popups / Modals on Landscape Phone */
+  .landscape-cinema-modal {
+    max-width: 78vw !important;
+    max-height: 82dvh !important;
+    padding: 1rem !important; /* p-4 */
+  }
 }
