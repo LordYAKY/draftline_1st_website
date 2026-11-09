@@ -38,6 +38,7 @@ export function App() {
       wheelMultiplier: 0.55,
       touchMultiplier: 1.2,
       smoothWheel: true,
+      syncTouch: false,
     });
     lenisRef.current = lenis;
     (window as any).__lenis = lenis;
@@ -116,8 +117,8 @@ export function App() {
         }}
       >
         {/* Top Navbar with Dark Black Gradient Backdrop */}
-        <header className="fixed top-0 left-0 right-0 z-40 px-4 sm:px-10 flex items-center justify-between bg-gradient-to-b from-[#050508] via-[#050508]/90 to-transparent py-3.5 sm:py-5 pointer-events-auto">
-          <div className="flex items-center gap-4 sm:gap-6">
+        <header className="fixed top-0 left-0 right-0 z-40 max-md:h-14 max-md:px-3.5 max-md:py-0 px-4 sm:px-10 py-3.5 sm:py-5 flex items-center justify-between bg-[#050508]/95 md:bg-gradient-to-b md:from-[#050508] md:via-[#050508]/90 md:to-transparent backdrop-blur-md pointer-events-auto select-none">
+          <div className="flex items-center gap-2 sm:gap-4 md:gap-6 flex-shrink-0 select-none">
             <a
               href="#section-01"
               className="flex items-center gap-2 group cursor-pointer select-none"
@@ -165,7 +166,7 @@ export function App() {
           </div>
 
           {/* Awwwards Stationary Top Nav Links: Behind the Scene, Works, Who Are We? */}
-          <nav className="flex items-center gap-2 sm:gap-6">
+          <nav className="flex items-center max-md:gap-1.5 gap-2 sm:gap-6 flex-shrink-0 select-none whitespace-nowrap">
             <RollingNavButton
               label="BEHIND THE SCENE"
               accentColor="#FF1E38"

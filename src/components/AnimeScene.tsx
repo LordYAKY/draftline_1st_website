@@ -115,7 +115,7 @@ function drawImageCover(
   ctx.restore();
 }
 
-function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer) {
+function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = false) {
   const glRef = useRef(gl);
   glRef.current = gl;
 
@@ -124,62 +124,69 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer) {
     const panelUrls = getResolvedBackgroundPanels();
 
     const canvas = document.createElement('canvas');
-    canvas.width = 2048;
-    canvas.height = 2048;
+    const canvasSize = isMobile ? 1024 : 2048;
+    const scale = isMobile ? 0.5 : 1.0;
+    canvas.width = canvasSize;
+    canvas.height = canvasSize;
     const ctx = canvas.getContext('2d')!;
 
     // Initial base: Thick 18px dark obsidian ink gutters (#07070b)
     ctx.fillStyle = '#07070B';
-    ctx.fillRect(0, 0, 2048, 2048);
+    ctx.fillRect(0, 0, canvasSize, canvasSize);
 
     // Frame 0 Synchronous High-Art Manga Bento Canvas Painting (ZERO waiting!)
     const KANJI_MARKS = ['斬', '極', '創', '影', '魂', '炎', '閃', '神', '龍', '鋼'];
     MANGA_BENTO_SLOTS.forEach((slot, sIdx) => {
+      const sx = slot.x * scale;
+      const sy = slot.y * scale;
+      const sw = slot.w * scale;
+      const sh = slot.h * scale;
+
       // 1. Subtle deep charcoal/obsidian gradient inside panel
-      const pGrad = ctx.createLinearGradient(slot.x, slot.y, slot.x + slot.w, slot.y + slot.h);
+      const pGrad = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh);
       pGrad.addColorStop(0, '#0E0E16');
       pGrad.addColorStop(0.5, '#151522');
       pGrad.addColorStop(1, '#0A0A10');
       ctx.fillStyle = pGrad;
-      ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
+      ctx.fillRect(sx, sy, sw, sh);
 
       // 2. Diagonal anime speed-lines
       ctx.save();
       ctx.beginPath();
-      ctx.rect(slot.x, slot.y, slot.w, slot.h);
+      ctx.rect(sx, sy, sw, sh);
       ctx.clip();
       ctx.strokeStyle = 'rgba(255, 30, 56, 0.12)';
-      ctx.lineWidth = 1.5;
-      for (let i = slot.x - 200; i < slot.x + slot.w + 200; i += 36) {
+      ctx.lineWidth = 1.5 * scale;
+      for (let i = sx - 200 * scale; i < sx + sw + 200 * scale; i += 36 * scale) {
         ctx.beginPath();
-        ctx.moveTo(i, slot.y);
-        ctx.lineTo(i + 160, slot.y + slot.h);
+        ctx.moveTo(i, sy);
+        ctx.lineTo(i + 160 * scale, sy + sh);
         ctx.stroke();
       }
 
       // 3. Manga Halftone Dot Matrix
       ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
-      for (let dx = slot.x + 12; dx < slot.x + slot.w; dx += 20) {
-        for (let dy = slot.y + 12; dy < slot.y + slot.h; dy += 20) {
+      for (let dx = sx + 12 * scale; dx < sx + sw; dx += 20 * scale) {
+        for (let dy = sy + 12 * scale; dy < sy + sh; dy += 20 * scale) {
           ctx.beginPath();
-          ctx.arc(dx, dy, 1.5, 0, Math.PI * 2);
+          ctx.arc(dx, dy, 1.5 * scale, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
       // 4. Large Kanji Watermark
       const kanji = KANJI_MARKS[sIdx % KANJI_MARKS.length];
-      ctx.font = '900 120px sans-serif';
+      ctx.font = `900 ${Math.floor(120 * scale)}px sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-      ctx.fillText(kanji, slot.x + slot.w / 2, slot.y + slot.h / 2);
+      ctx.fillText(kanji, sx + sw / 2, sy + sh / 2);
       ctx.restore();
 
       // 5. Crisp 4px inner panel border (#1a1a24)
       ctx.strokeStyle = '#1A1A24';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(slot.x, slot.y, slot.w, slot.h);
+      ctx.lineWidth = 4 * scale;
+      ctx.strokeRect(sx, sy, sw, sh);
     });
 
     const texture = new THREE.CanvasTexture(canvas);
@@ -254,18 +261,18 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer) {
         }
 
         if (targetImg) {
-          drawImageCover(ctx, targetImg, slot.x, slot.y, slot.w, slot.h);
+          drawImageCover(ctx, targetImg, slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
 
           ctx.save();
           ctx.beginPath();
-          ctx.rect(slot.x, slot.y, slot.w, slot.h);
+          ctx.rect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
           ctx.clip();
 
           // Subtle screentone overlay
           ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
           const dotSpacing = 16;
-          for (let dx = slot.x; dx < slot.x + slot.w; dx += dotSpacing) {
-            for (let dy = slot.y; dy < slot.y + slot.h; dy += dotSpacing) {
+          for (let dx = slot.x * scale; dx < (slot.x + slot.w) * scale; dx += dotSpacing * scale) {
+            for (let dy = slot.y * scale; dy < (slot.y + slot.h) * scale; dy += dotSpacing * scale) {
               ctx.beginPath();
               ctx.arc(dx + 8, dy + 8, 1.8, 0, Math.PI * 2);
               ctx.fill();
@@ -290,7 +297,7 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer) {
           // Crisp 4px inner border
           ctx.strokeStyle = '#1A1A24';
           ctx.lineWidth = 4;
-          ctx.strokeRect(slot.x, slot.y, slot.w, slot.h);
+          ctx.strokeRect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
         }
       });
 
@@ -336,16 +343,18 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer) {
 interface FlatMangaBackgroundProps {
   scrollProgress: number;
   tintColor: string;
+  isMobile?: boolean;
 }
 
 function FlatMangaBackground({
   scrollProgress,
   tintColor: _tintColor,
+  isMobile = false,
 }: FlatMangaBackgroundProps) {
   const { gl } = useThree();
   const meshRef = useRef<THREE.Mesh>(null);
   const materialRef = useRef<THREE.MeshStandardMaterial>(null);
-  const texture = useMangaBentoWallTexture(gl);
+  const texture = useMangaBentoWallTexture(gl, isMobile);
   const currentWallColor = useRef(new THREE.Color('#420D15'));
 
   useFrame((state, delta) => {
@@ -617,7 +626,7 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
     <div className="fixed inset-0 w-full h-full pointer-events-none z-[1]">
       <Canvas
         shadows
-        dpr={isMobile ? [1, 1.2] : [1, 1.5]}
+        dpr={isMobile ? 1 : [1, 1.5]}
         performance={{ min: 0.5 }}
         gl={{
           antialias: true,
@@ -644,6 +653,7 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
         <FlatMangaBackground
           scrollProgress={scrollProgress}
           tintColor={tintColor}
+          isMobile={isMobile}
         />
 
         {/* Subtle Atmospheric Dust & Ember Motes (22 tiny motes, z = -2 to 3) */}
@@ -653,14 +663,16 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
         <CameraDirector scrollProgress={scrollProgress} />
 
         {/* Filmic Post-Processing (multisampling={0} for locked 60+ FPS) */}
-        <EffectComposer multisampling={0} enableNormalPass={false}>
-          <Bloom
-            luminanceThreshold={1.0}
-            mipmapBlur
-            intensity={0.65}
-          />
-          <Vignette darkness={0.5} offset={0.3} />
-        </EffectComposer>
+        {!isMobile && (
+          <EffectComposer multisampling={0} enableNormalPass={false}>
+            <Bloom
+              luminanceThreshold={1.0}
+              mipmapBlur
+              intensity={0.65}
+            />
+            <Vignette darkness={0.5} offset={0.3} />
+          </EffectComposer>
+        )}
       </Canvas>
     </div>
   );

@@ -175,7 +175,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 w-[94vw] max-w-xl max-h-[88vh] overflow-y-auto overscroll-contain rounded-2xl p-6 sm:p-8 md:p-10 bg-gradient-to-b from-[#1a130b]/80 via-[#0c0a0e]/88 to-[#140d08]/92 backdrop-blur-2xl border border-amber-400/20 shadow-[0_25px_90px_rgba(0,0,0,0.85),0_0_70px_-10px_rgba(245,158,11,0.22),inset_0_1px_24px_rgba(255,190,90,0.08)] select-none will-change-transform"
+        className="relative z-10 max-md:w-[86vw] max-md:max-h-[72dvh] max-md:my-auto max-md:p-5 overflow-y-auto w-[94vw] max-w-xl max-h-[88vh] overscroll-contain rounded-2xl p-6 sm:p-8 md:p-10 bg-gradient-to-b from-[#1a130b]/80 via-[#0c0a0e]/88 to-[#140d08]/92 backdrop-blur-2xl border border-amber-400/20 shadow-[0_25px_90px_rgba(0,0,0,0.85),0_0_70px_-10px_rgba(245,158,11,0.22),inset_0_1px_24px_rgba(255,190,90,0.08)] select-none will-change-transform"
       >
         {/* Floating Close Button */}
         <button
@@ -212,7 +212,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
               <div className="brush-text text-xl sm:text-2xl text-amber-400 tracking-wide mb-1">
                 Start a Conversation
               </div>
-              <h2 className="anime-title text-4xl sm:text-5xl text-white tracking-tight">
+              <h2 className="anime-title text-4xl sm:text-5xl max-md:text-2xl text-white tracking-tight">
                 {siteConfig.contactSection.modalTitle}
               </h2>
               <p className="font-outfit text-sm text-white/70">

@@ -608,27 +608,52 @@ function SingleWheelScene({
   const [wheelAngleState, setWheelAngleState] = useState(0);
   const [velocityState, setVelocityState] = useState(0);
 
+  const wasTouchDraggedRef = useRef(false);
+  const touchStartPosRef = useRef({ x: 0, y: 0 });
+
   // Touch-Swipe Support on 3D Wheel for mobile phones
   useEffect(() => {
     let lastTouchY = 0;
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length > 0) {
         lastTouchY = e.touches[0].clientY;
+        touchStartPosRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        wasTouchDraggedRef.current = false;
+        const rect = gl.domElement.getBoundingClientRect();
+        if (rect) {
+          mouseNDC.current.x = ((e.touches[0].clientX - rect.left) / rect.width) * 2 - 1;
+          mouseNDC.current.y = -((e.touches[0].clientY - rect.top) / rect.height) * 2 + 1;
+        }
       }
     };
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length > 0 && !isLightboxOpen) {
-        const deltaTouchY = lastTouchY - e.touches[0].clientY;
-        lastTouchY = e.touches[0].clientY;
-        targetScrollOffset.current += deltaTouchY * 0.006;
+        const touch = e.touches[0];
+        const dist = Math.hypot(
+          touch.clientX - touchStartPosRef.current.x,
+          touch.clientY - touchStartPosRef.current.y
+        );
+        if (dist > 7) {
+          wasTouchDraggedRef.current = true;
+        }
+        const deltaTouchY = lastTouchY - touch.clientY;
+        lastTouchY = touch.clientY;
+        targetScrollOffset.current += deltaTouchY * 0.004;
       }
+    };
+    const onTouchEnd = () => {
+      setTimeout(() => {
+        wasTouchDraggedRef.current = false;
+      }, 100);
     };
     const dom = gl.domElement;
     dom.addEventListener('touchstart', onTouchStart, { passive: true });
     dom.addEventListener('touchmove', onTouchMove, { passive: true });
+    dom.addEventListener('touchend', onTouchEnd, { passive: true });
     return () => {
       dom.removeEventListener('touchstart', onTouchStart);
       dom.removeEventListener('touchmove', onTouchMove);
+      dom.removeEventListener('touchend', onTouchEnd);
     };
   }, [gl, isLightboxOpen]);
 
@@ -683,6 +708,7 @@ function SingleWheelScene({
   useEffect(() => {
     const onCanvasClick = () => {
       if (isLightboxOpen) return;
+      if (wasTouchDraggedRef.current) return;
       if (hoveredCardIndexRef.current !== null) {
         const slot = hoveredCardIndexRef.current;
         const mesh = cardMeshesRef.current[slot];
@@ -776,9 +802,9 @@ function SingleWheelScene({
 
       {/* 21 Wheel Cards + Center Core Orb Particle System */}
       <group
-        position={isMobile ? [0, -0.35, -0.8] : [1.48, 0.34, 0]}
-        scale={isMobile ? 0.68 : 1.0}
+        position={isMobile ? [0, -0.52, 0] : [1.48, 0.34, 0]}
         rotation={[0, 0, -0.18]}
+        scale={isMobile ? 0.50 : 1.0}
       >
         {/* 3D GPU Particle Vortex at 3D center of the ring (renderOrder={9300}) */}
         <InkEmberVortex
@@ -892,7 +918,7 @@ function WheelImageLightbox({
         onMouseLeave={handleMouseLeave}
         onClick={(e) => e.stopPropagation()}
         style={tiltStyle}
-        className="relative z-10 w-[94vw] max-w-4xl max-h-[88vh] bg-[#07070D] border border-white/10 shadow-[0_25px_90px_rgba(0,0,0,0.95)] rounded-2xl overflow-hidden group select-none will-change-transform"
+        className="relative z-10 max-md:w-[86vw] max-md:max-h-[72dvh] max-md:my-auto max-md:p-5 overflow-y-auto w-[94vw] max-w-4xl max-h-[88vh] bg-[#07070D] border border-white/10 shadow-[0_25px_90px_rgba(0,0,0,0.95)] rounded-2xl overflow-hidden group select-none will-change-transform"
       >
         {/* Soft Diagonal Glass Sheen Sweeping Across Surface */}
         <div
@@ -920,7 +946,7 @@ function WheelImageLightbox({
           {/* Smooth Dark Gradient Fade Over Bottom of Artwork */}
           <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/70 to-transparent pt-28 pb-6 px-6 sm:px-8 flex flex-col justify-end">
             <div className="flex flex-wrap items-baseline gap-3">
-              <h3 className="font-shoulders font-black text-2xl sm:text-4xl text-white tracking-wider uppercase drop-shadow-lg">
+              <h3 className="font-shoulders font-black text-2xl sm:text-4xl max-md:text-2xl text-white tracking-wider uppercase drop-shadow-lg">
                 {card.title}
               </h3>
             </div>
@@ -990,7 +1016,7 @@ export const OrbitalWheelGallery: React.FC = () => {
           frameloop={isSection2Visible ? 'always' : 'never'}
           camera={{ position: [0, 0, 5.8], fov: 42 }}
           gl={{ antialias: true, powerPreference: 'high-performance', alpha: true }}
-          dpr={isMobile ? [1, 1.2] : [1.2, 1.6]}
+          dpr={isMobile ? 1 : [1.2, 1.6]}
           style={{ width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'auto' }}
           onPointerMissed={() => {
             if (hoveredCardIndexRef.current !== null) {

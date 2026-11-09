@@ -108,6 +108,21 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
     onHoverSeries?.(item.color);
   };
 
+  // Touch-to-preview on mobile vs direct open on desktop
+  const handleTitleClick = (item: ExtendedSeriesDetail) => {
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    if (isMobile) {
+      if (activeSeries.id === item.id) {
+        onOpenSeries(item);
+      } else {
+        handleSeriesHover(item);
+      }
+    } else {
+      handleSeriesHover(item);
+      onOpenSeries(item);
+    }
+  };
+
   // Debounced leave on parent list container (250ms gap tolerance)
   const handleListMouseLeave = () => {
     if (leaveTimeoutRef.current) clearTimeout(leaveTimeoutRef.current);
@@ -164,7 +179,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       {/* ========================================================================= */}
       <section
         id="section-02"
-        className="relative min-h-screen py-24 flex flex-col justify-center p-6 sm:p-14 lg:p-20 pointer-events-none overflow-hidden"
+        className="relative min-h-screen py-24 flex flex-col justify-center max-md:justify-start max-md:pt-20 p-6 sm:p-14 lg:p-20 pointer-events-none overflow-hidden"
       >
         {/* Full-height dark atmospheric shadow gradient behind Section 2 left text */}
         <div className="absolute inset-y-0 left-0 w-full md:w-[52vw] bg-gradient-to-r from-[#050508] via-[#050508]/85 to-transparent pointer-events-none z-[15]" />
@@ -175,7 +190,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         </div>
 
         {/* Left Column: Atmospheric Studio Copy (compact on mobile, stacked nicely) */}
-        <div className="relative z-20 max-w-xl pointer-events-none space-y-4 text-center md:text-left w-full md:w-fit pt-20 md:pt-0 px-4 md:px-0">
+        <div className="relative z-20 max-w-xl pointer-events-none space-y-4 text-center md:text-left w-full md:w-fit max-md:pt-4 pt-20 md:pt-0 px-4 md:px-0">
           <div className="space-y-2 pointer-events-auto">
             <h2 className="anime-title text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-white tracking-wide">
               {siteConfig.bigScreenSection.headline}
@@ -208,6 +223,19 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       >
         {/* Soft full-section dark gradient backdrop on the right column behind Now Streaming */}
         <div className="absolute inset-y-0 right-0 w-full md:w-4/5 lg:w-3/5 bg-gradient-to-l from-[#050508]/95 via-[#050508]/80 to-transparent pointer-events-none" />
+
+        {/* On mobile (< 768px): Heading FIRST at the top */}
+        <div className="lg:hidden relative z-10 w-full text-left space-y-1 mb-6 pointer-events-auto">
+          <h2 className="anime-title text-4xl sm:text-6xl text-white">
+            {siteConfig.streamingSection.headline}
+          </h2>
+          <div className="brush-text text-xl sm:text-3xl text-[#FFB800]">
+            {siteConfig.streamingSection.brushSubtitle}
+          </div>
+          <p className="text-xs sm:text-sm text-[#F5F0E6]/90 font-outfit mt-1">
+            {siteConfig.streamingSection.description}
+          </p>
+        </div>
 
         <div className="relative z-10 w-full flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-16">
           {/* LEFT SIDE: Clean 120FPS Hardware-Accelerated 16:9 Preview Showcase Card */}
@@ -249,10 +277,10 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                   {activeSeries.title}
                 </h3>
                 <div
-                  className="font-outfit text-xs sm:text-sm font-semibold tracking-wide uppercase mt-2 flex items-center gap-2 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
+                  className="font-outfit text-xs sm:text-sm font-semibold tracking-wide uppercase mt-2 flex items-center gap-2 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] whitespace-nowrap"
                   style={{ color: activeSeries.color }}
                 >
-                  <span>{activeSeries.category}</span>
+                  <span className="whitespace-nowrap flex-shrink-0">{activeSeries.category}</span>
                   <span className="text-white/40">—</span>
                   <span className="text-white/85">
                     {activeSeries.partnerOrCredit ? activeSeries.partnerOrCredit : 'With Draftline Studio'}
@@ -264,7 +292,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
 
           {/* RIGHT SIDE: Now Streaming Titles (Zero Cut-Off Canvas, Zero Stuck Hover!) */}
           <div className="relative max-w-xl pointer-events-auto space-y-4 text-left w-full">
-            <div className="space-y-1">
+            <div className="hidden lg:block space-y-1">
               <h2 className="anime-title text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-white">
                 {siteConfig.streamingSection.headline}
               </h2>
@@ -273,7 +301,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
               </div>
             </div>
 
-            <p className="text-sm sm:text-base text-[#F5F0E6]/90 font-outfit">
+            <p className="hidden lg:block text-sm sm:text-base text-[#F5F0E6]/90 font-outfit">
               {siteConfig.streamingSection.description}
             </p>
 
@@ -288,10 +316,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                   series={item}
                   isActive={activeSeries.id === item.id}
                   onHover={() => handleSeriesHover(item)}
-                  onClick={() => {
-                    handleSeriesHover(item);
-                    onOpenSeries(item);
-                  }}
+                  onClick={() => handleTitleClick(item)}
                 />
               ))}
             </div>

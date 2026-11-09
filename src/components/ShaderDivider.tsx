@@ -24,6 +24,7 @@ const FRAGMENT_SHADER = `
   uniform float uProgress;
   uniform float uDirection;
   uniform vec2 uResolution;
+  uniform float uIsMobile;
 
   vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
   vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -69,12 +70,15 @@ const FRAGMENT_SHADER = `
       return;
     }
 
+    // Reduce splitOffset and jiggle by 65% on mobile (< 768px) for razor-sharp plasma cut:
+    float mobileScale = (uIsMobile > 0.5) ? 0.35 : 1.0;
+
     // Continuous hyper-beam jiggle physics
-    float jiggle = (sin(uv.x * 40.0 - uTime * 32.0) * 0.035 + snoise(vec2(uv.x * 18.0, uTime * 24.0)) * 0.045) * beamEnvelope;
+    float jiggle = (sin(uv.x * 40.0 - uTime * 32.0) * 0.035 + snoise(vec2(uv.x * 18.0, uTime * 24.0)) * 0.045) * beamEnvelope * mobileScale;
 
     // Tapered Eye / Katana Incision opening that peaks right at the beam and tapers smoothly to 0
     float incisionCurve = clamp(sin(uProgress * 3.14159) * 1.35, 0.15, 1.0);
-    float splitOffset = exp(-pow(distFromHead * 4.5, 2.0)) * 0.16 * incisionCurve;
+    float splitOffset = exp(-pow(distFromHead * 4.5, 2.0)) * 0.16 * incisionCurve * mobileScale;
 
     // Upper and lower red incision cut lines
     float upperLine = smoothstep(0.03, 0.005, abs((uv.y - 0.5) - splitOffset)) * beamEnvelope;
@@ -202,6 +206,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     const uProgressLoc = gl.getUniformLocation(program, 'uProgress');
     const uDirectionLoc = gl.getUniformLocation(program, 'uDirection');
     const uResolutionLoc = gl.getUniformLocation(program, 'uResolution');
+    const uIsMobileLoc = gl.getUniformLocation(program, 'uIsMobile');
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -245,6 +250,8 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       gl.uniform1f(uProgressLoc, progressRef.current);
       gl.uniform1f(uDirectionLoc, dirVal);
       gl.uniform2f(uResolutionLoc, canvas.width, canvas.height);
+      const isMobileVal = (window.innerWidth < 768) ? 1.0 : 0.0;
+      gl.uniform1f(uIsMobileLoc, isMobileVal);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
@@ -294,7 +301,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       {/* 100% Transparent WebGL Canvas centered over the seam */}
       <canvas
         ref={canvasRef}
-        className="absolute -top-10 left-0 right-0 w-full h-20 pointer-events-none bg-transparent"
+        className="absolute -top-10 max-md:-top-2.5 left-0 right-0 w-full h-20 max-md:h-5 pointer-events-none bg-transparent"
         style={{ background: 'transparent' }}
       />
     </div>

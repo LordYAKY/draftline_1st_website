@@ -236,7 +236,7 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 w-[94vw] max-w-3xl max-h-[88vh] overflow-y-auto overscroll-contain bg-[#07070D] border border-white/10 shadow-[0_25px_90px_rgba(0,0,0,0.95)] rounded-2xl flex flex-col group will-change-transform scrollbar-thin scrollbar-thumb-white/20"
+        className="relative z-10 max-md:w-[86vw] max-md:max-h-[72dvh] max-md:my-auto max-md:p-5 overflow-y-auto w-[94vw] max-w-3xl max-h-[88vh] overscroll-contain bg-[#07070D] border border-white/10 shadow-[0_25px_90px_rgba(0,0,0,0.95)] rounded-2xl flex flex-col group will-change-transform scrollbar-thin scrollbar-thumb-white/20"
       >
         {/* 1. Full-Bleed Edge-to-Edge Video Viewport */}
         <div className="relative w-full aspect-video bg-black overflow-hidden select-none flex-shrink-0">
@@ -476,7 +476,7 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
         <div className="p-6 sm:p-8 space-y-6 -mt-3 relative z-20">
           <div>
             <div className="flex flex-wrap items-baseline gap-3">
-              <h2 className="anime-title text-4xl sm:text-6xl text-white tracking-wide drop-shadow-xl">
+              <h2 className="anime-title text-4xl sm:text-6xl max-md:text-2xl text-white tracking-wide drop-shadow-xl">
                 {series.title}
               </h2>
               <span className="brush-text text-xl sm:text-2xl text-[#FF6B00]">
