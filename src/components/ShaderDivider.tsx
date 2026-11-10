@@ -6,6 +6,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 interface ShaderDividerProps {
   accentColor?: string;
+  secondaryColor?: string;
   direction?: 'ltr' | 'rtl';
   prevSectionId?: string;
   nextSectionId?: string;
@@ -25,6 +26,8 @@ const FRAGMENT_SHADER = `
   uniform float uDirection;
   uniform vec2 uResolution;
   uniform float uIsMobile;
+  uniform vec3 uPrimaryColor;
+  uniform vec3 uSecondaryColor;
 
   vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
   vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -112,6 +115,8 @@ const FRAGMENT_SHADER = `
 `;
 
 export const ShaderDivider: React.FC<ShaderDividerProps> = ({
+  accentColor = '#E61E32',
+  secondaryColor = '#FFB800',
   direction = 'ltr',
   prevSectionId: _prevSectionId,
   nextSectionId: _nextSectionId,
@@ -207,6 +212,13 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     const uDirectionLoc = gl.getUniformLocation(program, 'uDirection');
     const uResolutionLoc = gl.getUniformLocation(program, 'uResolution');
     const uIsMobileLoc = gl.getUniformLocation(program, 'uIsMobile');
+    const uPrimaryColorLoc = gl.getUniformLocation(program, 'uPrimaryColor');
+    const uSecondaryColorLoc = gl.getUniformLocation(program, 'uSecondaryColor');
+
+    const hexToRgb = (hex: string) => {
+      const c = parseInt(hex.replace('#', ''), 16);
+      return [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255];
+    };
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -252,6 +264,8 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       gl.uniform2f(uResolutionLoc, canvas.width, canvas.height);
       const isMobileVal = (window.innerWidth < 768) ? 1.0 : 0.0;
       gl.uniform1f(uIsMobileLoc, isMobileVal);
+      gl.uniform3fv(uPrimaryColorLoc, hexToRgb(accentColor));
+      gl.uniform3fv(uSecondaryColorLoc, hexToRgb(secondaryColor));
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };

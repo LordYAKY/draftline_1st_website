@@ -11,16 +11,34 @@ import { ShowreelModal } from './components/ShowreelModal';
 import { SeriesModal, SeriesDetail } from './components/SeriesModal';
 import { ContactModal } from './components/ContactModal';
 import { AboutStudioModal } from './components/AboutStudioModal';
-import { siteConfig } from './config/siteConfig';
 import { LandscapeGate } from './components/LandscapeGate';
+import { SiteDataProvider, useSiteData } from './context/SiteDataContext';
+import { SetupAdmin } from './components/SetupAdmin';
 
 gsap.registerPlugin(ScrollTrigger);
 
 export function App() {
+  return (
+    <SiteDataProvider>
+      <AppContent />
+      <SetupAdmin />
+    </SiteDataProvider>
+  );
+}
+
+function AppContent() {
+  const { data, themeColors } = useSiteData();
   const [scrollProgress, setScrollProgress] = useState(0);
   const [isExploded, setIsExploded] = useState(false);
   const [isBurnStarted, setIsBurnStarted] = useState(false);
-  const [tintColor, setTintColor] = useState('#E61E32');
+  const [tintColor, setTintColor] = useState(themeColors.wallTint || '#8A0814');
+
+  // Update tintColor when themeColors change
+  useEffect(() => {
+    if (themeColors.wallTint) {
+      setTintColor(themeColors.wallTint);
+    }
+  }, [themeColors.wallTint]);
 
   // Distinct modal interactive states
   const [isShowreelOpen, setIsShowreelOpen] = useState(false);
@@ -85,7 +103,12 @@ export function App() {
   }, [isShowreelOpen, selectedSeries, isContactOpen, isAboutOpen]);
 
   return (
-    <div className="relative w-full min-h-screen bg-[#0B0B10] text-[#F5F0E6] overflow-x-hidden selection:bg-[#E61E32] selection:text-white">
+    <div
+      className="relative w-full min-h-screen text-[#F5F0E6] overflow-x-hidden selection:text-white transition-colors duration-500"
+      style={{
+        backgroundColor: themeColors.backgroundDark || '#050508',
+      }}
+    >
       {/* 0. Landscape Gate Screen for Portrait Touch Devices */}
       <LandscapeGate />
 
@@ -96,6 +119,7 @@ export function App() {
         <AnimeScene
           scrollProgress={scrollProgress}
           tintColor={tintColor}
+          rimColor={themeColors.primaryAccent}
           isExploded={isExploded}
         />
       </Suspense>
@@ -131,20 +155,28 @@ export function App() {
             </a>
 
             {/* Frameless Top-Bar Typography: Concept Demo & Contra Link */}
-            {siteConfig.promoBanner?.enabled && (
+            {data.promoBanner.enabled && (
               <a
-                href={siteConfig.promoBanner.url}
+                href={data.promoBanner.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="group relative inline-flex items-center gap-2 ml-6 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/55 hover:text-white transition-colors duration-300 whitespace-nowrap"
               >
-                <span>Concept by Yaki Fuyumi</span>
-                <span className="text-[#E61E32]">—</span>
-                <span className="text-white/90 group-hover:text-[#FFB800] transition-colors duration-300">
-                  Commission on Contra
+                <span>{data.promoBanner.creatorText}</span>
+                <span style={{ color: themeColors.primaryAccent }}>—</span>
+                <span
+                  className="text-white/90 transition-colors duration-300"
+                  style={{ color: 'rgba(255, 255, 255, 0.9)' }}
+                >
+                  {data.promoBanner.ctaText}
                 </span>
-                {/* Sleek bottom laser line on hover (matching the right-side nav links, ZERO boxes!) */}
-                <span className="absolute bottom-0 left-0 w-full h-[1.5px] bg-gradient-to-r from-[#E61E32] via-[#FFB800] to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
+                {/* Sleek bottom laser line on hover */}
+                <span
+                  className="absolute bottom-0 left-0 w-full h-[1.5px] scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left"
+                  style={{
+                    background: `linear-gradient(to right, ${themeColors.primaryAccent}, ${themeColors.secondaryAccent}, transparent)`,
+                  }}
+                />
               </a>
             )}
           </div>
@@ -153,7 +185,7 @@ export function App() {
           <nav className="flex items-center gap-3 sm:gap-6 flex-shrink-0 select-none whitespace-nowrap">
             <RollingNavButton
               label="BEHIND THE SCENE"
-              accentColor="#FF1E38"
+              accentColor={themeColors.primaryAccent}
               onClick={() => {
                 if (lenisRef.current) {
                   lenisRef.current.scrollTo('#section-02', { offset: 0, duration: 1.6 });
@@ -164,7 +196,7 @@ export function App() {
             />
             <RollingNavButton
               label="WORKS"
-              accentColor="#FFB800"
+              accentColor={themeColors.secondaryAccent}
               onClick={() => {
                 if (lenisRef.current) {
                   lenisRef.current.scrollTo('#section-03', { offset: 0, duration: 1.6 });
@@ -175,10 +207,19 @@ export function App() {
             />
             <RollingNavButton
               label="WHO ARE WE?"
-              accentColor="#FF1E38"
+              accentColor={themeColors.primaryAccent}
               isBurning={true}
               onClick={() => setIsAboutOpen(true)}
             />
+
+            {/* Quick discreet link to #setup for convenient access */}
+            <a
+              href="#setup"
+              className="text-[10px] font-mono tracking-widest text-white/30 hover:text-white/80 transition-colors px-1 py-0.5"
+              title="Open Visual Site Setup Administrator"
+            >
+              #SETUP
+            </a>
           </nav>
         </header>
 

@@ -3,7 +3,7 @@ import { Play } from 'lucide-react';
 import { SeriesDetail } from './SeriesModal';
 import { ShaderDivider } from './ShaderDivider';
 import { OrbitalWheelGallery } from './OrbitalWheelGallery';
-import { siteConfig } from '../config/siteConfig';
+import { useSiteData } from '../context/SiteDataContext';
 
 interface StudioOverlayProps {
   onOpenShowreel: () => void;
@@ -74,12 +74,13 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
   onOpenContact,
   onHoverSeries,
 }) => {
+  const { data, themeColors } = useSiteData();
   // STRICT: Initial state is null on page load (NEVER default to CRIMSON ECLIPSE!)
   const [hoveredSeries, setHoveredSeries] = useState<ExtendedSeriesDetail | null>(null);
   const leaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Dynamically map all works from siteConfig (supports 4, 6, or 15+ series!)
-  const seriesList: ExtendedSeriesDetail[] = siteConfig.streamingSection.series.map((s) => ({
+  const seriesList: ExtendedSeriesDetail[] = data.streamingSection.series.map((s) => ({
     ...s,
     genre: s.category,
     format: s.category.toUpperCase(),
@@ -140,12 +141,12 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         <div className="relative z-10 w-full max-w-4xl flex flex-col items-center justify-center text-center mx-auto pointer-events-auto">
           {/* Centered Headline (Brush Subtitle Removed for Section 1 Only) */}
           <h1 className="anime-title text-6xl sm:text-8xl md:text-9xl text-white tracking-wide text-center">
-            {siteConfig.heroSection.headline}
+            {data.heroSection.headline}
           </h1>
 
           {/* Centered Description Directly Underneath Headline */}
           <p className="text-base sm:text-lg text-[#F5F0E6]/90 max-w-xl mx-auto text-center mt-5 font-outfit leading-relaxed">
-            {siteConfig.heroSection.description}
+            {data.heroSection.description}
           </p>
 
           {/* Centered CTA Button Directly Underneath Description */}
@@ -154,7 +155,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
             className="mt-9 mx-auto inline-flex items-center gap-3 px-8 py-4 bg-[#FF1E38] text-white font-shoulders font-black tracking-wider text-xl uppercase hover:bg-white hover:text-black transition-colors cursor-pointer rounded-none border-2 border-white shadow-[6px_6px_0px_#000000]"
           >
             <Play className="w-5 h-5 fill-current" />
-            <span>{siteConfig.heroSection.ctaButtonText}</span>
+            <span>{data.heroSection.ctaButtonText}</span>
           </button>
         </div>
       </section>
@@ -186,15 +187,15 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         <div className="relative z-20 max-w-xl pointer-events-none space-y-4 text-left w-fit pt-0 px-0">
           <div className="space-y-2 pointer-events-auto">
             <h2 className="anime-title text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-white tracking-wide">
-              {siteConfig.bigScreenSection.headline}
+              {data.bigScreenSection.headline}
             </h2>
             <div className="brush-text text-2xl sm:text-4xl md:text-5xl text-[#FF1E38]">
-              {siteConfig.bigScreenSection.brushSubtitle}
+              {data.bigScreenSection.brushSubtitle}
             </div>
           </div>
 
           <p className="text-sm sm:text-base md:text-lg text-[#F5F0E6]/90 font-outfit leading-relaxed pointer-events-auto max-w-lg mx-auto md:mx-0">
-            {siteConfig.bigScreenSection.description}
+            {data.bigScreenSection.description}
           </p>
         </div>
       </section>
@@ -274,15 +275,15 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
           <div className="relative w-[44vw] max-w-[600px] shrink-0 pointer-events-auto space-y-4 text-left">
             <div className="space-y-1">
               <h2 className="anime-title text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-white">
-                {siteConfig.streamingSection.headline}
+                {data.streamingSection.headline}
               </h2>
               <div className="brush-text text-2xl sm:text-4xl text-[#FFB800]">
-                {siteConfig.streamingSection.brushSubtitle}
+                {data.streamingSection.brushSubtitle}
               </div>
             </div>
 
             <p className="text-sm sm:text-base text-[#F5F0E6]/90 font-outfit">
-              {siteConfig.streamingSection.description}
+              {data.streamingSection.description}
             </p>
 
             {/* Parent list container with debounced mouse leave */}
@@ -336,14 +337,14 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
             className="group cursor-pointer space-y-3 transition-all duration-300 hover:scale-[1.02] origin-center select-none flex flex-col items-center text-center"
           >
             <h2 className="anime-title text-6xl sm:text-8xl md:text-9xl text-white group-hover:text-[#FF1E38] transition-colors drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] text-center">
-              {siteConfig.contactSection.headline}
+              {data.contactSection.headline}
             </h2>
             <div className="brush-text text-3xl sm:text-5xl text-[#FFB800] group-hover:text-white transition-colors text-center">
-              {siteConfig.contactSection.brushSubtitle}
+              {data.contactSection.brushSubtitle}
             </div>
 
             <p className="text-base sm:text-lg text-[#F5F0E6]/90 max-w-xl font-outfit leading-relaxed pt-1 text-center">
-              {siteConfig.contactSection.description}
+              {data.contactSection.description}
             </p>
           </div>
         </div>

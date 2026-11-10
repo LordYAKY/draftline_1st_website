@@ -353,7 +353,7 @@ interface FlatMangaBackgroundProps {
 
 function FlatMangaBackground({
   scrollProgress,
-  tintColor: _tintColor,
+  tintColor = '#8A0814',
   isMobile = false,
 }: FlatMangaBackgroundProps) {
   const { gl } = useThree();
@@ -380,7 +380,7 @@ function FlatMangaBackground({
     texture.offset.y += step * 0.65;
 
     // Atmospheric dark manga wall with high contrast (never blinding neon or cyan)
-    const target = new THREE.Color('#480E18');
+    const target = new THREE.Color(tintColor || "#8A0814");
     currentWallColor.current.lerp(target, lerpAlpha);
     if (materialRef.current) {
       materialRef.current.color.copy(currentWallColor.current);
@@ -609,12 +609,14 @@ function SceneVisibilityWatcher() {
 interface AnimeSceneProps {
   scrollProgress: number;
   tintColor?: string;
+  rimColor?: string;
   isExploded: boolean;
 }
 
 export const AnimeScene: React.FC<AnimeSceneProps> = ({
   scrollProgress,
-  tintColor = '#E61E32',
+  tintColor = '#8A0814',
+  rimColor = '#E61E32',
   isExploded: _isExploded,
 }) => {
   const [isMobile, setIsMobile] = React.useState(
@@ -651,7 +653,7 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
         {/* Strong Front & Dynamic Lighting so character is NEVER a black silhouette */}
         <ambientLight intensity={2.2} />
         <directionalLight position={[2, 5, 8]} intensity={3.8} color="#fff5eb" />
-        <directionalLight position={[-4, 3, -4]} intensity={3.0} color="#E61E32" />
+        <directionalLight position={[-4, 3, -4]} intensity={3.0} color={rimColor} />
         <pointLight position={[0, 2, 4]} intensity={2.5} color="#ffffff" />
 
         {/* Single Flat Full-Screen 24-Panel Showcase Background (Zero Seams, Zero Floor) */}

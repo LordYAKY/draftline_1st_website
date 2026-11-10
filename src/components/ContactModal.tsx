@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { X, Check, ChevronDown } from 'lucide-react';
 import gsap from 'gsap';
 import { PopupWebGLBackdrop } from './PopupWebGLBackdrop';
-import { siteConfig } from '../config/siteConfig';
+import { useSiteData } from '../context/SiteDataContext';
 
 interface ContactModalProps {
   isOpen: boolean;
@@ -21,11 +21,15 @@ const STUDIO_PROJECT_OPTIONS = [
 ];
 
 export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) => {
+  const { data, themeColors } = useSiteData();
+  const projectOptions = data.contactSection.projectCategories?.length > 0
+    ? data.contactSection.projectCategories
+    : STUDIO_PROJECT_OPTIONS;
   const modalRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const messageInputRef = useRef<HTMLTextAreaElement>(null);
 
-  const [projectType, setProjectType] = useState(STUDIO_PROJECT_OPTIONS[0]);
+  const [projectType, setProjectType] = useState(projectOptions[0]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -213,10 +217,10 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                 Start a Conversation
               </div>
               <h2 className="anime-title text-4xl sm:text-5xl text-white tracking-tight">
-                {siteConfig.contactSection.modalTitle}
+                {data.contactSection.modalTitle}
               </h2>
               <p className="font-outfit text-sm text-white/70">
-                {siteConfig.contactSection.modalSubtitle}
+                {data.contactSection.modalSubtitle}
               </p>
             </div>
 
@@ -251,7 +255,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                     style={{ backgroundColor: '#0d0a08', opacity: 1 }}
                     className="absolute top-full left-0 right-0 mt-2 z-50 bg-[#0d0a08] border border-amber-500/30 rounded-xl shadow-[0_25px_70px_rgba(0,0,0,0.98)] py-1.5 overflow-hidden max-h-80 overflow-y-auto scrollbar-thin scrollbar-thumb-white/20 transition-all duration-150"
                   >
-                    {STUDIO_PROJECT_OPTIONS.map((opt) => (
+                    {projectOptions.map((opt) => (
                       <button
                         key={opt}
                         type="button"

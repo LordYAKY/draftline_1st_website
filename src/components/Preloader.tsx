@@ -6,7 +6,7 @@ import {
   preloadModelAsset,
   ALL_SITE_IMAGE_URLS,
 } from '../utils/assetCache';
-import { siteConfig } from '../config/siteConfig';
+import { useSiteData } from '../context/SiteDataContext';
 
 // Global Readiness Flags (window.__WALL_PAINTED, window.__WHEEL_READY, window.__FBX_READY)
 if (typeof window !== 'undefined') {
@@ -143,6 +143,7 @@ const FRAGMENT_SHADER = `
 `;
 
 export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart }) => {
+  const { data, themeColors } = useSiteData();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const progressRef = useRef(0);
   const burnRef = useRef(0);
@@ -386,7 +387,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-      ctx.fillText(siteConfig.brand.loadingMessage, centerX, barY + 18);
+      ctx.fillText(data.brand.loadingMessage, centerX, barY + 18);
       ctx.restore();
     };
 

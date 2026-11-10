@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { X, Play, Pause, Volume2, VolumeX, MoreVertical, Check, Maximize } from 'lucide-react';
 import gsap from 'gsap';
 import { PopupWebGLBackdrop } from './PopupWebGLBackdrop';
-import { siteConfig, getYoutubeEmbedUrl } from '../config/siteConfig';
+import { getYoutubeEmbedUrl } from '../config/siteConfig';
+import { useSiteData } from '../context/SiteDataContext';
 
 interface ShowreelModalProps {
   isOpen: boolean;
@@ -25,7 +26,8 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
   const [isClosing, setIsClosing] = useState(false);
 
   const qualityOptions = ['2160p 4K', '1440p HD', '1080p HD', '720p'];
-  const youtubeEmbedUrl = getYoutubeEmbedUrl(siteConfig.navbar.showreelYoutubeUrl);
+  const { data, themeColors } = useSiteData();
+  const youtubeEmbedUrl = getYoutubeEmbedUrl(data.navbar.showreelYoutubeUrl);
 
   // Graceful Animated Exit Choreography: uReveal 1.0 -> 0.0 before unmounting!
   const handleClose = useCallback(() => {
@@ -179,7 +181,7 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 select-none"
     >
       {/* Live Volumetric WebGL Corona (100% Seamless Cartesian Advection) */}
-      <PopupWebGLBackdrop accentColor="#E61E32" reveal={revealVal} onClose={handleClose} />
+      <PopupWebGLBackdrop accentColor={themeColors.primaryAccent} reveal={revealVal} onClose={handleClose} />
 
       {/* 100% Flat & Rock-Steady Cinema Video Window (Zero 3D Tilt!) */}
       <div
@@ -193,7 +195,7 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
             <div className="relative w-full h-full">
               <iframe
                 src={youtubeEmbedUrl}
-                title={siteConfig.navbar.showreelTitle}
+                title={data.navbar.showreelTitle}
                 className="w-full h-full border-0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
@@ -201,7 +203,7 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
               {/* Floating Top Bar with Studio Label & Circular Glass Close Pill */}
               <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-4 sm:p-6 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none">
                 <span className="font-cabinet font-bold text-xs sm:text-sm uppercase tracking-widest text-white/90 drop-shadow-md">
-                  {siteConfig.navbar.showreelTitle}
+                  {data.navbar.showreelTitle}
                 </span>
 
                 <button
@@ -231,11 +233,11 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
                 onTimeUpdate={handleTimeUpdate}
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}
-                poster={siteConfig.aboutStudio.bannerImage || '/about/1.jpg'}
+                poster={data.aboutStudio.bannerImage || '/about/1.jpg'}
                 className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.01] will-change-transform"
               >
                 <source
-                  src={siteConfig.navbar.showreelFallbackVideoUrl}
+                  src={data.navbar.showreelFallbackVideoUrl}
                   type="video/mp4"
                 />
               </video>
@@ -243,7 +245,7 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
               {/* Floating Top Bar with Studio Label & Circular Glass Close Pill */}
               <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-4 sm:p-6 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none">
                 <span className="font-cabinet font-bold text-xs sm:text-sm uppercase tracking-widest text-white/90 drop-shadow-md">
-                  {siteConfig.navbar.showreelTitle}
+                  {data.navbar.showreelTitle}
                 </span>
 
                 <button
