@@ -1,0 +1,351 @@
+{
+  "themeColors": {
+    "primaryAccent": "#E61E32",
+    "secondaryAccent": "#FFB800",
+    "backgroundDark": "#050508",
+    "wallTint": "#8A0814"
+  },
+  "promoBanner": {
+    "enabled": false,
+    "creatorText": "Concept by Yaki Fuyumi",
+    "ctaText": "Commission on Contra",
+    "url": "https://contra.com"
+  },
+  "brand": {
+    "studioName": "DRAFTLINE",
+    "studioSuffix": "STUDIO",
+    "loadingMessage": "Hang tight while we cook up the scene...",
+    "characterModelPath": "/models/character.fbx",
+    "characterScale": 3.8
+  },
+  "navbar": {
+    "showreelTitle": "DRAFTLINE STUDIO SHOWREEL",
+    "showreelYoutubeUrl": "",
+    "showreelFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"
+  },
+  "heroSection": {
+    "headline": "STORIES THAT HIT DIFFERENT",
+    "brushSubtitle": "Unforgettable",
+    "description": "We turn bold ideas into iconic anime series, trailers, and comics people can’t stop watching.",
+    "ctaButtonText": "Watch Showreel"
+  },
+  "bigScreenSection": {
+    "headline": "BUILT FOR THE BIG SCREEN",
+    "brushSubtitle": "Pure Energy",
+    "description": "Every frame, every cut, every character crafted to make your audience feel the impact.",
+    "cardInstruction": "Click any card to inspect high-res keyframe",
+    "wheelItems": [
+      {
+        "id": "stage-01",
+        "title": "1",
+        "description": "Early pencil layout for the opening action scene.",
+        "image": "/wheel/1.png",
+        "accentColor": "#FF1E38"
+      },
+      {
+        "id": "stage-02",
+        "title": "2",
+        "description": "Lighting and color test for the night street background.",
+        "image": "/wheel/2.png",
+        "accentColor": "#FF6B00"
+      },
+      {
+        "id": "stage-03",
+        "title": "3",
+        "description": "Character expression and outfit turnaround sheet.",
+        "image": "/wheel/3.png",
+        "accentColor": "#FFB800"
+      },
+      {
+        "id": "stage-04",
+        "title": "5",
+        "description": "Rough storyboard frames for the episode climax.",
+        "image": "/wheel/5.png",
+        "accentColor": "#00E5FF"
+      },
+      {
+        "id": "stage-05",
+        "title": "6",
+        "description": "Keyframe cleanup and ink pass for the sword sequence.",
+        "image": "/wheel/6.png",
+        "accentColor": "#00F59B"
+      },
+      {
+        "id": "stage-06",
+        "title": "7",
+        "description": "Environment concept sketch for the ruined sanctuary.",
+        "image": "/wheel/7.jpg",
+        "accentColor": "#A855F7"
+      },
+      {
+        "id": "stage-07",
+        "title": "8",
+        "description": "Color script exploration for the dusk rooftop encounter.",
+        "image": "/wheel/8.png",
+        "accentColor": "#38BDF8"
+      },
+      {
+        "id": "stage-08",
+        "title": "9",
+        "description": "Composite test combining hand-drawn effects with 3D camera move.",
+        "image": "/wheel/9.png",
+        "accentColor": "#FF1E38"
+      },
+      {
+        "id": "stage-09",
+        "title": "10",
+        "description": "Facial close-up study capturing emotional dialogue beat.",
+        "image": "/wheel/10.jpg",
+        "accentColor": "#FF6B00"
+      },
+      {
+        "id": "stage-10",
+        "title": "11",
+        "description": "Dynamic pose thumbnail sheet for aerial combat choreography.",
+        "image": "/wheel/11.jpg",
+        "accentColor": "#FFB800"
+      },
+      {
+        "id": "stage-11",
+        "title": "12",
+        "description": "Background art pass with watercolor texturing and mist layer.",
+        "image": "/wheel/12.jpg",
+        "accentColor": "#00E5FF"
+      },
+      {
+        "id": "stage-12",
+        "title": "13",
+        "description": "Prop design blueprints for custom weapon mechanics.",
+        "image": "/wheel/13.jpg",
+        "accentColor": "#00F59B"
+      },
+      {
+        "id": "stage-13",
+        "title": "14",
+        "description": "Mecha silhouette exploration and joint articulation draft.",
+        "image": "/wheel/14.webp",
+        "accentColor": "#A855F7"
+      },
+      {
+        "id": "stage-14",
+        "title": "15",
+        "description": "Visual development painting establishing mood and scale.",
+        "image": "/wheel/15.jpg",
+        "accentColor": "#38BDF8"
+      },
+      {
+        "id": "stage-15",
+        "title": "16",
+        "description": "Impact frame animation draft with motion lines.",
+        "image": "/wheel/16.jpg",
+        "accentColor": "#FF1E38"
+      },
+      {
+        "id": "stage-16",
+        "title": "17",
+        "description": "Atmospheric depth study for neon-lit alley sequence.",
+        "image": "/wheel/17.jpeg",
+        "accentColor": "#FF6B00"
+      },
+      {
+        "id": "stage-17",
+        "title": "18",
+        "description": "Secondary animation timing chart for hair and cloth motion.",
+        "image": "/wheel/18.jpg",
+        "accentColor": "#FFB800"
+      },
+      {
+        "id": "stage-18",
+        "title": "19",
+        "description": "Final lineart overlay test on painted matte background.",
+        "image": "/wheel/19.jpg",
+        "accentColor": "#00E5FF"
+      },
+      {
+        "id": "stage-19",
+        "title": "20",
+        "description": "Theatrical title card thumbnail and typography study.",
+        "image": "/wheel/20.jpg",
+        "accentColor": "#00F59B"
+      }
+    ]
+  },
+  "streamingSection": {
+    "headline": "OUR LATEST WORLDS",
+    "brushSubtitle": "Now Streaming",
+    "description": "Original series and hit collaborations made in our studio. Click any title to open its story pitch and trailer.",
+    "series": [
+      {
+        "id": "crimson-eclipse",
+        "title": "Ghost in the shell",
+        "category": "TV Series",
+        "episodesOrLength": "24 Episodes",
+        "director": "Kenjiro Sato",
+        "partnerOrCredit": "Co-Produced with Studio Trigger",
+        "synopsis": "set in a near-future, mid-21st-century Earth (primarily starting around 2029–2030) following a series of global and non-nuclear world wars",
+        "tags": [
+          "Action",
+          "Sci-Fi",
+          "Supernatural",
+          "Original IP"
+        ],
+        "color": "#FF1E38",
+        "previewImage": "/nowstreaming/GhostInTheShell.jpg",
+        "trailerYoutubeUrl": "https://www.youtube.com/watch?v=NpEaa2P7qZI",
+        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"
+      },
+      {
+        "id": "valkyrie-09",
+        "title": "League of legends",
+        "category": "Movie",
+        "episodesOrLength": "114 Min",
+        "director": "Asuka Tachibana",
+        "partnerOrCredit": "In Collaboration with Square Enix",
+        "synopsis": "the expansive universe of League of Legends, focusing on the deep social, political, and magical divide between two iconic cities: Piltover and Zaun",
+        "tags": [
+          "Sci-Fi",
+          "Mecha",
+          "Feature Film",
+          "Cinematic"
+        ],
+        "color": "#00C8FF",
+        "previewImage": "/nowstreaming/LeagueOfLegends.jpg",
+        "trailerYoutubeUrl": "https://www.youtube.com/watch?v=NpEaa2P7qZI",
+        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4"
+      },
+      {
+        "id": "ghost-runner",
+        "title": "LOOK BACK",
+        "category": "TV Series",
+        "episodesOrLength": "12 Episodes",
+        "director": "Shinzo Mori",
+        "partnerOrCredit": "With A-1 Pictures",
+        "synopsis": "Two detectives investigate a string of supernatural disappearances in the city underground.",
+        "tags": [
+          "Urban Fantasy",
+          "Supernatural",
+          "Original Series"
+        ],
+        "color": "#00F59B",
+        "previewImage": "/nowstreaming/LookBack.png",
+        "trailerYoutubeUrl": "https://www.youtube.com/watch?v=NpEaa2P7qZI",
+        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+      },
+      {
+        "id": "void-drifter",
+        "title": "Star wars the animation",
+        "category": "Animated Special",
+        "episodesOrLength": "6-Part Special",
+        "director": "Ryu Tanaka",
+        "partnerOrCredit": "Original Draftline Production",
+        "synopsis": "Set in the Star Wars universe, specifically between the Star Wars prequel trilogy films Attack of the Clones and Revenge of the Sith, it is amongst the first of many works to explore the Clone Wars. The show follows the actions of various prequel trilogy characters, notably Jedi and clone troopers, in their war against the droid armies of the Confederacy of Independent Systems and the Sith.",
+        "tags": [
+          "Space Odyssey",
+          "Sci-Fi",
+          "Animation"
+        ],
+        "color": "#A855F7",
+        "previewImage": "/nowstreaming/StarWarsTheAnimation.jpeg",
+        "trailerYoutubeUrl": "https://www.youtube.com/watch?v=NpEaa2P7qZI",
+        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4"
+      },
+      {
+        "id": "ashen-crown",
+        "title": "The tatami galaxy",
+        "category": "TV Series",
+        "episodesOrLength": "24 Episodes",
+        "director": "Kento Hoshino",
+        "partnerOrCredit": "Co-Produced with MAPPA Alumni",
+        "synopsis": "The Tatami Galaxy follows an unnamed third-year student at Kyoto University, using parallel universes as a plot device to explore how his life would have differed had he joined a particular student society (called a \"circle\" in Japan).",
+        "tags": [
+          "Dark Fantasy",
+          "Action",
+          "Epic",
+          "Swordplay"
+        ],
+        "color": "#FFB800",
+        "previewImage": "/nowstreaming/TatamiGalaxy.jpeg",
+        "trailerYoutubeUrl": "https://www.youtube.com/watch?v=NpEaa2P7qZI",
+        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
+      },
+      {
+        "id": "solaris-blade",
+        "title": "TO BE HERO X",
+        "category": "Movie",
+        "episodesOrLength": "105 Min",
+        "director": "Maya Kurosawa",
+        "partnerOrCredit": "With Production I.G Creative Team",
+        "synopsis": "Set in a world where superpowers are directly generated and shaped by Trust Value (and sometimes Fear Value)—digital scores tracked on people's wrists based on public opinion, belief, and fan culture satire",
+        "tags": [
+          "Cyberpunk",
+          "High-Octane",
+          "Anime Feature",
+          "Key Animation"
+        ],
+        "color": "#38BDF8",
+        "previewImage": "/nowstreaming/ToBeHeroX.jpg",
+        "trailerYoutubeUrl": "https://www.youtube.com/watch?v=NpEaa2P7qZI",
+        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4"
+      }
+    ]
+  },
+  "contactSection": {
+    "headline": "GOT A WORLD IN YOUR HEAD?",
+    "brushSubtitle": "Let Us Make It Real",
+    "description": "Tell us what you are building and let us bring it to life.",
+    "modalTitle": "LET’S BUILD TOGETHER",
+    "modalSubtitle": "Tell us what you are building and let us bring it to life.",
+    "projectCategories": [
+      "Original Anime Series",
+      "Game Opening / Cinematic Trailer",
+      "Manga & Webtoon",
+      "Character Design",
+      "Music Video / Commercial",
+      "2D / 3D Action & VFX",
+      "Co-Production",
+      "Something Else"
+    ]
+  },
+  "aboutStudio": {
+    "bannerImage": "/about/1.jpg",
+    "title": "ABOUT DRAFTLINE",
+    "brushSubtitle": "Built to Move You",
+    "story": "We are an animation and art studio making original series, game trailers, and comics. We work with publishers, game teams, and creators to take stories from rough sketches to finished animation.",
+    "whatWeBuildTitle": "WHAT WE BUILD",
+    "whatWeBuild": [
+      {
+        "title": "Original Series & Pilots",
+        "description": "Full story development, character design, and episode animation for streaming and broadcast."
+      },
+      {
+        "title": "Game Trailers & Cinematics",
+        "description": "High-impact launch trailers, opening movies, and story cutscenes that get players hyped."
+      },
+      {
+        "title": "Comics & World Art",
+        "description": "Serialized manga, webtoons, concept art, and visual worldbuilding."
+      }
+    ],
+    "ctaText": "Have a project in mind?",
+    "ctaButtonText": "Start a Project"
+  },
+  "backgroundWall": {
+    "panels": [
+      "/panels/1.jpg",
+      "/panels/2.jpg",
+      "/panels/3.jpg",
+      "/panels/4.jpg",
+      "/panels/5.jpg",
+      "/panels/6.jpg",
+      "/panels/7.jpg",
+      "/panels/8.jpg",
+      "/panels/9.jpg",
+      "/panels/10.jpg",
+      "/panels/11.jpeg",
+      "/panels/12.jpg",
+      "/panels/13.png",
+      "/panels/14.png",
+      "/panels/15.png"
+    ]
+  }
+}
