@@ -12,6 +12,7 @@
     "url": "https://contra.com"
   },
   "brand": {
+    "browserTabTitle": "Draftline Studio",
     "studioName": "DRAFTLINE",
     "studioSuffix": "STUDIO",
     "loadingMessage": "Hang tight while we cook up the scene...",
@@ -177,7 +178,7 @@
     "series": [
       {
         "id": "crimson-eclipse",
-        "title": "Ghost in the shell",
+        "title": "GHOST IN THE SHELL",
         "category": "TV Series",
         "episodesOrLength": "24 Episodes",
         "director": "Kenjiro Sato",
@@ -196,7 +197,7 @@
       },
       {
         "id": "valkyrie-09",
-        "title": "League of legends",
+        "title": "LEAGUE OF LEGENDS",
         "category": "Movie",
         "episodesOrLength": "114 Min",
         "director": "Asuka Tachibana",
@@ -233,7 +234,7 @@
       },
       {
         "id": "void-drifter",
-        "title": "Star wars the animation",
+        "title": "STAR WARS THE ANIMATION",
         "category": "Animated Special",
         "episodesOrLength": "6-Part Special",
         "director": "Ryu Tanaka",
@@ -251,7 +252,7 @@
       },
       {
         "id": "ashen-crown",
-        "title": "The tatami galaxy",
+        "title": "THE TATAMI GALAXY",
         "category": "TV Series",
         "episodesOrLength": "24 Episodes",
         "director": "Kento Hoshino",

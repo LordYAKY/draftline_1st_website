@@ -41,6 +41,7 @@ export interface SiteConfig {
     url: string;
   };
   brand: {
+    browserTabTitle?: string;
     studioName: string;
     studioSuffix: string;
     loadingMessage: string;
@@ -236,6 +237,7 @@ export const siteConfig: SiteConfig = {
 
   // 1. BRAND & PRELOADER
   brand: {
+    browserTabTitle: 'Draftline Studio',
     studioName: 'DRAFTLINE',
     studioSuffix: 'STUDIO',
     loadingMessage: 'Hang tight while we cook up the scene...',
@@ -278,37 +280,37 @@ export const siteConfig: SiteConfig = {
     series: [
       {
         id: 'crimson-eclipse',
-        title: 'CRIMSON ECLIPSE',
+        title: 'GHOST IN THE SHELL',
         category: 'TV Series',
         episodesOrLength: '24 Episodes',
         director: 'Kenjiro Sato',
         partnerOrCredit: 'Co-Produced with Studio Trigger',
-        synopsis: 'A rogue swordsman tracks down cursed blades across a rain-soaked Tokyo.',
+        synopsis: 'set in a near-future, mid-21st-century Earth (primarily starting around 2029–2030) following a series of global and non-nuclear world wars',
         tags: ['Action', 'Sci-Fi', 'Supernatural', 'Original IP'],
         color: '#FF1E38',
         previewImage: getStreamingImage(0, 'GhostInTheShell.jpg'),
-        trailerYoutubeUrl: '',
+        trailerYoutubeUrl: 'https://www.youtube.com/watch?v=NpEaa2P7qZI',
         trailerFallbackVideoUrl:
           'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
       },
       {
         id: 'valkyrie-09',
-        title: 'VALKYRIE 09',
-        category: 'Feature Film',
-        episodesOrLength: '118 Min',
+        title: 'LEAGUE OF LEGENDS',
+        category: 'Movie',
+        episodesOrLength: '114 Min',
         director: 'Asuka Tachibana',
         partnerOrCredit: 'In Collaboration with Square Enix',
-        synopsis: 'A young test pilot defends an orbital station during a sudden fleet invasion.',
+        synopsis: 'the expansive universe of League of Legends, focusing on the deep social, political, and magical divide between two iconic cities: Piltover and Zaun',
         tags: ['Sci-Fi', 'Mecha', 'Feature Film', 'Cinematic'],
         color: '#00C8FF',
         previewImage: getStreamingImage(1, 'LeagueOfLegends.jpg'),
-        trailerYoutubeUrl: '',
+        trailerYoutubeUrl: 'https://www.youtube.com/watch?v=NpEaa2P7qZI',
         trailerFallbackVideoUrl:
           'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
       },
       {
         id: 'ghost-runner',
-        title: 'GHOST RUNNER',
+        title: 'LOOK BACK',
         category: 'TV Series',
         episodesOrLength: '12 Episodes',
         director: 'Shinzo Mori',
@@ -317,52 +319,52 @@ export const siteConfig: SiteConfig = {
         tags: ['Urban Fantasy', 'Supernatural', 'Original Series'],
         color: '#00F59B',
         previewImage: getStreamingImage(2, 'LookBack.png'),
-        trailerYoutubeUrl: '',
+        trailerYoutubeUrl: 'https://www.youtube.com/watch?v=NpEaa2P7qZI',
         trailerFallbackVideoUrl:
           'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
       },
       {
         id: 'void-drifter',
-        title: 'VOID DRIFTER',
+        title: 'STAR WARS THE ANIMATION',
         category: 'Animated Special',
         episodesOrLength: '6-Part Special',
         director: 'Ryu Tanaka',
         partnerOrCredit: 'Original Draftline Production',
-        synopsis: 'A salvage crew discovers a derelict ship carrying a map to a lost star system.',
+        synopsis: 'Set in the Star Wars universe, specifically between the Star Wars prequel trilogy films Attack of the Clones and Revenge of the Sith, it is amongst the first of many works to explore the Clone Wars. The show follows the actions of various prequel trilogy characters, notably Jedi and clone troopers, in their war against the droid armies of the Confederacy of Independent Systems and the Sith.',
         tags: ['Space Odyssey', 'Sci-Fi', 'Animation'],
         color: '#A855F7',
         previewImage: getStreamingImage(3, 'StarWarsTheAnimation.jpeg'),
-        trailerYoutubeUrl: '',
+        trailerYoutubeUrl: 'https://www.youtube.com/watch?v=NpEaa2P7qZI',
         trailerFallbackVideoUrl:
           'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
       },
       {
         id: 'ashen-crown',
-        title: 'ASHEN CROWN',
+        title: 'THE TATAMI GALAXY',
         category: 'TV Series',
         episodesOrLength: '24 Episodes',
         director: 'Kento Hoshino',
         partnerOrCredit: 'Co-Produced with MAPPA Alumni',
-        synopsis: 'Rival clans clash over a fallen kingdom in a dark medieval fantasy.',
+        synopsis: 'The Tatami Galaxy follows an unnamed third-year student at Kyoto University, using parallel universes as a plot device to explore how his life would have differed had he joined a particular student society (called a "circle" in Japan).',
         tags: ['Dark Fantasy', 'Action', 'Epic', 'Swordplay'],
         color: '#FFB800',
         previewImage: getStreamingImage(4, 'TatamiGalaxy.jpeg'),
-        trailerYoutubeUrl: '',
+        trailerYoutubeUrl: 'https://www.youtube.com/watch?v=NpEaa2P7qZI',
         trailerFallbackVideoUrl:
           'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
       },
       {
         id: 'solaris-blade',
-        title: 'SOLARIS BLADE',
-        category: 'Feature Film',
+        title: 'TO BE HERO X',
+        category: 'Movie',
         episodesOrLength: '105 Min',
         director: 'Maya Kurosawa',
         partnerOrCredit: 'With Production I.G Creative Team',
-        synopsis: "A tournament fighter uncovers the truth behind the league's top sponsors.",
+        synopsis: "Set in a world where superpowers are directly generated and shaped by Trust Value (and sometimes Fear Value)—digital scores tracked on people's wrists based on public opinion, belief, and fan culture satire",
         tags: ['Cyberpunk', 'High-Octane', 'Anime Feature', 'Key Animation'],
         color: '#38BDF8',
         previewImage: getStreamingImage(5, 'ToBeHeroX.jpg'),
-        trailerYoutubeUrl: '',
+        trailerYoutubeUrl: 'https://www.youtube.com/watch?v=NpEaa2P7qZI',
         trailerFallbackVideoUrl:
           'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4',
       },

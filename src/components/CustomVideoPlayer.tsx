@@ -1,0 +1,561 @@
+import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { X, Play, Pause, Volume2, VolumeX, MoreVertical, Check, Maximize } from 'lucide-react';
+
+export interface QualityOption {
+  key: string;
+  label: string;
+}
+
+export interface CustomVideoPlayerProps {
+  youtubeUrl?: string;
+  fallbackVideoUrl: string;
+  posterUrl?: string;
+  title?: string;
+  accentColor?: string;
+  onClose: () => void;
+  topHeaderContent?: React.ReactNode;
+}
+
+export function extractYouTubeId(url?: string): string | null {
+  if (!url) return null;
+  const match = url.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/
+  );
+  return match ? match[1] : null;
+}
+
+const YT_QUALITY_MAP: Record<string, string> = {
+  hd2160: '2160p 4K',
+  hd1440: '1440p HD',
+  hd1080: '1080p HD',
+  hd720: '720p',
+  large: '480p',
+  medium: '360p',
+  small: '240p',
+  tiny: '144p',
+  auto: 'Auto',
+};
+
+// Global YouTube API loader promise
+let ytApiPromise: Promise<void> | null = null;
+function loadYouTubeIframeApi(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if ((window as any).YT && (window as any).YT.Player) {
+    return Promise.resolve();
+  }
+  if (!ytApiPromise) {
+    ytApiPromise = new Promise((resolve) => {
+      const existing = document.getElementById('youtube-iframe-api');
+      if (!existing) {
+        const tag = document.createElement('script');
+        tag.id = 'youtube-iframe-api';
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.body.appendChild(tag);
+      }
+      const prev = (window as any).onYouTubeIframeAPIReady;
+      (window as any).onYouTubeIframeAPIReady = () => {
+        if (prev) prev();
+        resolve();
+      };
+      const check = setInterval(() => {
+        if ((window as any).YT && (window as any).YT.Player) {
+          clearInterval(check);
+          resolve();
+        }
+      }, 100);
+    });
+  }
+  return ytApiPromise;
+}
+
+export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
+  youtubeUrl,
+  fallbackVideoUrl,
+  posterUrl,
+  title,
+  accentColor = '#E61E32',
+  onClose,
+  topHeaderContent,
+}) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const ytPlayerRef = useRef<any>(null);
+  const playerIdRef = useRef<string>(`yt-player-${Math.random().toString(36).substring(2, 9)}`);
+
+  const ytId = extractYouTubeId(youtubeUrl);
+  const [useFallback, setUseFallback] = useState(false);
+  const isYouTube = !!ytId && !useFallback;
+
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [isBuffering, setIsBuffering] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolume] = useState(0.85);
+  const [currentSec, setCurrentSec] = useState(0);
+  const [durationSec, setDurationSec] = useState(0);
+  const [currentTimePercent, setCurrentTimePercent] = useState(0);
+
+  const [qualityOptions, setQualityOptions] = useState<QualityOption[]>([
+    { key: 'auto', label: 'Auto' },
+  ]);
+  const [activeQuality, setActiveQuality] = useState('auto');
+  const [isQualityMenuOpen, setIsQualityMenuOpen] = useState(false);
+
+  // Close quality dropdown when clicking outside
+  useEffect(() => {
+    const handleOutside = () => setIsQualityMenuOpen(false);
+    window.addEventListener('click', handleOutside);
+    return () => window.removeEventListener('click', handleOutside);
+  }, []);
+
+  // Update dynamic quality options from YouTube API
+  const syncYouTubeQualities = useCallback((player: any) => {
+    if (!player || typeof player.getAvailableQualityLevels !== 'function') return;
+    try {
+      const levels: string[] = player.getAvailableQualityLevels();
+      if (Array.isArray(levels) && levels.length > 0) {
+        const mapped = levels.map((q) => ({
+          key: q,
+          label: YT_QUALITY_MAP[q] || q,
+        }));
+        setQualityOptions(mapped);
+      }
+      if (typeof player.getPlaybackQuality === 'function') {
+        const cur = player.getPlaybackQuality();
+        if (cur) setActiveQuality(cur);
+      }
+    } catch (e) {}
+  }, []);
+
+  // Initialize YouTube Player API if youtubeUrl is present
+  useEffect(() => {
+    if (!ytId || useFallback) return;
+    let isCancelled = false;
+
+    loadYouTubeIframeApi().then(() => {
+      if (isCancelled) return;
+      try {
+        ytPlayerRef.current = new (window as any).YT.Player(playerIdRef.current, {
+          videoId: ytId,
+          playerVars: {
+            autoplay: 1,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            iv_load_policy: 3,
+            modestbranding: 1,
+            rel: 0,
+            playsinline: 1,
+            origin: typeof window !== 'undefined' ? window.location.origin : undefined,
+          },
+          events: {
+            onReady: (e: any) => {
+              if (isCancelled) return;
+              if (isMuted) {
+                e.target.mute();
+              } else {
+                e.target.unMute();
+                e.target.setVolume(volume * 100);
+              }
+              e.target.playVideo();
+              setIsPlaying(true);
+              syncYouTubeQualities(e.target);
+            },
+            onStateChange: (e: any) => {
+              if (isCancelled) return;
+              const state = e.data;
+              // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering
+              if (state === 1) {
+                setIsPlaying(true);
+                setIsBuffering(false);
+                syncYouTubeQualities(e.target);
+              } else if (state === 2) {
+                setIsPlaying(false);
+                setIsBuffering(false);
+              } else if (state === 3) {
+                setIsBuffering(true);
+              } else if (state === 0) {
+                // Seamless loop on finish
+                setIsPlaying(false);
+                e.target.seekTo(0, true);
+                e.target.playVideo();
+              }
+            },
+            onError: () => {
+              if (!isCancelled) {
+                setUseFallback(true);
+              }
+            },
+          },
+        });
+      } catch (err) {
+        setUseFallback(true);
+      }
+    });
+
+    return () => {
+      isCancelled = true;
+      if (ytPlayerRef.current && typeof ytPlayerRef.current.destroy === 'function') {
+        try {
+          ytPlayerRef.current.destroy();
+        } catch (e) {}
+        ytPlayerRef.current = null;
+      }
+    };
+  }, [ytId, useFallback, syncYouTubeQualities]);
+
+  // Polling loop for YouTube playback progress
+  useEffect(() => {
+    if (!isYouTube) return;
+    const interval = setInterval(() => {
+      const p = ytPlayerRef.current;
+      if (p && typeof p.getCurrentTime === 'function' && typeof p.getDuration === 'function') {
+        try {
+          const cur = p.getCurrentTime() || 0;
+          const dur = p.getDuration() || 0;
+          setCurrentSec(cur);
+          setDurationSec(dur);
+          if (dur > 0) {
+            setCurrentTimePercent((cur / dur) * 100);
+          }
+        } catch (e) {}
+      }
+    }, 250);
+    return () => clearInterval(interval);
+  }, [isYouTube]);
+
+  // HTML5 Video Event Handlers
+  const handleHtml5TimeUpdate = () => {
+    if (videoRef.current) {
+      const cur = videoRef.current.currentTime;
+      const dur = videoRef.current.duration || 0;
+      setCurrentSec(cur);
+      setDurationSec(dur);
+      if (dur > 0) {
+        setCurrentTimePercent((cur / dur) * 100);
+      }
+    }
+  };
+
+  const handleHtml5LoadedMetadata = () => {
+    if (videoRef.current) {
+      const h = videoRef.current.videoHeight || 1080;
+      const options: QualityOption[] = [{ key: 'auto', label: 'Auto' }];
+      if (h >= 2160) options.push({ key: '2160', label: '2160p 4K' });
+      if (h >= 1440) options.push({ key: '1440', label: '1440p HD' });
+      if (h >= 1080) options.push({ key: '1080', label: '1080p HD' });
+      if (h >= 720) options.push({ key: '720', label: '720p' });
+      if (h >= 480) options.push({ key: '480', label: '480p' });
+      setQualityOptions(options);
+    }
+  };
+
+  // Play / Pause Toggle
+  const handleTogglePlay = (e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (isYouTube && ytPlayerRef.current) {
+      try {
+        if (isPlaying) {
+          ytPlayerRef.current.pauseVideo();
+          setIsPlaying(false);
+        } else {
+          ytPlayerRef.current.playVideo();
+          setIsPlaying(true);
+        }
+      } catch (err) {}
+    } else if (videoRef.current) {
+      if (videoRef.current.paused) {
+        videoRef.current.play().catch(() => {});
+        setIsPlaying(true);
+      } else {
+        videoRef.current.pause();
+        setIsPlaying(false);
+      }
+    }
+  };
+
+  // Mute / Unmute
+  const handleToggleMute = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    if (isYouTube && ytPlayerRef.current) {
+      try {
+        if (nextMuted) {
+          ytPlayerRef.current.mute();
+        } else {
+          ytPlayerRef.current.unMute();
+          ytPlayerRef.current.setVolume((volume || 0.85) * 100);
+        }
+      } catch (err) {}
+    } else if (videoRef.current) {
+      videoRef.current.muted = nextMuted;
+    }
+  };
+
+  // Volume Change
+  const handleVolumeChange = (val: number) => {
+    setVolume(val);
+    const muted = val === 0;
+    setIsMuted(muted);
+    if (isYouTube && ytPlayerRef.current) {
+      try {
+        ytPlayerRef.current.setVolume(val * 100);
+        if (muted) {
+          ytPlayerRef.current.mute();
+        } else {
+          ytPlayerRef.current.unMute();
+        }
+      } catch (err) {}
+    } else if (videoRef.current) {
+      videoRef.current.volume = val;
+      videoRef.current.muted = muted;
+    }
+  };
+
+  // Scrubber Click
+  const handleScrubberClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
+    const targetSec = ratio * durationSec;
+
+    if (isYouTube && ytPlayerRef.current) {
+      try {
+        ytPlayerRef.current.seekTo(targetSec, true);
+        setCurrentSec(targetSec);
+        setCurrentTimePercent(ratio * 100);
+      } catch (err) {}
+    } else if (videoRef.current) {
+      videoRef.current.currentTime = targetSec;
+      setCurrentSec(targetSec);
+      setCurrentTimePercent(ratio * 100);
+    }
+  };
+
+  // Fullscreen Toggle
+  const handleFullscreen = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (containerRef.current) {
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+      } else {
+        containerRef.current.requestFullscreen?.().catch(() => {});
+      }
+    }
+  };
+
+  // Quality Selection
+  const handleSelectQuality = (qKey: string) => {
+    setActiveQuality(qKey);
+    if (isYouTube && ytPlayerRef.current) {
+      try {
+        ytPlayerRef.current.setPlaybackQuality(qKey);
+      } catch (err) {}
+    }
+  };
+
+  const formatSeconds = (totalSeconds: number) => {
+    if (isNaN(totalSeconds) || totalSeconds < 0) return '0:00';
+    const m = Math.floor(totalSeconds / 60);
+    const s = Math.floor(totalSeconds % 60);
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative w-full aspect-video bg-black overflow-hidden select-none flex-shrink-0 group/player"
+    >
+      {/* 1. Video Render Area */}
+      {isYouTube ? (
+        <div className="relative w-full h-full overflow-hidden bg-black">
+          {/* Overscan crop (-mt-[80px], h-[calc(100%+160px)]) hides YouTube title/avatar & bottom logo */}
+          <div className="w-full h-[calc(100%+160px)] -mt-[80px] pointer-events-none">
+            <div id={playerIdRef.current} className="w-full h-full" />
+          </div>
+        </div>
+      ) : (
+        <div onClick={handleTogglePlay} className="relative w-full h-full bg-black cursor-pointer">
+          <video
+            ref={videoRef}
+            autoPlay
+            muted={isMuted}
+            loop
+            playsInline
+            onTimeUpdate={handleHtml5TimeUpdate}
+            onLoadedMetadata={handleHtml5LoadedMetadata}
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
+            poster={posterUrl}
+            className="w-full h-full object-cover transition-transform duration-700 group-hover/player:scale-[1.01] will-change-transform"
+          >
+            <source src={fallbackVideoUrl} type="video/mp4" />
+          </video>
+        </div>
+      )}
+
+      {/* 2. Pause / End Shield (100% hides YouTube "More Videos" popup!) */}
+      {(!isPlaying || isBuffering) && (
+        <div
+          onClick={handleTogglePlay}
+          className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center transition-opacity z-10 cursor-pointer"
+        >
+          {posterUrl && (
+            <img
+              src={posterUrl}
+              alt={title || 'Poster'}
+              className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
+            />
+          )}
+          <div
+            className="relative z-10 w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center text-white shadow-[0_0_35px_rgba(230,30,50,0.8)] transform hover:scale-110 transition-transform cursor-pointer"
+            style={{ backgroundColor: accentColor }}
+          >
+            <Play className="w-7 h-7 sm:w-8 sm:h-8 fill-current translate-x-0.5" />
+          </div>
+        </div>
+      )}
+
+      {/* 3. Floating Top Bar with Studio Title & Circular Close Button */}
+      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-4 sm:p-6 bg-gradient-to-b from-black/85 via-black/35 to-transparent pointer-events-none">
+        {topHeaderContent ? (
+          <div className="pointer-events-auto">{topHeaderContent}</div>
+        ) : (
+          <div />
+        )}
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose();
+          }}
+          className="pointer-events-auto w-10 h-10 rounded-full bg-black/40 backdrop-blur-md hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
+          title="Close"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* 4. Embedded Control Bar (Play/Pause, Scrub, Timer, Dynamic Quality, Fullscreen) */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#07070D] via-[#07070D]/85 to-transparent pt-14 pb-4 px-4 sm:px-6 flex flex-col gap-3 z-20 pointer-events-auto"
+      >
+        {/* Scrubber Progress Bar */}
+        <div
+          onClick={handleScrubberClick}
+          className="w-full h-1.5 hover:h-2.5 bg-white/20 cursor-pointer relative group/scrub transition-all rounded-full overflow-hidden"
+          title="Seek"
+        >
+          <div
+            className="h-full bg-gradient-to-r from-[#8A0814] via-[#E61E32] to-[#FF5500] relative rounded-full"
+            style={{ width: `${currentTimePercent}%` }}
+          >
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 w-2 h-3.5 bg-white shadow-[0_0_8px_#E61E32] rounded-full" />
+          </div>
+        </div>
+
+        {/* Controls Row */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3 sm:gap-4">
+            <button
+              onClick={handleTogglePlay}
+              className="w-8 h-8 text-white/90 hover:text-[#E61E32] hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
+              title={isPlaying ? 'Pause' : 'Play'}
+            >
+              {isPlaying ? (
+                <Pause className="w-5 h-5 fill-current" />
+              ) : (
+                <Play className="w-5 h-5 fill-current translate-x-0.5" />
+              )}
+            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleToggleMute}
+                className="text-white/80 hover:text-white hover:scale-110 transition-transform cursor-pointer p-1"
+                title={isMuted || volume === 0 ? 'Unmute' : 'Mute'}
+              >
+                {isMuted || volume === 0 ? (
+                  <VolumeX className="w-5 h-5 text-[#E61E32]" />
+                ) : (
+                  <Volume2 className="w-5 h-5 text-white" />
+                )}
+              </button>
+
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                value={isMuted ? 0 : volume}
+                onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
+                className="w-16 sm:w-20 h-1.5 accent-[#E61E32] bg-white/25 rounded-full cursor-pointer outline-none"
+                title="Volume"
+              />
+            </div>
+
+            <span className="font-cabinet font-semibold text-xs text-white/90 tracking-wider">
+              {formatSeconds(currentSec)} / {formatSeconds(durationSec)}
+            </span>
+          </div>
+
+          {/* Quality & Fullscreen */}
+          <div className="flex items-center gap-3 relative">
+            <div className="relative">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsQualityMenuOpen(!isQualityMenuOpen);
+                }}
+                className="w-8 h-8 text-white/80 hover:text-white hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
+                title="Quality"
+              >
+                <MoreVertical className="w-4 h-4" />
+              </button>
+
+              {isQualityMenuOpen && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute bottom-11 right-0 z-30 w-36 bg-[#0B0B14]/95 border border-white/10 rounded-xl shadow-[0_15px_40px_rgba(0,0,0,0.9)] p-1.5 flex flex-col space-y-1 backdrop-blur-xl"
+                >
+                  <div className="px-3 py-1 text-[10px] font-cabinet font-bold uppercase tracking-wider text-white/50 border-b border-white/10 mb-1">
+                    Quality
+                  </div>
+                  {qualityOptions.map((opt) => {
+                    const isSelected = activeQuality === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        onClick={() => {
+                          handleSelectQuality(opt.key);
+                          setIsQualityMenuOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-3 py-1.5 text-xs font-sans text-left transition-colors cursor-pointer rounded-lg ${
+                          isSelected
+                            ? 'bg-[#E61E32] text-white font-bold'
+                            : 'text-white/80 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        {isSelected && <Check className="w-3.5 h-3.5" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={handleFullscreen}
+              className="w-8 h-8 text-white/80 hover:text-white hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
+              title="Fullscreen"
+            >
+              <Maximize className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

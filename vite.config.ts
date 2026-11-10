@@ -196,6 +196,16 @@ export default defineConfig(() => {
     }
   }
 
+  const siteDataPath = path.resolve(__dirname, 'public/site-data.json');
+  let bundledSiteData = null;
+  if (fs.existsSync(siteDataPath)) {
+    try {
+      bundledSiteData = JSON.parse(fs.readFileSync(siteDataPath, 'utf8'));
+    } catch (e) {
+      console.warn('Failed to parse public/site-data.json for bundled data', e);
+    }
+  }
+
   console.log(
     `Found ${panelImages.length} panel images, ${wheelImages.length} wheel images, ${streamingImages.length} streaming images, ${aboutImages.length} about images, and ${Object.keys(imagePreviews).length} blur-up previews.`
   );
@@ -475,6 +485,7 @@ export default defineConfig(() => {
       __PUBLIC_STREAMING_IMAGES__: JSON.stringify(streamingImages),
       __PUBLIC_ABOUT_IMAGES__: JSON.stringify(aboutImages),
       __IMAGE_TINY_PREVIEWS__: JSON.stringify(imagePreviews),
+      __BUNDLED_SITE_DATA__: JSON.stringify(bundledSiteData),
     },
     optimizeDeps: {
       include: [

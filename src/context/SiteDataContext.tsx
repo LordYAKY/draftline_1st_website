@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect, useCallback, Rea
 import { siteConfig, WheelItemConfig, SeriesConfig } from '../config/siteConfig';
 import { evictTextureFromCache } from '../utils/assetCache';
 
+declare const __BUNDLED_SITE_DATA__: any;
+
 export interface ThemeColors {
   primaryAccent: string;
   secondaryAccent: string;
@@ -17,6 +19,7 @@ export interface PromoBannerConfig {
 }
 
 export interface BrandConfig {
+  browserTabTitle?: string;
   studioName: string;
   studioSuffix: string;
   loadingMessage: string;
@@ -112,6 +115,7 @@ const DEFAULT_SITE_DATA: SiteData = {
     url: siteConfig.promoBanner?.url ?? 'https://contra.com',
   },
   brand: {
+    browserTabTitle: 'Draftline Studio',
     ...siteConfig.brand,
   },
   navbar: {
@@ -188,19 +192,40 @@ export function getActiveImageUrls(sData: SiteData): string[] {
 }
 
 export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const isLocalhost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1');
+
   const [data, setData] = useState<SiteData>(() => {
+    const bundled =
+      typeof __BUNDLED_SITE_DATA__ !== 'undefined' && __BUNDLED_SITE_DATA__
+        ? __BUNDLED_SITE_DATA__
+        : null;
+
     if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          return { ...DEFAULT_SITE_DATA, ...parsed };
+      if (!isLocalhost) {
+        // Non-localhost (Netlify / live domain): purge and ignore stale localStorage preview!
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+        if (bundled) {
+          return { ...DEFAULT_SITE_DATA, ...bundled };
         }
-      } catch (e) {
-        console.warn('Could not read cached site data', e);
+      } else {
+        // Localhost: check localStorage for active work-in-progress edits
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            return { ...DEFAULT_SITE_DATA, ...(bundled || {}), ...parsed };
+          }
+        } catch (e) {
+          console.warn('Could not read cached site data', e);
+        }
       }
     }
-    return DEFAULT_SITE_DATA;
+    return bundled ? { ...DEFAULT_SITE_DATA, ...bundled } : DEFAULT_SITE_DATA;
   });
 
   const [isSetupOpen, setIsSetupOpen] = useState(false);
@@ -214,10 +239,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
   // Check URL hash for #setup or #admin ONLY on localhost (.bat launch)
   useEffect(() => {
     const checkHash = () => {
-      const isLocalhost =
-        typeof window !== 'undefined' &&
-        (window.location.hostname === 'localhost' ||
-          window.location.hostname === '127.0.0.1');
       if (!isLocalhost) {
         setIsSetupOpen(false);
         return;
@@ -228,19 +249,19 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
     checkHash();
     window.addEventListener('hashchange', checkHash);
     return () => window.removeEventListener('hashchange', checkHash);
-  }, []);
+  }, [isLocalhost]);
 
   // Fetch /site-data.json on startup
   useEffect(() => {
     const loadSiteData = async () => {
       try {
-        const res = await fetch('/site-data.json?t=' + Date.now(), {
+        const res = await fetch('/site-data.json?v=' + Date.now(), {
           cache: 'no-store',
         });
         if (res.ok) {
           const json = await res.json();
-          const localOverride = localStorage.getItem(STORAGE_KEY);
-          if (!localOverride) {
+          if (!isLocalhost) {
+            // Netlify / live domain: ALWAYS apply latest site-data.json
             setData((prev) => ({
               ...prev,
               ...json,
@@ -249,6 +270,28 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
                 ...(json.themeColors || {}),
               },
             }));
+          } else {
+            // Localhost: if localStorage has newer edits, POST them to /api/save-site-data to keep public/site-data.json on disk 100% in sync!
+            const localOverride = localStorage.getItem(STORAGE_KEY);
+            if (localOverride) {
+              try {
+                const parsed = JSON.parse(localOverride);
+                fetch('/api/save-site-data', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(parsed),
+                }).catch(() => {});
+              } catch (e) {}
+            } else {
+              setData((prev) => ({
+                ...prev,
+                ...json,
+                themeColors: {
+                  ...prev.themeColors,
+                  ...(json.themeColors || {}),
+                },
+              }));
+            }
           }
         }
       } catch (err) {
@@ -256,7 +299,7 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
       }
     };
     loadSiteData();
-  }, []);
+  }, [isLocalhost]);
 
   // Apply CSS custom properties onto documentElement
   useEffect(() => {

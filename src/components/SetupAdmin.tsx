@@ -557,6 +557,24 @@ const TabColorsAndBrand: React.FC<{
           Studio Brand & Preloader Text
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
+              Browser Tab Title
+            </label>
+            <input
+              type="text"
+              value={data.brand?.browserTabTitle || ''}
+              placeholder="Draftline Studio"
+              onChange={(e) =>
+                updateData((prev) => ({
+                  ...prev,
+                  brand: { ...prev.brand, browserTabTitle: e.target.value },
+                }))
+              }
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+            />
+          </div>
+
           <div>
             <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
               Studio Main Name

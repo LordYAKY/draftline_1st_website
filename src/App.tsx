@@ -46,6 +46,12 @@ function AppContent() {
     }
   }, [themeColors.wallTint]);
 
+  // Dynamically update document title from brand config
+  useEffect(() => {
+    const title = data.brand?.browserTabTitle || 'Draftline Studio';
+    document.title = title;
+  }, [data.brand?.browserTabTitle]);
+
   // Distinct modal interactive states
   const [isShowreelOpen, setIsShowreelOpen] = useState(false);
   const [selectedSeries, setSelectedSeries] = useState<SeriesDetail | null>(null);
