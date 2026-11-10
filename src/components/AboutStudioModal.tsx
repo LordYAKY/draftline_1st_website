@@ -154,10 +154,6 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
 
           {/* Borderless 3-Column Editorial List ("What We Build" — No Boxes, No Badges, No Icons) */}
           <div className="border-t border-white/10 pt-6 mt-6">
-            <h3 className="font-shoulders font-black text-xs uppercase tracking-widest text-[#FF1E38] mb-5">
-              {about.whatWeBuildTitle}
-            </h3>
-
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
               {about.whatWeBuild.map((item, idx) => (
                 <div key={idx} className="space-y-2">
@@ -180,10 +176,9 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
 
             <button
               onClick={handleStartProject}
-              className="inline-flex items-center gap-2.5 px-7 py-3 bg-[#FF1E38] text-white font-shoulders font-black tracking-wider text-base uppercase hover:bg-white hover:text-black transition-colors cursor-pointer rounded-none border-2 border-white shadow-[4px_4px_0px_#000000]"
+              className="rounded-lg px-6 py-2.5 bg-[#E61E32] text-white font-bold hover:bg-white hover:text-black transition-colors cursor-pointer"
             >
               <span>{about.ctaButtonText}</span>
-              <span className="text-lg leading-none">→</span>
             </button>
           </div>
         </div>

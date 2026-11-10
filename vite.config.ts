@@ -16,7 +16,12 @@ function scanPublicMediaFolder(folderName: string): string[] {
 export default defineConfig(() => {
   const panelImages = scanPublicMediaFolder('panels');
   const wheelImages = scanPublicMediaFolder('wheel');
-  console.log(`Found ${panelImages.length} panel images and ${wheelImages.length} wheel images.`);
+  const streamingImages = scanPublicMediaFolder('nowstreaming');
+  const aboutImages = scanPublicMediaFolder('about');
+
+  console.log(
+    `Found ${panelImages.length} panel images, ${wheelImages.length} wheel images, ${streamingImages.length} streaming images, and ${aboutImages.length} about images.`
+  );
 
   return {
     plugins: [
@@ -27,19 +32,28 @@ export default defineConfig(() => {
           const publicDir = path.resolve(__dirname, 'public');
           server.watcher.add([
             path.resolve(publicDir, 'panels'),
-            path.resolve(publicDir, 'wheel')
+            path.resolve(publicDir, 'wheel'),
+            path.resolve(publicDir, 'nowstreaming'),
+            path.resolve(publicDir, 'about'),
           ]);
           server.watcher.on('all', (_event, filePath) => {
-            if (filePath.includes('panels') || filePath.includes('wheel')) {
+            if (
+              filePath.includes('panels') ||
+              filePath.includes('wheel') ||
+              filePath.includes('nowstreaming') ||
+              filePath.includes('about')
+            ) {
               server.ws.send({ type: 'full-reload' });
             }
           });
-        }
-      }
+        },
+      },
     ],
     define: {
       __PUBLIC_PANEL_IMAGES__: JSON.stringify(panelImages),
       __PUBLIC_WHEEL_IMAGES__: JSON.stringify(wheelImages),
+      __PUBLIC_STREAMING_IMAGES__: JSON.stringify(streamingImages),
+      __PUBLIC_ABOUT_IMAGES__: JSON.stringify(aboutImages),
     },
     optimizeDeps: {
       include: [
@@ -53,12 +67,12 @@ export default defineConfig(() => {
         'gsap',
         'gsap/ScrollTrigger',
         'lenis',
-        'lucide-react'
-      ]
+        'lucide-react',
+      ],
     },
     server: {
       port: 5173,
-      host: true
-    }
+      host: true,
+    },
   };
 });

@@ -1,12 +1,13 @@
 // ============================================================================
 // DRAFTLINE STUDIO — MASTER CONFIGURATION FILE
 // ============================================================================
-// Edit any text, color, YouTube video link, 3D wheel item, or streaming series
-// below. 100% of the website dynamically reads from this file.
+// 100% of the website dynamically reads from this file.
 // ============================================================================
 
 declare const __PUBLIC_PANEL_IMAGES__: string[];
 declare const __PUBLIC_WHEEL_IMAGES__: string[];
+declare const __PUBLIC_STREAMING_IMAGES__: string[];
+declare const __PUBLIC_ABOUT_IMAGES__: string[];
 
 export interface WheelItemConfig {
   id: string | number;
@@ -25,7 +26,7 @@ export interface SeriesConfig {
   synopsis: string;
   tags: string[];
   color: string; // Hex color for button glow, preview glow, & 3D scene mood shift
-  previewImage: string; // Image or GIF shown in the Left Hover Preview Window
+  previewImage: string; // Image shown in the Left Hover Preview Window
   trailerYoutubeUrl?: string; // Optional YouTube URL for the clicked Series Popup
   trailerFallbackVideoUrl: string; // Direct MP4 video fallback
   partnerOrCredit?: string; // Co-producer / collaboration credit projection
@@ -104,10 +105,44 @@ export const CUSTOM_WHEEL_URLS: string[] =
 export const CUSTOM_PANEL_URLS: string[] =
   typeof __PUBLIC_PANEL_IMAGES__ !== 'undefined' ? __PUBLIC_PANEL_IMAGES__ : [];
 
+export const CUSTOM_STREAMING_URLS: string[] =
+  typeof __PUBLIC_STREAMING_IMAGES__ !== 'undefined' ? __PUBLIC_STREAMING_IMAGES__ : [];
+
+export const CUSTOM_ABOUT_IMAGES: string[] =
+  typeof __PUBLIC_ABOUT_IMAGES__ !== 'undefined' ? __PUBLIC_ABOUT_IMAGES__ : [];
+
+// ----------------------------------------------------------------------------
+// GROUNDED PRODUCTION NOTES (Simple, Realistic Studio Copy)
+// ----------------------------------------------------------------------------
+export const GROUNDED_WHEEL_DESCRIPTIONS = [
+  'Early pencil layout for the opening action scene.',
+  'Lighting and color test for the night street background.',
+  'Character expression and outfit turnaround sheet.',
+  'Rough storyboard frames for the episode climax.',
+  'Keyframe cleanup and ink pass for the sword sequence.',
+  'Environment concept sketch for the ruined sanctuary.',
+  'Color script exploration for the dusk rooftop encounter.',
+  'Composite test combining hand-drawn effects with 3D camera move.',
+  'Facial close-up study capturing emotional dialogue beat.',
+  'Dynamic pose thumbnail sheet for aerial combat choreography.',
+  'Background art pass with watercolor texturing and mist layer.',
+  'Prop design blueprints for custom weapon mechanics.',
+  'Mecha silhouette exploration and joint articulation draft.',
+  'Visual development painting establishing mood and scale.',
+  'Impact frame animation draft with motion lines.',
+  'Atmospheric depth study for neon-lit alley sequence.',
+  'Secondary animation timing chart for hair and cloth motion.',
+  'Final lineart overlay test on painted matte background.',
+  'Theatrical title card thumbnail and typography study.',
+  'Lead animator key drawings for high-speed evasion cut.',
+  'Pre-production concept art defining the world architecture.',
+  'Final composite beauty frame ready for grading.',
+  'Rough pencil gesture breakdown for martial arts duel.',
+  'Detailed close-up model sheet for hero gear and accessories.',
+];
+
 // ----------------------------------------------------------------------------
 // YOUTUBE EMBED HELPER
-// Parses any YouTube URL (watch, youtu.be, embed, shorts, or raw ID) into a
-// privacy-enhanced, responsive embed URL with autoplay.
 // ----------------------------------------------------------------------------
 export function getYoutubeEmbedUrl(url: string | undefined | null): string | null {
   if (!url || typeof url !== 'string') return null;
@@ -135,23 +170,53 @@ const defaultWheelAccents = [
   '#38BDF8',
 ];
 
-// Build 21 wheel items strictly from __PUBLIC_WHEEL_IMAGES__
-export const INITIAL_WHEEL_ITEMS: WheelItemConfig[] = Array.from({ length: 21 }, (_, i) => {
+// Build wheel items strictly from __PUBLIC_WHEEL_IMAGES__ with zero adjacent duplicates
+export const INITIAL_WHEEL_ITEMS: WheelItemConfig[] = (() => {
   const wheelUrls =
     typeof __PUBLIC_WHEEL_IMAGES__ !== 'undefined' && __PUBLIC_WHEEL_IMAGES__.length > 0
       ? __PUBLIC_WHEEL_IMAGES__
       : CUSTOM_WHEEL_URLS;
-  const imgUrl = wheelUrls.length > 0 ? wheelUrls[i % wheelUrls.length] : '';
-  const filename = imgUrl.split('/').pop()?.split('.')[0] || `Artwork #${(i % Math.max(1, wheelUrls.length)) + 1}`;
-  const cleanTitle = decodeURIComponent(filename).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-  return {
-    id: `stage-${String(i + 1).padStart(2, '0')}`,
-    title: cleanTitle || `Stage ${i + 1}`,
-    description: 'Production visual from /wheel/ archive.',
-    image: imgUrl,
-    accentColor: defaultWheelAccents[i % defaultWheelAccents.length],
-  };
-});
+  const N = wheelUrls.length;
+  const count = N >= 16 && N <= 24 ? N : 21;
+
+  return Array.from({ length: count }, (_, i) => {
+    let imgUrl = '';
+    if (N > 0) {
+      if (i < N) {
+        imgUrl = wheelUrls[i];
+      } else {
+        imgUrl = wheelUrls[(i - N + Math.floor(N / 2)) % N];
+      }
+    }
+    const filename = imgUrl.split('/').pop()?.split('.')[0] || `Artwork #${i + 1}`;
+    const cleanTitle = decodeURIComponent(filename).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    return {
+      id: `stage-${String(i + 1).padStart(2, '0')}`,
+      title: cleanTitle || `Stage ${i + 1}`,
+      description: GROUNDED_WHEEL_DESCRIPTIONS[i % GROUNDED_WHEEL_DESCRIPTIONS.length],
+      image: imgUrl,
+      accentColor: defaultWheelAccents[i % defaultWheelAccents.length],
+    };
+  });
+})();
+
+// Helper to safely assign streaming preview images from public/nowstreaming
+function getStreamingImage(index: number, fallbackName: string): string {
+  const images = typeof __PUBLIC_STREAMING_IMAGES__ !== 'undefined' ? __PUBLIC_STREAMING_IMAGES__ : [];
+  if (images.length > 0) {
+    return images[index % images.length];
+  }
+  return `/nowstreaming/${fallbackName}`;
+}
+
+// Helper to safely get the about banner image from public/about
+function getAboutImage(): string {
+  const images = typeof __PUBLIC_ABOUT_IMAGES__ !== 'undefined' ? __PUBLIC_ABOUT_IMAGES__ : [];
+  if (images.length > 0) {
+    return images[0];
+  }
+  return '/about/1.jpg';
+}
 
 // ----------------------------------------------------------------------------
 // MASTER SITE CONFIGURATION
@@ -159,10 +224,10 @@ export const INITIAL_WHEEL_ITEMS: WheelItemConfig[] = Array.from({ length: 21 },
 export const siteConfig: SiteConfig = {
   // 0. CREATOR & COMMISSION PROMO (Top Navbar)
   promoBanner: {
-    enabled: true, // Set to false to hide completely for client delivery
+    enabled: true,
     creatorText: 'by Yaki Fuyumi',
     ctaText: 'Commission on Contra',
-    url: 'https://contra.com', // Editable link URL
+    url: 'https://contra.com',
   },
 
   // 1. BRAND & PRELOADER
@@ -177,8 +242,6 @@ export const siteConfig: SiteConfig = {
   // 2. NAVBAR & SHOWREEL POPUP
   navbar: {
     showreelTitle: 'DRAFTLINE STUDIO SHOWREEL',
-    // Paste any YouTube link here to play YouTube in the Showreel popup!
-    // Leave empty to play the high-res MP4 fallback below.
     showreelYoutubeUrl: '',
     showreelFallbackVideoUrl:
       'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
@@ -202,7 +265,7 @@ export const siteConfig: SiteConfig = {
     wheelItems: INITIAL_WHEEL_ITEMS,
   },
 
-  // 5. STREAMING SECTION (Section 3 — Unlimited Series/Works)
+  // 5. STREAMING SECTION (Section 3 — Grounded 1-Sentence Summaries)
   streamingSection: {
     headline: 'OUR LATEST WORLDS',
     brushSubtitle: 'Now Streaming',
@@ -216,12 +279,10 @@ export const siteConfig: SiteConfig = {
         episodesOrLength: '24 Episodes',
         director: 'Kenjiro Sato',
         partnerOrCredit: 'Co-Produced with Studio Trigger',
-        synopsis:
-          'When an astronomical anomaly shatters the boundary between physical reality and digital realms, an exiled swordsman wielding a legendary blade fights to protect the metropolis from collapsing.',
+        synopsis: 'A rogue swordsman tracks down cursed blades across a rain-soaked Tokyo.',
         tags: ['Action', 'Sci-Fi', 'Supernatural', 'Original IP'],
         color: '#FF1E38',
-        previewImage:
-          'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=1280&q=80',
+        previewImage: getStreamingImage(0, 'GhostInTheShell.jpg'),
         trailerYoutubeUrl: '',
         trailerFallbackVideoUrl:
           'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
@@ -233,12 +294,10 @@ export const siteConfig: SiteConfig = {
         episodesOrLength: '118 Min',
         director: 'Asuka Tachibana',
         partnerOrCredit: 'In Collaboration with Square Enix',
-        synopsis:
-          'Orbital colony Avalon suffers an unprecedented siege by biomechanical leviathans. A prodigy pilot synchronizes her pulse with an experimental weapon unit capable of bending spacetime.',
+        synopsis: 'A young test pilot defends an orbital station during a sudden fleet invasion.',
         tags: ['Sci-Fi', 'Mecha', 'Feature Film', 'Cinematic'],
         color: '#00C8FF',
-        previewImage:
-          'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1280&q=80',
+        previewImage: getStreamingImage(1, 'LeagueOfLegends.jpg'),
         trailerYoutubeUrl: '',
         trailerFallbackVideoUrl:
           'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
@@ -250,12 +309,10 @@ export const siteConfig: SiteConfig = {
         episodesOrLength: '12 Episodes',
         director: 'Shinzo Mori',
         partnerOrCredit: 'With A-1 Pictures',
-        synopsis:
-          'Beneath the neon glow of the metropolis lies an inverted underworld. A crew of urban duelists stages high-stakes supernatural heists to recover what was taken from their community.',
+        synopsis: 'Two detectives investigate a string of supernatural disappearances in the city underground.',
         tags: ['Urban Fantasy', 'Supernatural', 'Original Series'],
         color: '#00F59B',
-        previewImage:
-          'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1280&q=80',
+        previewImage: getStreamingImage(2, 'LookBack.png'),
         trailerYoutubeUrl: '',
         trailerFallbackVideoUrl:
           'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
@@ -267,12 +324,10 @@ export const siteConfig: SiteConfig = {
         episodesOrLength: '6-Part Special',
         director: 'Ryu Tanaka',
         partnerOrCredit: 'Original Draftline Production',
-        synopsis:
-          'An interstellar scavenger navigates deep cosmic anomalies at the fringe of charted space, racing rival fleets to recover ancient navigational charts.',
+        synopsis: 'A salvage crew discovers a derelict ship carrying a map to a lost star system.',
         tags: ['Space Odyssey', 'Sci-Fi', 'Animation'],
         color: '#A855F7',
-        previewImage:
-          'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=1280&q=80',
+        previewImage: getStreamingImage(3, 'StarWarsTheAnimation.jpeg'),
         trailerYoutubeUrl: '',
         trailerFallbackVideoUrl:
           'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
@@ -284,12 +339,10 @@ export const siteConfig: SiteConfig = {
         episodesOrLength: '24 Episodes',
         director: 'Kento Hoshino',
         partnerOrCredit: 'Co-Produced with MAPPA Alumni',
-        synopsis:
-          'Across an ash-covered continent ruled by immortal war lords, a rogue blacksmith unearths a dormant sovereign blade that hungers for divine bloodlines.',
+        synopsis: 'Rival clans clash over a fallen kingdom in a dark medieval fantasy.',
         tags: ['Dark Fantasy', 'Action', 'Epic', 'Swordplay'],
         color: '#FFB800',
-        previewImage:
-          'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=1280&q=80',
+        previewImage: getStreamingImage(4, 'TatamiGalaxy.jpeg'),
         trailerYoutubeUrl: '',
         trailerFallbackVideoUrl:
           'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
@@ -301,12 +354,10 @@ export const siteConfig: SiteConfig = {
         episodesOrLength: '105 Min',
         director: 'Maya Kurosawa',
         partnerOrCredit: 'With Production I.G Creative Team',
-        synopsis:
-          'In the subterranean levels of Neo-Tokyo, an augmented bodyguard undertakes a forbidden pilgrimage to escort the last biological solar catalyst to the upper atmosphere.',
+        synopsis: "A tournament fighter uncovers the truth behind the league's top sponsors.",
         tags: ['Cyberpunk', 'High-Octane', 'Anime Feature', 'Key Animation'],
         color: '#38BDF8',
-        previewImage:
-          'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=1280&q=80',
+        previewImage: getStreamingImage(5, 'ToBeHeroX.jpg'),
         trailerYoutubeUrl: '',
         trailerFallbackVideoUrl:
           'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4',
@@ -333,14 +384,13 @@ export const siteConfig: SiteConfig = {
     ],
   },
 
-  // 7. ABOUT DRAFTLINE STUDIO POPUP (Clean Editorial Layout)
+  // 7. ABOUT DRAFTLINE STUDIO POPUP (Clean Editorial Layout, Grounded Studio English)
   aboutStudio: {
-    bannerImage:
-      'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=1600&q=85',
+    bannerImage: getAboutImage(),
     title: 'ABOUT DRAFTLINE',
     brushSubtitle: 'Built to Move You',
     story:
-      'We started Draftline with a simple goal: to make animation, game trailers, and comics that hit with the energy of a theater screen. Whether we are building an original series from scratch or teaming up with game and publishing studios to bring their worlds to life, every frame is drawn and directed by people who love the craft.',
+      'We are an animation and art studio making original series, game trailers, and comics. We work with publishers, game teams, and creators to take stories from rough sketches to finished animation.',
     whatWeBuildTitle: 'WHAT WE BUILD',
     whatWeBuild: [
       {
@@ -380,15 +430,24 @@ export function getResolvedWheelItems(): WheelItemConfig[] {
     typeof __PUBLIC_WHEEL_IMAGES__ !== 'undefined' && __PUBLIC_WHEEL_IMAGES__.length > 0
       ? __PUBLIC_WHEEL_IMAGES__
       : CUSTOM_WHEEL_URLS;
+  const N = wheelUrls.length;
+  const count = N >= 16 && N <= 24 ? N : 21;
 
-  return Array.from({ length: 21 }, (_, i) => {
-    const imgUrl = wheelUrls.length > 0 ? wheelUrls[i % wheelUrls.length] : '';
-    const filename = imgUrl.split('/').pop()?.split('.')[0] || `Artwork #${(i % Math.max(1, wheelUrls.length)) + 1}`;
+  return Array.from({ length: count }, (_, i) => {
+    let imgUrl = '';
+    if (N > 0) {
+      if (i < N) {
+        imgUrl = wheelUrls[i];
+      } else {
+        imgUrl = wheelUrls[(i - N + Math.floor(N / 2)) % N];
+      }
+    }
+    const filename = imgUrl.split('/').pop()?.split('.')[0] || `Artwork #${i + 1}`;
     const cleanTitle = decodeURIComponent(filename).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     return {
       id: `custom-wheel-${i}`,
       title: cleanTitle || `Artwork #${i + 1}`,
-      description: 'Production visual from /wheel/ archive.',
+      description: GROUNDED_WHEEL_DESCRIPTIONS[i % GROUNDED_WHEEL_DESCRIPTIONS.length],
       image: imgUrl,
       accentColor: defaultWheelAccents[i % defaultWheelAccents.length],
     };

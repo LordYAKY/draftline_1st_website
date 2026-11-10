@@ -17,14 +17,7 @@ export interface ExtendedSeriesDetail extends SeriesDetail {
   partnerOrCredit?: string;
 }
 
-const PREVIEW_POSTERS: Record<string, string> = {
-  'crimson-eclipse': 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=1280&q=80',
-  'valkyrie-nine': 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1280&q=80',
-  'ghost-runner': 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1280&q=80',
-  'void-drifter': 'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=1280&q=80',
-  'ashen-crown': 'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=1280&q=80',
-  'solaris-blade': 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=1280&q=80',
-};
+
 
 // ---------------------------------------------------------------------------
 // Series Title Button: Clean, Independent Interactive Button (Zero Cut-Off Boxes!)
@@ -237,7 +230,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                 return (
                   <img
                     key={item.id}
-                    src={item.previewImage || PREVIEW_POSTERS[item.id] || PREVIEW_POSTERS['crimson-eclipse']}
+                    src={item.previewImage || ''}
                     alt={item.title}
                     className="absolute inset-0 w-full h-full object-cover will-change-transform"
                     style={{

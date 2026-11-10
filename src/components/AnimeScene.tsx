@@ -69,19 +69,27 @@ interface PanelSlot {
 }
 
 const MANGA_BENTO_SLOTS: PanelSlot[] = [
-  // Top Section (Y: 12 to 990, height: 978)
-  { x: 12, y: 12, w: 640, h: 978, type: 'portrait' }, // Aspect ratio ~0.65
-  { x: 670, y: 12, w: 820, h: 470, type: 'landscape' }, // Aspect ratio ~1.75
-  { x: 1508, y: 12, w: 528, h: 470, type: 'medium' }, // Aspect ratio ~1.12
-  { x: 670, y: 500, w: 510, h: 490, type: 'medium' }, // Aspect ratio ~1.04
-  { x: 1198, y: 500, w: 838, h: 490, type: 'landscape' }, // Aspect ratio ~1.71
+  // Row 1 (Y: 16 to 496, height: 480)
+  { x: 16, y: 16, w: 480, h: 480, type: 'medium' },
+  { x: 512, y: 16, w: 620, h: 480, type: 'landscape' },
+  { x: 1148, y: 16, w: 460, h: 480, type: 'medium' },
+  { x: 1624, y: 16, w: 408, h: 480, type: 'portrait' },
 
-  // Bottom Section (Y: 1008 to 2036, height: 1028)
-  { x: 12, y: 1008, w: 838, h: 500, type: 'landscape' }, // Aspect ratio ~1.68
-  { x: 868, y: 1008, w: 510, h: 500, type: 'medium' }, // Aspect ratio ~1.02
-  { x: 12, y: 1526, w: 528, h: 510, type: 'medium' }, // Aspect ratio ~1.04
-  { x: 558, y: 1526, w: 820, h: 510, type: 'landscape' }, // Aspect ratio ~1.61
-  { x: 1396, y: 1008, w: 640, h: 1028, type: 'portrait' }, // Aspect ratio ~0.62
+  // Row 2 (Y: 512 to 1002, height: 490)
+  { x: 16, y: 512, w: 620, h: 490, type: 'landscape' },
+  { x: 652, y: 512, w: 480, h: 490, type: 'medium' },
+  { x: 1148, y: 512, w: 884, h: 490, type: 'landscape' },
+
+  // Row 3 (Y: 1018 to 1508, height: 490)
+  { x: 16, y: 1018, w: 520, h: 490, type: 'medium' },
+  { x: 552, y: 1018, w: 480, h: 490, type: 'medium' },
+  { x: 1048, y: 1018, w: 520, h: 490, type: 'medium' },
+  { x: 1584, y: 1018, w: 448, h: 490, type: 'portrait' },
+
+  // Row 4 (Y: 1524 to 2032, height: 508)
+  { x: 16, y: 1524, w: 680, h: 508, type: 'landscape' },
+  { x: 712, y: 1524, w: 640, h: 508, type: 'landscape' },
+  { x: 1368, y: 1524, w: 664, h: 508, type: 'landscape' },
 ];
 
 // Strict drawImageCover() helper: 0% distortion & 28% top-bias so character faces stay in frame!
@@ -215,8 +223,17 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
       ctx.fillRect(0, 0, canvasSize, canvasSize);
 
       MANGA_BENTO_SLOTS.forEach((slot, sIdx) => {
-        // Build Background Manga Wall strictly from __PUBLIC_PANEL_IMAGES__
-        const imgUrl = panelUrls.length > 0 ? panelUrls[sIdx % panelUrls.length] : '';
+        // Enforce no duplicates: unique images (0..N-1) first, then non-adjacent offset
+        const N = panelUrls.length;
+        let imgUrl = '';
+        if (N > 0) {
+          if (sIdx < N) {
+            imgUrl = panelUrls[sIdx];
+          } else {
+            const offset = Math.floor(N / 2);
+            imgUrl = panelUrls[(sIdx - N + offset) % N];
+          }
+        }
         const targetImg =
           loadedImages.find((img) => img.src.includes(imgUrl) || img.getAttribute('src') === imgUrl) ||
           loadedImages[sIdx % loadedImages.length];

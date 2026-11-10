@@ -231,7 +231,7 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
                 onTimeUpdate={handleTimeUpdate}
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}
-                poster="https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=1280&q=80"
+                poster={siteConfig.aboutStudio.bannerImage || '/about/1.jpg'}
                 className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.01] will-change-transform"
               >
                 <source

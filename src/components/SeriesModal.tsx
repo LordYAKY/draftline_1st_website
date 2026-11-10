@@ -40,14 +40,7 @@ const SERIES_TRAILER_VIDEOS: Record<string, string> = {
   'solaris-blade': 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4',
 };
 
-const SERIES_POSTERS: Record<string, string> = {
-  'crimson-eclipse': 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=1280&q=80',
-  'valkyrie-nine': 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1280&q=80',
-  'ghost-runner': 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1280&q=80',
-  'void-drifter': 'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=1280&q=80',
-  'ashen-crown': 'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=1280&q=80',
-  'solaris-blade': 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=1280&q=80',
-};
+
 
 export const SeriesModal: React.FC<SeriesModalProps> = ({
   series,
@@ -220,7 +213,7 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
     series.trailerFallbackVideoUrl ||
     SERIES_TRAILER_VIDEOS[series.id] ||
     SERIES_TRAILER_VIDEOS['crimson-eclipse'];
-  const posterUrl = series.previewImage || SERIES_POSTERS[series.id] || SERIES_POSTERS['crimson-eclipse'];
+  const posterUrl = series.previewImage || '';
 
   return (
     <div
@@ -249,21 +242,8 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
               />
-              {/* Floating Top Header: Format & Status Pill + Circular Glass Close Pill */}
-              <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-4 sm:p-6 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none">
-                <div className="flex items-center gap-2 bg-black/40 backdrop-blur-md px-3.5 py-1.5 rounded-full text-xs font-cabinet border border-white/10 shadow-lg">
-                  <span
-                    className="font-bold uppercase tracking-widest"
-                    style={{ color: series.color || '#E61E32' }}
-                  >
-                    {series.format || series.category || 'ORIGINAL SERIES'}
-                  </span>
-                  <span className="text-white/40">•</span>
-                  <span className="font-semibold uppercase tracking-widest text-white/90">
-                    {series.status || 'NOW STREAMING'}
-                  </span>
-                </div>
-
+              {/* Floating Top-Right Close Button */}
+              <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-end p-4 sm:p-6 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none">
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -298,21 +278,8 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
                 <source src={trailerUrl} type="video/mp4" />
               </video>
 
-              {/* Floating Top Header: Format & Status Pill + Circular Glass Close Pill */}
-              <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-4 sm:p-6 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none">
-                <div className="flex items-center gap-2 bg-black/40 backdrop-blur-md px-3.5 py-1.5 rounded-full text-xs font-cabinet border border-white/10 shadow-lg">
-                  <span
-                    className="font-bold uppercase tracking-widest"
-                    style={{ color: series.color || '#E61E32' }}
-                  >
-                    {series.format || series.category || 'ORIGINAL SERIES'}
-                  </span>
-                  <span className="text-white/40">•</span>
-                  <span className="font-semibold uppercase tracking-widest text-white/90">
-                    {series.status || 'NOW STREAMING'}
-                  </span>
-                </div>
-
+              {/* Floating Top-Right Close Button */}
+              <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-end p-4 sm:p-6 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none">
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -472,64 +439,29 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
           )}
         </div>
 
-        {/* 2. Netflix/Awwwards Hero Details Section (Overlapping Title + Clean Unboxed Meta) */}
-        <div className="p-6 sm:p-8 space-y-6 -mt-3 relative z-20">
+        {/* 2. Clean, Grounded Details Section */}
+        <div className="p-6 sm:p-8 space-y-4 -mt-3 relative z-20">
           <div>
             <div className="flex flex-wrap items-baseline gap-3">
               <h2 className="anime-title text-4xl sm:text-6xl text-white tracking-wide drop-shadow-xl">
                 {series.title}
               </h2>
-              <span className="brush-text text-xl sm:text-2xl text-[#FF6B00]">
-                Now Streaming
-              </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 mt-3 text-xs sm:text-sm font-cabinet font-medium text-white/70">
+            <div className="flex flex-wrap items-center gap-2 mt-2 text-xs sm:text-sm font-cabinet font-medium text-white/70">
               <span className="text-white font-bold tracking-wider">
                 {series.episodes || series.episodesOrLength}
               </span>
               <span className="text-white/40">·</span>
-              <span className="tracking-wide">DIRECTED BY {series.director}</span>
+              <span className="tracking-wide">Directed by {series.director}</span>
             </div>
           </div>
 
-          {/* Punchy Human Story Hook */}
+          {/* Grounded 1-Sentence Story Summary */}
           <div>
             <p className="font-outfit text-sm sm:text-base text-white/85 leading-relaxed">
               {series.synopsis}
             </p>
-          </div>
-
-          {/* Sleek Borderless Pill Tags (Zero Wireframes) */}
-          <div className="flex flex-wrap gap-2.5 pt-1">
-            {series.tags.map((tag) => (
-              <span
-                key={tag}
-                className="px-3.5 py-1.5 text-xs font-cabinet font-medium text-white/80 bg-white/[0.06] hover:bg-white/[0.12] rounded-full transition-colors cursor-default"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-
-          {/* Action Footer */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 pb-2 border-t border-white/10">
-            <button
-              onClick={() => {
-                handleClose();
-                onOpenContact();
-              }}
-              className="w-full sm:w-auto px-8 py-3.5 font-cabinet font-bold text-xs uppercase tracking-widest text-white rounded-full bg-gradient-to-r from-[#E61E32] to-[#FF5500] hover:brightness-110 shadow-[0_0_25px_rgba(230,30,50,0.5)] transition-all transform hover:scale-[1.02] cursor-pointer"
-            >
-              Inquire About Licensing / Co-Production
-            </button>
-
-            <button
-              onClick={handleClose}
-              className="text-xs font-cabinet font-semibold text-white/50 hover:text-white transition-colors cursor-pointer py-1"
-            >
-              Close Window
-            </button>
           </div>
         </div>
       </div>

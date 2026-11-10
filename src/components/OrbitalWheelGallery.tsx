@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { X } from 'lucide-react';
 import gsap from 'gsap';
 import { GLOBAL_TEXTURE_CACHE, createFallbackTexture } from '../utils/assetCache';
-import { getResolvedWheelItems, CUSTOM_WHEEL_URLS } from '../config/siteConfig';
+import { getResolvedWheelItems, CUSTOM_WHEEL_URLS, GROUNDED_WHEEL_DESCRIPTIONS } from '../config/siteConfig';
 import { PopupWebGLBackdrop, usePopup3DTilt } from './PopupWebGLBackdrop';
 
 interface ErrorBoundaryProps {
@@ -49,8 +49,16 @@ export interface FloatingCardData {
 
 declare const __PUBLIC_WHEEL_IMAGES__: string[];
 
-export const VISIBLE_SLOTS = 21;
-export const TOTAL_CARDS = 21;
+const rawWheelImages =
+  typeof __PUBLIC_WHEEL_IMAGES__ !== 'undefined' && __PUBLIC_WHEEL_IMAGES__.length > 0
+    ? __PUBLIC_WHEEL_IMAGES__
+    : CUSTOM_WHEEL_URLS;
+
+const wheelImageCount = rawWheelImages.length;
+// If between 16 and 24, set VISIBLE_SLOTS = wheelImageCount for 100% unique cards with ZERO duplicates!
+export const TOTAL_CARDS =
+  wheelImageCount >= 16 && wheelImageCount <= 24 ? wheelImageCount : 21;
+export const VISIBLE_SLOTS = TOTAL_CARDS;
 
 const defaultWheelAccents = [
   '#FF1E38',
@@ -62,21 +70,25 @@ const defaultWheelAccents = [
   '#38BDF8',
 ];
 
-// Build the 21 wheel items strictly from __PUBLIC_WHEEL_IMAGES__
+// Build wheel items strictly from __PUBLIC_WHEEL_IMAGES__ with zero adjacent duplicates
 export const WHEEL_ITEMS: FloatingCardData[] = Array.from(
   { length: TOTAL_CARDS },
   (_, i) => {
-    const wheelUrls =
-      typeof __PUBLIC_WHEEL_IMAGES__ !== 'undefined' && __PUBLIC_WHEEL_IMAGES__.length > 0
-        ? __PUBLIC_WHEEL_IMAGES__
-        : CUSTOM_WHEEL_URLS;
-    const imgUrl = wheelUrls.length > 0 ? wheelUrls[i % wheelUrls.length] : '';
-    const filename = imgUrl.split('/').pop()?.split('.')[0] || `Artwork #${(i % Math.max(1, wheelUrls.length)) + 1}`;
+    let imgUrl = '';
+    if (wheelImageCount > 0) {
+      if (i < wheelImageCount) {
+        imgUrl = rawWheelImages[i];
+      } else {
+        const offsetIdx = (i - wheelImageCount + Math.floor(wheelImageCount / 2)) % wheelImageCount;
+        imgUrl = rawWheelImages[offsetIdx];
+      }
+    }
+    const filename = imgUrl.split('/').pop()?.split('.')[0] || `Artwork #${i + 1}`;
     const cleanTitle = decodeURIComponent(filename).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     return {
       id: i,
       title: cleanTitle || `Artwork #${i + 1}`,
-      description: 'Production visual from /wheel/ archive.',
+      description: GROUNDED_WHEEL_DESCRIPTIONS[i % GROUNDED_WHEEL_DESCRIPTIONS.length],
       accent: defaultWheelAccents[i % defaultWheelAccents.length],
       image: imgUrl,
       isBlank: false,
