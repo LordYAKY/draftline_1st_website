@@ -130,42 +130,34 @@ export function App() {
               <Logo3D />
             </a>
 
-            {/* Chamfered Awwwards Creator Signature & Contra Commission Badge */}
+            {/* Clean Architectural Live Demo & Creator Bar */}
             {siteConfig.promoBanner?.enabled && (
-              <a
-                href={siteConfig.promoBanner.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="header-contra-badge hidden sm:inline-flex items-center gap-3 px-4 py-2 bg-[#09080e]/90 hover:bg-[#120d16]/95 backdrop-blur-md border border-amber-400/40 hover:border-[#FFB800] shadow-[0_0_15px_rgba(255,184,0,0.12)] hover:shadow-[0_0_24px_rgba(230,30,50,0.4),0_0_16px_rgba(255,184,0,0.35)] transition-all duration-300 select-none cursor-pointer group"
-                style={{
-                  clipPath: 'polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%)',
-                }}
-              >
-                {/* Left side: Yaki Fuyumi in Permanent Marker brush script */}
-                <span className="font-['Permanent_Marker'] text-sm sm:text-base text-[#FFB800] tracking-wide drop-shadow-sm group-hover:brightness-110 transition-all leading-none">
-                  {siteConfig.promoBanner.creatorText.replace(/^by\s+/i, '') || 'Yaki Fuyumi'}
+              <div className="flex items-center gap-3 pl-4 border-l border-white/15 font-['Plus_Jakarta_Sans']">
+                {/* Subtle Live Demo Status */}
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[10px] font-semibold uppercase tracking-widest text-white/70 whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#E61E32] animate-pulse" />
+                  Live Demo
                 </span>
-
-                {/* Divider: Angled crimson slash */}
-                <span className="w-[1.5px] h-3.5 bg-[#E61E32] rotate-[18deg] origin-center opacity-85 group-hover:opacity-100 transition-opacity" />
-
-                {/* Right side: Bold uppercase COMMISSION ON CONTRA with custom inline SVG arrow */}
-                <span className="font-outfit font-bold text-[11px] uppercase tracking-wider text-white/90 group-hover:text-white flex items-center gap-1.5 transition-colors leading-none">
-                  <span>{siteConfig.promoBanner.ctaText.toUpperCase()}</span>
+                <span className="text-xs text-white/60 font-medium whitespace-nowrap hidden sm:inline">
+                  by <strong className="text-white font-semibold">{siteConfig.promoBanner.creatorText.replace(/^by\s+/i, '')}</strong>
+                </span>
+                {/* Clean, High-Contrast Professional Contra CTA Button */}
+                <a
+                  href={siteConfig.promoBanner.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex items-center gap-1.5 px-3 py-1 rounded bg-white text-[#050508] hover:bg-[#E61E32] hover:text-white text-[11px] font-bold tracking-wide transition-all duration-300 whitespace-nowrap shadow-[0_0_20px_rgba(255,255,255,0.15)] hover:shadow-[0_0_25px_rgba(230,30,50,0.5)]"
+                >
+                  <span>Commission on Contra</span>
                   <svg
+                    className="w-3 h-3 stroke-current stroke-[2.5] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                     viewBox="0 0 24 24"
                     fill="none"
-                    stroke="currentColor"
-                    className="w-3.5 h-3.5 text-[#FFB800] stroke-[2.5] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                   >
-                    <path
-                      d="M7 17L17 7M17 7H9M17 7V15"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
+                    <path d="M7 17L17 7M17 7H8M17 7V16" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
-                </span>
-              </a>
+                </a>
+              </div>
             )}
           </div>
 

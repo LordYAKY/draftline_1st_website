@@ -354,6 +354,13 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
             </p>
           </div>
         </div>
+
+        {/* Subtle, Centered 1-Line Concept Demo Credit Note */}
+        <div className="relative z-10 mt-16 sm:mt-24 text-center pointer-events-auto">
+          <p className="text-[11px] text-white/35 font-['Plus_Jakarta_Sans'] tracking-wide">
+            Interactive 3D Concept Demo by Yaki Fuyumi — Sample visuals used for layout demonstration. Available for custom studio builds on Contra.
+          </p>
+        </div>
       </section>
     </div>
   );
