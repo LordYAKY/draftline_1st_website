@@ -19,8 +19,18 @@ export default defineConfig(() => {
   const streamingImages = scanPublicMediaFolder('nowstreaming');
   const aboutImages = scanPublicMediaFolder('about');
 
+  const previewsPath = path.resolve(__dirname, 'src/config/imagePreviews.json');
+  let imagePreviews: Record<string, string> = {};
+  if (fs.existsSync(previewsPath)) {
+    try {
+      imagePreviews = JSON.parse(fs.readFileSync(previewsPath, 'utf8'));
+    } catch (e) {
+      console.warn('Failed to parse imagePreviews.json', e);
+    }
+  }
+
   console.log(
-    `Found ${panelImages.length} panel images, ${wheelImages.length} wheel images, ${streamingImages.length} streaming images, and ${aboutImages.length} about images.`
+    `Found ${panelImages.length} panel images, ${wheelImages.length} wheel images, ${streamingImages.length} streaming images, ${aboutImages.length} about images, and ${Object.keys(imagePreviews).length} blur-up previews.`
   );
 
   return {
@@ -54,6 +64,7 @@ export default defineConfig(() => {
       __PUBLIC_WHEEL_IMAGES__: JSON.stringify(wheelImages),
       __PUBLIC_STREAMING_IMAGES__: JSON.stringify(streamingImages),
       __PUBLIC_ABOUT_IMAGES__: JSON.stringify(aboutImages),
+      __IMAGE_TINY_PREVIEWS__: JSON.stringify(imagePreviews),
     },
     optimizeDeps: {
       include: [

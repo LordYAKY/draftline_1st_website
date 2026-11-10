@@ -4,7 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { X } from 'lucide-react';
 import gsap from 'gsap';
-import { GLOBAL_TEXTURE_CACHE, createFallbackTexture } from '../utils/assetCache';
+import { GLOBAL_TEXTURE_CACHE, createFallbackTexture, getTinyPreviewTexture } from '../utils/assetCache';
 import { getResolvedWheelItems, CUSTOM_WHEEL_URLS, GROUNDED_WHEEL_DESCRIPTIONS } from '../config/siteConfig';
 import { PopupWebGLBackdrop, usePopup3DTilt } from './PopupWebGLBackdrop';
 
@@ -525,7 +525,7 @@ function SingleWheelSlot({
   }, [card.image]);
 
   const initialTex = useMemo(() => {
-    return GLOBAL_TEXTURE_CACHE.get(card.image) || createFallbackTexture();
+    return GLOBAL_TEXTURE_CACHE.get(card.image) || getTinyPreviewTexture(card.image);
   }, [card.image]);
 
   const uniforms = useMemo(

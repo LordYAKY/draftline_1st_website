@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { GLOBAL_TEXTURE_CACHE } from '../utils/assetCache';
-import { getResolvedBackgroundPanels, CUSTOM_PANEL_URLS } from '../config/siteConfig';
+import { getResolvedBackgroundPanels, CUSTOM_PANEL_URLS, IMAGE_TINY_PREVIEWS } from '../config/siteConfig';
 
 declare const __PUBLIC_PANEL_IMAGES__: string[];
 
@@ -215,66 +215,73 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
       (window as any).__WALL_PAINTED = true;
     }
 
-    // Progressive asynchronous image painter:
-    const loadedImages: HTMLImageElement[] = [];
+    // Strict fixed-slot indexing: pre-allocate array so images are NEVER drawn into wrong slots!
+    const totalSlots = MANGA_BENTO_SLOTS.length;
+    const slotImages: (HTMLImageElement | null)[] = new Array(totalSlots).fill(null);
+
+    const drawSlotWithEffects = (
+      img: HTMLImageElement,
+      slot: PanelSlot
+    ) => {
+      drawImageCover(ctx, img, slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
+      ctx.clip();
+
+      // Subtle screentone overlay
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+      const dotSpacing = 16;
+      for (let dx = slot.x * scale; dx < (slot.x + slot.w) * scale; dx += dotSpacing * scale) {
+        for (let dy = slot.y * scale; dy < (slot.y + slot.h) * scale; dy += dotSpacing * scale) {
+          ctx.beginPath();
+          ctx.arc(dx + 8, dy + 8, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Soft inner vignette
+      const vigGrad = ctx.createRadialGradient(
+        slot.x + slot.w / 2,
+        slot.y + slot.h / 2,
+        Math.min(slot.w, slot.h) * 0.28,
+        slot.x + slot.w / 2,
+        slot.y + slot.h / 2,
+        Math.max(slot.w, slot.h) * 0.72
+      );
+      vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vigGrad.addColorStop(1, 'rgba(7, 7, 11, 0.55)');
+      ctx.fillStyle = vigGrad;
+      ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
+      ctx.restore();
+
+      // Crisp 4px inner border
+      ctx.strokeStyle = '#1A1A24';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
+    };
+
     const redrawSlots = () => {
-      if (loadedImages.length === 0) return;
       ctx.fillStyle = '#07070B';
       ctx.fillRect(0, 0, canvasSize, canvasSize);
 
       MANGA_BENTO_SLOTS.forEach((slot, sIdx) => {
-        // Enforce no duplicates: unique images (0..N-1) first, then non-adjacent offset
-        const N = panelUrls.length;
-        let imgUrl = '';
-        if (N > 0) {
-          if (sIdx < N) {
-            imgUrl = panelUrls[sIdx];
-          } else {
-            const offset = Math.floor(N / 2);
-            imgUrl = panelUrls[(sIdx - N + offset) % N];
-          }
-        }
-        const targetImg =
-          loadedImages.find((img) => img.src.includes(imgUrl) || img.getAttribute('src') === imgUrl) ||
-          loadedImages[sIdx % loadedImages.length];
+        const targetImg = slotImages[sIdx];
         if (targetImg) {
-          drawImageCover(ctx, targetImg, slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
-
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
-          ctx.clip();
-
-          // Subtle screentone overlay
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
-          const dotSpacing = 16;
-          for (let dx = slot.x * scale; dx < (slot.x + slot.w) * scale; dx += dotSpacing * scale) {
-            for (let dy = slot.y * scale; dy < (slot.y + slot.h) * scale; dy += dotSpacing * scale) {
-              ctx.beginPath();
-              ctx.arc(dx + 8, dy + 8, 1.8, 0, Math.PI * 2);
-              ctx.fill();
+          drawSlotWithEffects(targetImg, slot);
+        } else {
+          // Frame 0 blur-up thumbnail fallback
+          const N = panelUrls.length;
+          const assignedUrl = N > 0 ? (sIdx < N ? panelUrls[sIdx] : panelUrls[(sIdx - N + Math.floor(N / 2)) % N]) : '';
+          const b64 = IMAGE_TINY_PREVIEWS[assignedUrl];
+          if (b64) {
+            const pImg = new Image();
+            pImg.src = b64;
+            if (pImg.complete && pImg.naturalWidth > 0) {
+              drawSlotWithEffects(pImg, slot);
             }
           }
-
-          // Soft inner vignette
-          const vigGrad = ctx.createRadialGradient(
-            slot.x + slot.w / 2,
-            slot.y + slot.h / 2,
-            Math.min(slot.w, slot.h) * 0.28,
-            slot.x + slot.w / 2,
-            slot.y + slot.h / 2,
-            Math.max(slot.w, slot.h) * 0.72
-          );
-          vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-          vigGrad.addColorStop(1, 'rgba(7, 7, 11, 0.55)');
-          ctx.fillStyle = vigGrad;
-          ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
-          ctx.restore();
-
-          // Crisp 4px inner border
-          ctx.strokeStyle = '#1A1A24';
-          ctx.lineWidth = 4;
-          ctx.strokeRect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
         }
       });
 
@@ -286,25 +293,46 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
       }
     };
 
-    // Load each panel URL independently without Promise.all blocking
-    panelUrls.forEach((url) => {
-      const cachedTex = GLOBAL_TEXTURE_CACHE.get(url);
+    // Frame 0: Paint all instant Base64 blur-up previews immediately (0ms wait!)
+    MANGA_BENTO_SLOTS.forEach((slot, sIdx) => {
+      const N = panelUrls.length;
+      const assignedUrl = N > 0 ? (sIdx < N ? panelUrls[sIdx] : panelUrls[(sIdx - N + Math.floor(N / 2)) % N]) : '';
+      const b64 = IMAGE_TINY_PREVIEWS[assignedUrl];
+      if (b64) {
+        const previewImg = new Image();
+        previewImg.src = b64;
+        previewImg.onload = () => {
+          if (!slotImages[sIdx]) {
+            drawSlotWithEffects(previewImg, slot);
+            texture.needsUpdate = true;
+          }
+        };
+      }
+    });
+
+    // Progressive loading strictly assigned to slotImages[sIdx] (Slot 0 is NEVER drawn in Slot 1!)
+    MANGA_BENTO_SLOTS.forEach((slot, sIdx) => {
+      const N = panelUrls.length;
+      const assignedUrl = N > 0 ? (sIdx < N ? panelUrls[sIdx] : panelUrls[(sIdx - N + Math.floor(N / 2)) % N]) : '';
+      if (!assignedUrl) return;
+
+      const cachedTex = GLOBAL_TEXTURE_CACHE.get(assignedUrl);
       if (
         cachedTex &&
         cachedTex.image &&
         (cachedTex.image as any).complete !== false &&
         (cachedTex.image as any).naturalWidth > 0
       ) {
-        loadedImages.push(cachedTex.image as HTMLImageElement);
+        slotImages[sIdx] = cachedTex.image as HTMLImageElement;
         redrawSlots();
         return;
       }
 
       const img = new Image();
       img.crossOrigin = 'anonymous';
-      img.src = url;
+      img.src = assignedUrl;
       img.onload = () => {
-        loadedImages.push(img);
+        slotImages[sIdx] = img;
         redrawSlots();
       };
       img.onerror = () => {};

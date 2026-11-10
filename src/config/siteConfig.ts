@@ -8,6 +8,7 @@ declare const __PUBLIC_PANEL_IMAGES__: string[];
 declare const __PUBLIC_WHEEL_IMAGES__: string[];
 declare const __PUBLIC_STREAMING_IMAGES__: string[];
 declare const __PUBLIC_ABOUT_IMAGES__: string[];
+declare const __IMAGE_TINY_PREVIEWS__: Record<string, string>;
 
 export interface WheelItemConfig {
   id: string | number;
@@ -107,6 +108,9 @@ export const CUSTOM_PANEL_URLS: string[] =
 
 export const CUSTOM_STREAMING_URLS: string[] =
   typeof __PUBLIC_STREAMING_IMAGES__ !== 'undefined' ? __PUBLIC_STREAMING_IMAGES__ : [];
+
+export const IMAGE_TINY_PREVIEWS: Record<string, string> =
+  typeof __IMAGE_TINY_PREVIEWS__ !== 'undefined' ? __IMAGE_TINY_PREVIEWS__ : {};
 
 export const CUSTOM_ABOUT_IMAGES: string[] =
   typeof __PUBLIC_ABOUT_IMAGES__ !== 'undefined' ? __PUBLIC_ABOUT_IMAGES__ : [];
