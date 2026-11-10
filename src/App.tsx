@@ -130,34 +130,22 @@ export function App() {
               <Logo3D />
             </a>
 
-            {/* Clean Architectural Live Demo & Creator Bar */}
+            {/* Frameless Top-Bar Typography: Concept Demo & Contra Link */}
             {siteConfig.promoBanner?.enabled && (
-              <div className="flex items-center gap-3 pl-4 border-l border-white/15 font-['Plus_Jakarta_Sans']">
-                {/* Subtle Live Demo Status */}
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[10px] font-semibold uppercase tracking-widest text-white/70 whitespace-nowrap">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#E61E32] animate-pulse" />
-                  Live Demo
+              <a
+                href={siteConfig.promoBanner.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group relative inline-flex items-center gap-2 ml-6 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/55 hover:text-white transition-colors duration-300 whitespace-nowrap"
+              >
+                <span>Concept by Yaki Fuyumi</span>
+                <span className="text-[#E61E32]">—</span>
+                <span className="text-white/90 group-hover:text-[#FFB800] transition-colors duration-300">
+                  Commission on Contra
                 </span>
-                <span className="text-xs text-white/60 font-medium whitespace-nowrap hidden sm:inline">
-                  by <strong className="text-white font-semibold">{siteConfig.promoBanner.creatorText.replace(/^by\s+/i, '')}</strong>
-                </span>
-                {/* Clean, High-Contrast Professional Contra CTA Button */}
-                <a
-                  href={siteConfig.promoBanner.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group inline-flex items-center gap-1.5 px-3 py-1 rounded bg-white text-[#050508] hover:bg-[#E61E32] hover:text-white text-[11px] font-bold tracking-wide transition-all duration-300 whitespace-nowrap shadow-[0_0_20px_rgba(255,255,255,0.15)] hover:shadow-[0_0_25px_rgba(230,30,50,0.5)]"
-                >
-                  <span>Commission on Contra</span>
-                  <svg
-                    className="w-3 h-3 stroke-current stroke-[2.5] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                  >
-                    <path d="M7 17L17 7M17 7H8M17 7V16" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </a>
-              </div>
+                {/* Sleek bottom laser line on hover (matching the right-side nav links, ZERO boxes!) */}
+                <span className="absolute bottom-0 left-0 w-full h-[1.5px] bg-gradient-to-r from-[#E61E32] via-[#FFB800] to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
+              </a>
             )}
           </div>
 
