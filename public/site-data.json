@@ -6,7 +6,7 @@
     "wallTint": "#8A0814"
   },
   "promoBanner": {
-    "enabled": true,
+    "enabled": false,
     "creatorText": "Concept by Yaki Fuyumi",
     "ctaText": "Commission on Contra",
     "url": "https://contra.com"

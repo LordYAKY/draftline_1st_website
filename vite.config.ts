@@ -13,6 +13,173 @@ function scanPublicMediaFolder(folderName: string): string[] {
     .map((file) => `/${folderName}/${encodeURIComponent(file)}`);
 }
 
+// -----------------------------------------------------------------------------
+// 1. Schema Guard: Validate & Sanitize Site Data
+// -----------------------------------------------------------------------------
+function validateAndSanitizeSiteData(data: any): any {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Invalid site data structure: root must be an object');
+  }
+
+  const isValidHex = (c: any) => typeof c === 'string' && /^#[0-9A-Fa-f]{6}$/.test(c);
+  const safeHex = (c: any, fallback: string) => (isValidHex(c) ? c : fallback);
+
+  const sanitized = { ...data };
+
+  // Guarantee theme colors
+  sanitized.themeColors = {
+    primaryAccent: safeHex(data.themeColors?.primaryAccent, '#E61E32'),
+    secondaryAccent: safeHex(data.themeColors?.secondaryAccent, '#FFB800'),
+    backgroundDark: safeHex(data.themeColors?.backgroundDark, '#050508'),
+    wallTint: safeHex(data.themeColors?.wallTint, '#8A0814'),
+  };
+
+  // Guarantee arrays
+  if (!Array.isArray(sanitized.bigScreenSection?.wheelItems)) {
+    sanitized.bigScreenSection = { ...(sanitized.bigScreenSection || {}), wheelItems: [] };
+  }
+  if (!Array.isArray(sanitized.streamingSection?.series)) {
+    sanitized.streamingSection = { ...(sanitized.streamingSection || {}), series: [] };
+  }
+  if (!Array.isArray(sanitized.backgroundWall?.panels)) {
+    sanitized.backgroundWall = { ...(sanitized.backgroundWall || {}), panels: [] };
+  }
+  if (!Array.isArray(sanitized.contactSection?.projectCategories)) {
+    sanitized.contactSection = {
+      ...(sanitized.contactSection || {}),
+      projectCategories: [
+        'Original Anime Series',
+        'Game Opening / Cinematic Trailer',
+        'Manga & Webtoon',
+        'Character Design',
+        'Music Video / Commercial',
+        '2D / 3D Action & VFX',
+        'Co-Production',
+        'Something Else',
+      ],
+    };
+  }
+
+  return sanitized;
+}
+
+// -----------------------------------------------------------------------------
+// 2. Rolling 5-Backup System (public/backups/backup-${timestamp}.json)
+// -----------------------------------------------------------------------------
+function saveRollingBackup(publicDir: string, siteDataPath: string): string | null {
+  if (!fs.existsSync(siteDataPath)) return null;
+
+  const backupDir = path.resolve(publicDir, 'backups');
+  if (!fs.existsSync(backupDir)) {
+    fs.mkdirSync(backupDir, { recursive: true });
+  }
+
+  const timestamp = Date.now();
+  const backupFileName = `backup-${timestamp}.json`;
+  const backupFilePath = path.resolve(backupDir, backupFileName);
+  fs.copyFileSync(siteDataPath, backupFilePath);
+
+  // Keep strictly the 5 most recent backups, prune any older files
+  try {
+    const files = fs
+      .readdirSync(backupDir)
+      .filter((f) => f.startsWith('backup-') && f.endsWith('.json'))
+      .map((f) => {
+        const fullPath = path.resolve(backupDir, f);
+        const stat = fs.statSync(fullPath);
+        return { name: f, fullPath, mtime: stat.mtimeMs };
+      })
+      .sort((a, b) => b.mtime - a.mtime);
+
+    if (files.length > 5) {
+      for (let i = 5; i < files.length; i++) {
+        fs.unlinkSync(files[i].fullPath);
+        console.log(`[Backup Guard] Pruned excess backup: ${files[i].name}`);
+      }
+    }
+  } catch (err) {
+    console.warn('[Backup Guard] Warning pruning backups:', err);
+  }
+
+  return backupFileName;
+}
+
+// -----------------------------------------------------------------------------
+// 3. Atomic Safe-Write (tmp file -> json parse verify -> rename)
+// -----------------------------------------------------------------------------
+function atomicWriteJson(targetPath: string, data: any): void {
+  const tmpPath = `${targetPath}.tmp`;
+  const formatted = JSON.stringify(data, null, 2);
+
+  // Validate parse integrity before disk write
+  JSON.parse(formatted);
+
+  fs.writeFileSync(tmpPath, formatted, 'utf8');
+  fs.renameSync(tmpPath, targetPath);
+}
+
+// -----------------------------------------------------------------------------
+// 4. Automatic Trash Image Flushing (Orphan File Garbage Collector)
+// -----------------------------------------------------------------------------
+function flushOrphanImages(
+  publicDir: string,
+  activeImageUrls: string[]
+): { deletedCount: number; deletedFiles: string[] } {
+  const normalize = (u: string) =>
+    decodeURIComponent(u.split('?')[0].replace(/^\//, '').toLowerCase().trim());
+  const activeSet = new Set(activeImageUrls.map(normalize));
+
+  const folders = ['panels', 'wheel', 'nowstreaming', 'about'];
+  const deletedFiles: string[] = [];
+
+  for (const folder of folders) {
+    const dirPath = path.resolve(publicDir, folder);
+    if (!fs.existsSync(dirPath)) continue;
+
+    const files = fs.readdirSync(dirPath);
+    for (const file of files) {
+      if (!/\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(file)) continue;
+      const relativePath = `${folder}/${file}`.toLowerCase();
+      if (!activeSet.has(relativePath)) {
+        const fullPath = path.resolve(dirPath, file);
+        try {
+          fs.unlinkSync(fullPath);
+          deletedFiles.push(`/${folder}/${file}`);
+          console.log(`[Trash Collector] Deleted orphaned image: /${folder}/${file}`);
+        } catch (e) {
+          console.warn(`[Trash Collector] Could not delete ${fullPath}`, e);
+        }
+      }
+    }
+  }
+
+  return { deletedCount: deletedFiles.length, deletedFiles };
+}
+
+// Helper to extract all active image references from SiteData
+function extractActiveImageUrls(siteData: any): string[] {
+  const urls: string[] = [];
+  if (siteData.aboutStudio?.bannerImage) {
+    urls.push(siteData.aboutStudio.bannerImage);
+  }
+  if (Array.isArray(siteData.bigScreenSection?.wheelItems)) {
+    siteData.bigScreenSection.wheelItems.forEach((w: any) => {
+      if (w?.image) urls.push(w.image);
+    });
+  }
+  if (Array.isArray(siteData.streamingSection?.series)) {
+    siteData.streamingSection.series.forEach((s: any) => {
+      if (s?.previewImage) urls.push(s.previewImage);
+    });
+  }
+  if (Array.isArray(siteData.backgroundWall?.panels)) {
+    siteData.backgroundWall.panels.forEach((p: any) => {
+      if (typeof p === 'string') urls.push(p);
+    });
+  }
+  return urls;
+}
+
 export default defineConfig(() => {
   const panelImages = scanPublicMediaFolder('panels');
   const wheelImages = scanPublicMediaFolder('wheel');
@@ -57,7 +224,22 @@ export default defineConfig(() => {
 
             res.setHeader('Content-Type', 'application/json');
 
-            // 1. GET /api/list-images (List current images in all 4 public folders)
+            // Read request body helper
+            const getBody = (): Promise<string> => {
+              return new Promise((resolve, reject) => {
+                let data = '';
+                req.on('data', (chunk) => {
+                  data += chunk;
+                  if (data.length > 50 * 1024 * 1024) {
+                    reject(new Error('Payload too large'));
+                  }
+                });
+                req.on('end', () => resolve(data));
+                req.on('error', reject);
+              });
+            };
+
+            // 1. GET /api/list-images
             if (req.method === 'GET' && req.url.startsWith('/api/list-images')) {
               try {
                 const result = {
@@ -75,32 +257,106 @@ export default defineConfig(() => {
               return;
             }
 
-            // Read request body helper
-            const getBody = (): Promise<string> => {
-              return new Promise((resolve, reject) => {
-                let data = '';
-                req.on('data', (chunk) => {
-                  data += chunk;
-                  // Max 50MB payload
-                  if (data.length > 50 * 1024 * 1024) {
-                    reject(new Error('Payload too large'));
-                  }
-                });
-                req.on('end', () => resolve(data));
-                req.on('error', reject);
-              });
-            };
+            // 2. GET /api/list-backups
+            if (req.method === 'GET' && req.url.startsWith('/api/list-backups')) {
+              try {
+                const backupDir = path.resolve(publicDir, 'backups');
+                if (!fs.existsSync(backupDir)) {
+                  res.writeHead(200);
+                  res.end(JSON.stringify({ backups: [] }));
+                  return;
+                }
+                const backups = fs
+                  .readdirSync(backupDir)
+                  .filter((f) => f.startsWith('backup-') && f.endsWith('.json'))
+                  .map((f) => {
+                    const fullPath = path.resolve(backupDir, f);
+                    const stat = fs.statSync(fullPath);
+                    const tsMatch = f.match(/backup-(\d+)\.json/);
+                    const timestamp = tsMatch ? parseInt(tsMatch[1], 10) : stat.mtimeMs;
+                    return {
+                      filename: f,
+                      timestamp,
+                      dateStr: new Date(timestamp).toLocaleString(),
+                    };
+                  })
+                  .sort((a, b) => b.timestamp - a.timestamp)
+                  .slice(0, 5);
 
-            // 2. POST /api/save-site-data (Writes directly to public/site-data.json on disk)
+                res.writeHead(200);
+                res.end(JSON.stringify({ backups }));
+              } catch (err: any) {
+                res.writeHead(500);
+                res.end(JSON.stringify({ error: err?.message || 'Failed to list backups' }));
+              }
+              return;
+            }
+
+            // 3. POST /api/restore-backup
+            if (req.method === 'POST' && req.url === '/api/restore-backup') {
+              try {
+                const bodyStr = await getBody();
+                const { filename } = JSON.parse(bodyStr);
+                const safeName = path.basename(filename);
+                const backupFile = path.resolve(publicDir, 'backups', safeName);
+
+                if (!fs.existsSync(backupFile)) {
+                  res.writeHead(404);
+                  res.end(JSON.stringify({ success: false, error: 'Backup file not found' }));
+                  return;
+                }
+
+                const content = fs.readFileSync(backupFile, 'utf8');
+                const parsed = JSON.parse(content);
+                const targetPath = path.resolve(publicDir, 'site-data.json');
+
+                // Create a safety backup of current state before restoring
+                saveRollingBackup(publicDir, targetPath);
+                atomicWriteJson(targetPath, parsed);
+
+                console.log(`[Backup Guard] Restored ${safeName} to site-data.json`);
+                res.writeHead(200);
+                res.end(JSON.stringify({ success: true, data: parsed }));
+              } catch (err: any) {
+                res.writeHead(500);
+                res.end(JSON.stringify({ success: false, error: err?.message || 'Failed to restore backup' }));
+              }
+              return;
+            }
+
+            // 4. POST /api/save-site-data (Schema guarded + Atomic write + Rolling backup + Auto trash flush)
             if (req.method === 'POST' && req.url === '/api/save-site-data') {
               try {
                 const bodyStr = await getBody();
-                const siteData = JSON.parse(bodyStr);
+                const rawData = JSON.parse(bodyStr);
+
+                // 1. Schema Guard: Validate & sanitize
+                const validatedData = validateAndSanitizeSiteData(rawData);
                 const targetPath = path.resolve(publicDir, 'site-data.json');
-                fs.writeFileSync(targetPath, JSON.stringify(siteData, null, 2), 'utf8');
-                console.log(`[Admin API] Saved site-data.json to ${targetPath}`);
+
+                // 2. Rolling 5-Backup: Back up current file before overwriting
+                const backupName = saveRollingBackup(publicDir, targetPath);
+
+                // 3. Atomic Safe-Write: Write to tmp and atomic rename
+                atomicWriteJson(targetPath, validatedData);
+
+                // 4. Trash Image Flushing: Delete orphaned unreferenced images
+                const activeUrls = extractActiveImageUrls(validatedData);
+                const flushResult = flushOrphanImages(publicDir, activeUrls);
+
+                console.log(
+                  `[Admin API] Saved site-data.json atomically (Backup: ${backupName || 'none'}, Flushed ${flushResult.deletedCount} orphaned files)`
+                );
+
                 res.writeHead(200);
-                res.end(JSON.stringify({ success: true, message: 'Saved to disk successfully' }));
+                res.end(
+                  JSON.stringify({
+                    success: true,
+                    message: `Saved to disk safely! (${flushResult.deletedCount} unused trash files cleaned, backup created)`,
+                    backup: backupName,
+                    flushedCount: flushResult.deletedCount,
+                  })
+                );
               } catch (err: any) {
                 console.error('[Admin API] Save error:', err);
                 res.writeHead(500);
@@ -109,7 +365,39 @@ export default defineConfig(() => {
               return;
             }
 
-            // 3. POST /api/upload-image (Uploads image directly to public/<folder>/)
+            // 5. POST /api/flush-trash (Dedicated button to clean orphaned files anytime)
+            if (req.method === 'POST' && req.url === '/api/flush-trash') {
+              try {
+                const bodyStr = await getBody();
+                const { activeImages } = JSON.parse(bodyStr || '{}');
+
+                let urls: string[] = Array.isArray(activeImages) ? activeImages : [];
+                if (urls.length === 0) {
+                  // Fall back to reading site-data.json from disk
+                  const siteDataPath = path.resolve(publicDir, 'site-data.json');
+                  if (fs.existsSync(siteDataPath)) {
+                    const data = JSON.parse(fs.readFileSync(siteDataPath, 'utf8'));
+                    urls = extractActiveImageUrls(data);
+                  }
+                }
+
+                const result = flushOrphanImages(publicDir, urls);
+                res.writeHead(200);
+                res.end(
+                  JSON.stringify({
+                    success: true,
+                    deletedCount: result.deletedCount,
+                    deletedFiles: result.deletedFiles,
+                  })
+                );
+              } catch (err: any) {
+                res.writeHead(500);
+                res.end(JSON.stringify({ success: false, error: err?.message || 'Failed to flush trash' }));
+              }
+              return;
+            }
+
+            // 6. POST /api/upload-image (Uploads image directly to public/<folder>/)
             if (req.method === 'POST' && req.url === '/api/upload-image') {
               try {
                 const bodyStr = await getBody();
@@ -122,7 +410,6 @@ export default defineConfig(() => {
                   return;
                 }
 
-                // Sanitize filename
                 const safeName = path.basename(filename).replace(/[^a-zA-Z0-9._-]/g, '_');
                 const targetFolder = path.resolve(publicDir, folder);
                 if (!fs.existsSync(targetFolder)) {
@@ -147,7 +434,7 @@ export default defineConfig(() => {
               return;
             }
 
-            // 4. POST /api/delete-image (Removes unused image from public/<folder>/)
+            // 7. POST /api/delete-image
             if (req.method === 'POST' && req.url === '/api/delete-image') {
               try {
                 const bodyStr = await getBody();

@@ -17,11 +17,15 @@ import {
   LayoutGrid,
   Check,
   AlertCircle,
-  Eye,
   RotateCcw,
+  History,
+  FolderOpen,
+  Sparkles,
+  ChevronDown,
 } from 'lucide-react';
-import { useSiteData, ThemeColors, SiteData } from '../context/SiteDataContext';
+import { useSiteData, ThemeColors, SiteData, BackupItem } from '../context/SiteDataContext';
 import { WheelItemConfig, SeriesConfig } from '../config/siteConfig';
+import { evictTextureFromCache } from '../utils/assetCache';
 
 const COLOR_PRESETS: { name: string; colors: ThemeColors }[] = [
   {
@@ -64,8 +68,27 @@ const COLOR_PRESETS: { name: string; colors: ThemeColors }[] = [
 
 async function uploadImageFile(
   file: File,
-  folder: 'panels' | 'wheel' | 'nowstreaming' | 'about'
+  folder: 'panels' | 'wheel' | 'nowstreaming' | 'about',
+  dirHandle?: any
 ): Promise<string> {
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const cacheBustUrl = `/${folder}/${encodeURIComponent(safeName)}?v=${Date.now()}`;
+
+  // 1. Native File System Access API (when directory handle connected)
+  if (dirHandle) {
+    try {
+      const subHandle = await dirHandle.getDirectoryHandle(folder, { create: true });
+      const fileHandle = await subHandle.getFileHandle(safeName, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(await file.arrayBuffer());
+      await writable.close();
+      return cacheBustUrl;
+    } catch (e) {
+      console.warn('Directory handle direct upload failed, falling back to server', e);
+    }
+  }
+
+  // 2. Vite Server API (/api/upload-image)
   const reader = new FileReader();
   return new Promise((resolve, reject) => {
     reader.onload = async () => {
@@ -82,7 +105,7 @@ async function uploadImageFile(
         });
         if (res.ok) {
           const json = await res.json();
-          resolve(json.url);
+          resolve(json.url + `?v=${Date.now()}`);
         } else {
           resolve(base64Data);
         }
@@ -105,11 +128,21 @@ export const SetupAdmin: React.FC = () => {
     downloadDataJson,
     resetToDefaults,
     hasUnsavedChanges,
+    flushTrash,
+    backups,
+    loadBackups,
+    restoreBackup,
+    connectedDirHandle,
+    connectedFolderName,
+    connectLocalFolder,
+    disconnectFolder,
   } = useSiteData();
 
   const [activeTab, setActiveTab] = useState<'brand' | 'sections' | 'wheel' | 'streaming' | 'panels'>('brand');
   const [saveStatus, setSaveStatus] = useState<{ message: string; isError?: boolean } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isFlushing, setIsFlushing] = useState(false);
+  const [isBackupMenuOpen, setIsBackupMenuOpen] = useState(false);
 
   // Available images scanned from disk
   const [availableImages, setAvailableImages] = useState<{
@@ -124,19 +157,21 @@ export const SetupAdmin: React.FC = () => {
     about: [],
   });
 
+  const refreshAvailableImages = async () => {
+    try {
+      const res = await fetch('/api/list-images');
+      if (res.ok) {
+        const json = await res.json();
+        setAvailableImages(json);
+      }
+    } catch (e) {}
+  };
+
   useEffect(() => {
     if (!isSetupOpen) return;
-    const fetchImages = async () => {
-      try {
-        const res = await fetch('/api/list-images');
-        if (res.ok) {
-          const json = await res.json();
-          setAvailableImages(json);
-        }
-      } catch (e) {}
-    };
-    fetchImages();
-  }, [isSetupOpen]);
+    refreshAvailableImages();
+    loadBackups();
+  }, [isSetupOpen, loadBackups]);
 
   if (!isSetupOpen) return null;
 
@@ -146,7 +181,29 @@ export const SetupAdmin: React.FC = () => {
     const res = await saveToDisk();
     setSaveStatus({ message: res.message, isError: !res.success });
     setIsSaving(false);
-    setTimeout(() => setSaveStatus(null), 4000);
+    refreshAvailableImages();
+    loadBackups();
+    setTimeout(() => setSaveStatus(null), 5000);
+  };
+
+  const handleFlushTrash = async () => {
+    setIsFlushing(true);
+    const res = await flushTrash();
+    setSaveStatus({ message: res.message, isError: !res.success });
+    setIsFlushing(false);
+    refreshAvailableImages();
+    setTimeout(() => setSaveStatus(null), 5000);
+  };
+
+  const handleRestore = async (backup: BackupItem) => {
+    setIsBackupMenuOpen(false);
+    if (!window.confirm(`Restore site to backup from ${backup.dateStr}? Current uncommitted edits will be replaced.`)) {
+      return;
+    }
+    const res = await restoreBackup(backup.filename);
+    setSaveStatus({ message: res.message, isError: !res.success });
+    refreshAvailableImages();
+    setTimeout(() => setSaveStatus(null), 5000);
   };
 
   return (
@@ -178,13 +235,42 @@ export const SetupAdmin: React.FC = () => {
               Folder Administrator
             </span>
           </div>
+
+          {/* Connected Directory Handle Status (Native Browser Folder Access) */}
+          {connectedFolderName ? (
+            <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-[11px]">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Folder: {connectedFolderName}</span>
+              <button
+                onClick={disconnectFolder}
+                className="text-emerald-400 hover:text-white ml-1 text-[10px]"
+                title="Disconnect folder"
+              >
+                ×
+              </button>
+            </div>
+          ) : (
+            typeof window !== 'undefined' &&
+            (window as any).showDirectoryPicker && (
+              <button
+                onClick={connectLocalFolder}
+                className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-white/70 hover:text-white text-[11px] font-medium transition-colors"
+                title="Edit local project folder directly through Chrome/Edge with zero server"
+              >
+                <FolderOpen className="w-3.5 h-3.5 text-[#FFB800]" />
+                <span>Connect Local Website Folder</span>
+              </button>
+            )
+          )}
         </div>
 
         {/* Status notification toast */}
         {saveStatus && (
           <div
             className={`flex items-center gap-2 px-3 py-1 rounded-md text-xs font-medium animate-fadeIn ${
-              saveStatus.isError ? 'bg-red-900/60 text-red-200 border border-red-500/40' : 'bg-emerald-950/80 text-emerald-200 border border-emerald-500/40'
+              saveStatus.isError
+                ? 'bg-red-900/60 text-red-200 border border-red-500/40'
+                : 'bg-emerald-950/80 text-emerald-200 border border-emerald-500/40'
             }`}
           >
             {saveStatus.isError ? <AlertCircle className="w-3.5 h-3.5" /> : <Check className="w-3.5 h-3.5" />}
@@ -192,7 +278,7 @@ export const SetupAdmin: React.FC = () => {
           </div>
         )}
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {hasUnsavedChanges && !saveStatus && (
             <span className="text-[11px] text-[#FFB800] bg-[#FFB800]/10 px-2.5 py-1 rounded border border-[#FFB800]/25 font-medium flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-[#FFB800] animate-pulse" />
@@ -200,6 +286,65 @@ export const SetupAdmin: React.FC = () => {
             </span>
           )}
 
+          {/* 1. Flush Unused Files & Cache Button */}
+          <button
+            onClick={handleFlushTrash}
+            disabled={isFlushing}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-amber-500/10 border border-white/10 hover:border-amber-500/30 text-xs font-medium text-white/75 hover:text-amber-300 transition-colors"
+            title="Clean all orphaned image files from public folders and evict from GPU cache"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#FFB800]" />
+            <span>{isFlushing ? 'Cleaning...' : 'Flush Unused Files & Cache'}</span>
+          </button>
+
+          {/* 2. Rolling 5-Backup Restore Dropdown */}
+          <div className="relative">
+            <button
+              onClick={() => {
+                setIsBackupMenuOpen((prev) => !prev);
+                loadBackups();
+              }}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-white/75 hover:text-white transition-colors"
+              title="Restore one of the last 5 saved states"
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>Backups ({backups.length})</span>
+              <ChevronDown className="w-3 h-3 text-white/50" />
+            </button>
+
+            {isBackupMenuOpen && (
+              <div className="absolute right-0 top-full mt-2 w-72 rounded-xl bg-[#0e0e16] border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.95)] p-2 z-50 animate-fadeIn">
+                <div className="px-2 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white/60 border-b border-white/10 mb-1">
+                  Rolling 5-Backup History
+                </div>
+                {backups.length === 0 ? (
+                  <div className="px-2 py-3 text-xs text-white/40 text-center">
+                    No previous backups yet. Backups are automatically created whenever you save.
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    {backups.map((b) => (
+                      <button
+                        key={b.filename}
+                        onClick={() => handleRestore(b)}
+                        className="w-full text-left p-2 rounded-lg hover:bg-white/10 flex items-center justify-between text-xs transition-colors group"
+                      >
+                        <div className="truncate">
+                          <div className="text-white font-medium truncate">{b.dateStr}</div>
+                          <div className="text-[10px] text-white/40 font-mono">{b.filename}</div>
+                        </div>
+                        <span className="text-[10px] uppercase font-bold text-[#FFB800] opacity-0 group-hover:opacity-100 transition-opacity">
+                          Restore
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 3. Download site-data.json */}
           <button
             onClick={downloadDataJson}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-white/80 hover:text-white transition-colors"
@@ -209,6 +354,7 @@ export const SetupAdmin: React.FC = () => {
             <span>Download site-data.json</span>
           </button>
 
+          {/* 4. Save to Project Folder */}
           <button
             onClick={handleSave}
             disabled={isSaving}
@@ -295,7 +441,7 @@ export const SetupAdmin: React.FC = () => {
               <span>Reset All to Defaults</span>
             </button>
             <p className="text-[10px] text-white/40 text-center leading-relaxed">
-              Edits preview live in your browser and write directly to disk when you click Save.
+              Edits preview live in your browser and write directly to disk with rolling backups when you click Save.
             </p>
           </div>
         </aside>
@@ -303,10 +449,7 @@ export const SetupAdmin: React.FC = () => {
         {/* MAIN PANEL CONTENT */}
         <main className="flex-1 overflow-y-auto p-8 max-w-5xl">
           {activeTab === 'brand' && (
-            <TabColorsAndBrand
-              data={data}
-              updateData={updateData}
-            />
+            <TabColorsAndBrand data={data} updateData={updateData} />
           )}
 
           {activeTab === 'sections' && (
@@ -314,6 +457,7 @@ export const SetupAdmin: React.FC = () => {
               data={data}
               updateData={updateData}
               availableAboutImages={availableImages.about}
+              dirHandle={connectedDirHandle}
             />
           )}
 
@@ -322,6 +466,7 @@ export const SetupAdmin: React.FC = () => {
               data={data}
               updateData={updateData}
               availableWheelImages={availableImages.wheel}
+              dirHandle={connectedDirHandle}
             />
           )}
 
@@ -330,6 +475,7 @@ export const SetupAdmin: React.FC = () => {
               data={data}
               updateData={updateData}
               availableStreamingImages={availableImages.nowstreaming}
+              dirHandle={connectedDirHandle}
             />
           )}
 
@@ -338,6 +484,7 @@ export const SetupAdmin: React.FC = () => {
               data={data}
               updateData={updateData}
               availablePanelImages={availableImages.panels}
+              dirHandle={connectedDirHandle}
             />
           )}
         </main>
@@ -435,7 +582,6 @@ const TabColorsAndBrand: React.FC<{
           Custom Theme Colors
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          {/* Primary Accent */}
           <div className="space-y-1.5">
             <label className="text-xs text-white/70 font-medium flex items-center justify-between">
               <span>Primary Accent (Lasers, Buttons, Rim Light)</span>
@@ -457,7 +603,6 @@ const TabColorsAndBrand: React.FC<{
             </div>
           </div>
 
-          {/* Secondary Accent */}
           <div className="space-y-1.5">
             <label className="text-xs text-white/70 font-medium flex items-center justify-between">
               <span>Secondary Accent (Brush Highlights & Hover)</span>
@@ -479,7 +624,6 @@ const TabColorsAndBrand: React.FC<{
             </div>
           </div>
 
-          {/* Background Dark */}
           <div className="space-y-1.5">
             <label className="text-xs text-white/70 font-medium flex items-center justify-between">
               <span>Website Background (Dark Obsidian)</span>
@@ -501,7 +645,6 @@ const TabColorsAndBrand: React.FC<{
             </div>
           </div>
 
-          {/* Manga Wall Tint */}
           <div className="space-y-1.5">
             <label className="text-xs text-white/70 font-medium flex items-center justify-between">
               <span>Manga Wall Atmosphere Tint</span>
@@ -660,14 +803,18 @@ const TabPageSections: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
   availableAboutImages: string[];
-}> = ({ data, updateData, availableAboutImages }) => {
+  dirHandle?: any;
+}> = ({ data, updateData, availableAboutImages, dirHandle }) => {
   const [newCategory, setNewCategory] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await uploadImageFile(file, 'about');
+    const oldUrl = data.aboutStudio.bannerImage;
+    if (oldUrl) evictTextureFromCache(oldUrl);
+
+    const url = await uploadImageFile(file, 'about', dirHandle);
     updateData((prev) => ({
       ...prev,
       aboutStudio: { ...prev.aboutStudio, bannerImage: url },
@@ -1005,13 +1152,15 @@ const TabPageSections: React.FC<{
                 </button>
                 {availableAboutImages.length > 0 && (
                   <select
-                    value={data.aboutStudio.bannerImage}
-                    onChange={(e) =>
+                    value={data.aboutStudio.bannerImage.split('?')[0]}
+                    onChange={(e) => {
+                      const oldUrl = data.aboutStudio.bannerImage;
+                      if (oldUrl) evictTextureFromCache(oldUrl);
                       updateData((prev) => ({
                         ...prev,
-                        aboutStudio: { ...prev.aboutStudio, bannerImage: e.target.value },
-                      }))
-                    }
+                        aboutStudio: { ...prev.aboutStudio, bannerImage: e.target.value + `?v=${Date.now()}` },
+                      }));
+                    }}
                     className="bg-white/5 border border-white/10 rounded px-2.5 py-1.5 text-xs text-white"
                   >
                     {availableAboutImages.map((img) => (
@@ -1121,7 +1270,8 @@ const TabWheelSlots: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
   availableWheelImages: string[];
-}> = ({ data, updateData, availableWheelImages }) => {
+  dirHandle?: any;
+}> = ({ data, updateData, availableWheelImages, dirHandle }) => {
   const wheelItems = data.bigScreenSection.wheelItems;
 
   const moveSlot = (from: number, to: number) => {
@@ -1136,6 +1286,10 @@ const TabWheelSlots: React.FC<{
   };
 
   const removeSlot = (idx: number) => {
+    const removedItem = wheelItems[idx];
+    if (removedItem?.image) {
+      evictTextureFromCache(removedItem.image);
+    }
     const items = wheelItems.filter((_, i) => i !== idx);
     updateData((prev) => ({
       ...prev,
@@ -1195,6 +1349,9 @@ const TabWheelSlots: React.FC<{
             onMove={moveSlot}
             onRemove={() => removeSlot(idx)}
             onChange={(updated) => {
+              if (item.image !== updated.image && item.image) {
+                evictTextureFromCache(item.image);
+              }
               const nextItems = [...wheelItems];
               nextItems[idx] = updated;
               updateData((prev) => ({
@@ -1203,6 +1360,7 @@ const TabWheelSlots: React.FC<{
               }));
             }}
             availableImages={availableWheelImages}
+            dirHandle={dirHandle}
           />
         ))}
       </div>
@@ -1218,19 +1376,19 @@ const WheelSlotCard: React.FC<{
   onRemove: () => void;
   onChange: (updated: WheelItemConfig) => void;
   availableImages: string[];
-}> = ({ item, index, total, onMove, onRemove, onChange, availableImages }) => {
+  dirHandle?: any;
+}> = ({ item, index, total, onMove, onRemove, onChange, availableImages, dirHandle }) => {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await uploadImageFile(file, 'wheel');
+    const url = await uploadImageFile(file, 'wheel', dirHandle);
     onChange({ ...item, image: url });
   };
 
   return (
     <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-4 flex gap-4 transition-all hover:border-white/20">
-      {/* Thumbnail + Upload button */}
       <div className="w-24 flex flex-col gap-2 flex-shrink-0">
         <div className="w-24 h-32 rounded-lg bg-black/60 border border-white/10 overflow-hidden relative group">
           <img
@@ -1238,9 +1396,7 @@ const WheelSlotCard: React.FC<{
             alt={item.title}
             className="w-full h-full object-cover"
           />
-          <span
-            className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-white bg-black/70 backdrop-blur-sm"
-          >
+          <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-white bg-black/70 backdrop-blur-sm">
             #{index + 1}
           </span>
         </div>
@@ -1260,7 +1416,6 @@ const WheelSlotCard: React.FC<{
         </button>
       </div>
 
-      {/* Details Inputs */}
       <div className="flex-1 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <input
@@ -1314,8 +1469,10 @@ const WheelSlotCard: React.FC<{
             <div className="flex-1">
               <label className="block text-[10px] text-white/50 mb-0.5">Select Existing</label>
               <select
-                value={item.image}
-                onChange={(e) => onChange({ ...item, image: e.target.value })}
+                value={item.image.split('?')[0]}
+                onChange={(e) => {
+                  onChange({ ...item, image: e.target.value + `?v=${Date.now()}` });
+                }}
                 className="w-full bg-white/5 border border-white/10 rounded px-2 py-1 text-[10px] text-white/80"
               >
                 {availableImages.map((img) => (
@@ -1352,7 +1509,8 @@ const TabStreamingSeries: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
   availableStreamingImages: string[];
-}> = ({ data, updateData, availableStreamingImages }) => {
+  dirHandle?: any;
+}> = ({ data, updateData, availableStreamingImages, dirHandle }) => {
   const seriesList = data.streamingSection.series;
 
   const moveSeries = (from: number, to: number) => {
@@ -1367,6 +1525,10 @@ const TabStreamingSeries: React.FC<{
   };
 
   const removeSeries = (idx: number) => {
+    const removed = seriesList[idx];
+    if (removed?.previewImage) {
+      evictTextureFromCache(removed.previewImage);
+    }
     const items = seriesList.filter((_, i) => i !== idx);
     updateData((prev) => ({
       ...prev,
@@ -1434,6 +1596,9 @@ const TabStreamingSeries: React.FC<{
             onMove={moveSeries}
             onRemove={() => removeSeries(idx)}
             onChange={(updated) => {
+              if (series.previewImage !== updated.previewImage && series.previewImage) {
+                evictTextureFromCache(series.previewImage);
+              }
               const nextList = [...seriesList];
               nextList[idx] = updated;
               updateData((prev) => ({
@@ -1442,6 +1607,7 @@ const TabStreamingSeries: React.FC<{
               }));
             }}
             availableImages={availableStreamingImages}
+            dirHandle={dirHandle}
           />
         ))}
       </div>
@@ -1457,19 +1623,19 @@ const StreamingSeriesCard: React.FC<{
   onRemove: () => void;
   onChange: (updated: SeriesConfig) => void;
   availableImages: string[];
-}> = ({ series, index, total, onMove, onRemove, onChange, availableImages }) => {
+  dirHandle?: any;
+}> = ({ series, index, total, onMove, onRemove, onChange, availableImages, dirHandle }) => {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await uploadImageFile(file, 'nowstreaming');
+    const url = await uploadImageFile(file, 'nowstreaming', dirHandle);
     onChange({ ...series, previewImage: url });
   };
 
   return (
     <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5 flex flex-col sm:flex-row gap-5 transition-all hover:border-white/20">
-      {/* Poster image */}
       <div className="w-full sm:w-40 flex flex-col gap-2 flex-shrink-0">
         <div className="w-full h-36 rounded-lg bg-black/60 border border-white/10 overflow-hidden relative">
           <img
@@ -1499,8 +1665,8 @@ const StreamingSeriesCard: React.FC<{
 
         {availableImages.length > 0 && (
           <select
-            value={series.previewImage}
-            onChange={(e) => onChange({ ...series, previewImage: e.target.value })}
+            value={series.previewImage.split('?')[0]}
+            onChange={(e) => onChange({ ...series, previewImage: e.target.value + `?v=${Date.now()}` })}
             className="w-full bg-white/5 border border-white/10 rounded px-2 py-1 text-[11px] text-white/80"
           >
             {availableImages.map((img) => (
@@ -1512,7 +1678,6 @@ const StreamingSeriesCard: React.FC<{
         )}
       </div>
 
-      {/* Inputs */}
       <div className="flex-1 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <input
@@ -1654,7 +1819,8 @@ const TabMangaPanels: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
   availablePanelImages: string[];
-}> = ({ data, updateData, availablePanelImages }) => {
+  dirHandle?: any;
+}> = ({ data, updateData, availablePanelImages, dirHandle }) => {
   const panels = data.backgroundWall.panels;
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -1670,6 +1836,9 @@ const TabMangaPanels: React.FC<{
   };
 
   const removePanel = (idx: number) => {
+    const removedUrl = panels[idx];
+    if (removedUrl) evictTextureFromCache(removedUrl);
+
     const items = panels.filter((_, i) => i !== idx);
     updateData((prev) => ({
       ...prev,
@@ -1680,7 +1849,7 @@ const TabMangaPanels: React.FC<{
   const handleUploadPanel = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await uploadImageFile(file, 'panels');
+    const url = await uploadImageFile(file, 'panels', dirHandle);
     updateData((prev) => ({
       ...prev,
       backgroundWall: { panels: [...prev.backgroundWall.panels, url] },
@@ -1718,7 +1887,7 @@ const TabMangaPanels: React.FC<{
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
         {panels.map((imgUrl, idx) => {
-          const filename = imgUrl.split('/').pop() || `panel_${idx + 1}`;
+          const rawName = imgUrl.split('?')[0].split('/').pop() || `panel_${idx + 1}`;
           return (
             <div
               key={idx}
@@ -1727,7 +1896,7 @@ const TabMangaPanels: React.FC<{
               <div className="aspect-[3/4] w-full rounded bg-black/60 overflow-hidden relative border border-white/5">
                 <img
                   src={imgUrl}
-                  alt={filename}
+                  alt={rawName}
                   className="w-full h-full object-cover"
                 />
                 <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-white bg-black/75">
@@ -1735,8 +1904,8 @@ const TabMangaPanels: React.FC<{
                 </span>
               </div>
 
-              <div className="text-[10px] text-white/70 truncate font-mono" title={filename}>
-                {filename}
+              <div className="text-[10px] text-white/70 truncate font-mono" title={rawName}>
+                {rawName}
               </div>
 
               <div className="flex items-center justify-between pt-1 border-t border-white/5">

@@ -25,6 +25,17 @@ export const ALL_SITE_IMAGE_URLS: string[] = Array.from(
 // Shared In-Memory GPU Texture Cache
 export const GLOBAL_TEXTURE_CACHE = new Map<string, THREE.Texture>();
 
+// Evict and dispose a texture from GPU memory
+export function evictTextureFromCache(url: string) {
+  const cleanUrl = url.split('?')[0];
+  const tex = GLOBAL_TEXTURE_CACHE.get(url) || GLOBAL_TEXTURE_CACHE.get(cleanUrl);
+  if (tex) {
+    tex.dispose();
+    GLOBAL_TEXTURE_CACHE.delete(url);
+    GLOBAL_TEXTURE_CACHE.delete(cleanUrl);
+  }
+}
+
 // Tiny 1KB Base64 texture cache for instant Frame 0 blur-up rendering (NEVER black!)
 const BASE64_TEXTURE_CACHE = new Map<string, THREE.Texture>();
 

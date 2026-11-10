@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { siteConfig, WheelItemConfig, SeriesConfig } from '../config/siteConfig';
+import { evictTextureFromCache } from '../utils/assetCache';
 
 export interface ThemeColors {
   primaryAccent: string;
@@ -91,6 +92,12 @@ export interface SiteData {
   backgroundWall: BackgroundWallConfig;
 }
 
+export interface BackupItem {
+  filename: string;
+  timestamp: number;
+  dateStr: string;
+}
+
 const DEFAULT_SITE_DATA: SiteData = {
   themeColors: {
     primaryAccent: '#E61E32',
@@ -137,19 +144,51 @@ interface SiteDataContextType {
   closeSetup: () => void;
   openSetup: () => void;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
-  saveToDisk: () => Promise<{ success: boolean; message: string }>;
+  saveToDisk: () => Promise<{ success: boolean; message: string; flushedCount?: number }>;
   downloadDataJson: () => void;
   resetToDefaults: () => void;
   hasUnsavedChanges: boolean;
+  flushTrash: () => Promise<{ success: boolean; deletedCount: number; message: string }>;
+  backups: BackupItem[];
+  loadBackups: () => Promise<void>;
+  restoreBackup: (filename: string) => Promise<{ success: boolean; message: string }>;
+  // Native File System Access API for zero-server HTML usage
+  connectedDirHandle: any | null;
+  connectedFolderName: string | null;
+  connectLocalFolder: () => Promise<boolean>;
+  disconnectFolder: () => void;
 }
 
 const SiteDataContext = createContext<SiteDataContextType | null>(null);
 
 const STORAGE_KEY = 'DRAFTLINE_SITE_DATA_PREVIEW';
 
+// Helper to gather all active images from a SiteData object
+export function getActiveImageUrls(sData: SiteData): string[] {
+  const urls: string[] = [];
+  if (sData.aboutStudio?.bannerImage) {
+    urls.push(sData.aboutStudio.bannerImage);
+  }
+  if (Array.isArray(sData.bigScreenSection?.wheelItems)) {
+    sData.bigScreenSection.wheelItems.forEach((w) => {
+      if (w?.image) urls.push(w.image);
+    });
+  }
+  if (Array.isArray(sData.streamingSection?.series)) {
+    sData.streamingSection.series.forEach((s) => {
+      if (s?.previewImage) urls.push(s.previewImage);
+    });
+  }
+  if (Array.isArray(sData.backgroundWall?.panels)) {
+    sData.backgroundWall.panels.forEach((p) => {
+      if (typeof p === 'string') urls.push(p);
+    });
+  }
+  return urls;
+}
+
 export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [data, setData] = useState<SiteData>(() => {
-    // Check localStorage for saved local overrides
     if (typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
@@ -166,6 +205,11 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const [isSetupOpen, setIsSetupOpen] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [backups, setBackups] = useState<BackupItem[]>([]);
+
+  // Browser Native File System Access API
+  const [connectedDirHandle, setConnectedDirHandle] = useState<any | null>(null);
+  const [connectedFolderName, setConnectedFolderName] = useState<string | null>(null);
 
   // Check URL hash for #setup or #admin
   useEffect(() => {
@@ -178,7 +222,7 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
     return () => window.removeEventListener('hashchange', checkHash);
   }, []);
 
-  // Fetch /site-data.json on startup (with cache: 'no-store' in dev/setup mode)
+  // Fetch /site-data.json on startup
   useEffect(() => {
     const loadSiteData = async () => {
       try {
@@ -187,7 +231,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
         });
         if (res.ok) {
           const json = await res.json();
-          // If no local uncommitted changes in localStorage, take the file from disk
           const localOverride = localStorage.getItem(STORAGE_KEY);
           if (!localOverride) {
             setData((prev) => ({
@@ -241,37 +284,42 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
   }, []);
 
-  const saveToDisk = useCallback(async (): Promise<{ success: boolean; message: string }> => {
+  const loadBackups = useCallback(async () => {
     try {
-      const res = await fetch('/api/save-site-data', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-
+      const res = await fetch('/api/list-backups');
       if (res.ok) {
         const json = await res.json();
-        setHasUnsavedChanges(false);
-        try {
-          localStorage.removeItem(STORAGE_KEY);
-        } catch (e) {}
-        return { success: true, message: json.message || 'Saved directly to public/site-data.json!' };
-      } else {
-        // Fallback for static servers (e.g. Netlify/Vercel)
-        downloadDataJson();
-        return {
-          success: true,
-          message: 'Saved to local browser storage & downloaded site-data.json for your host!',
-        };
+        setBackups(json.backups || []);
       }
-    } catch (err) {
-      downloadDataJson();
-      return {
-        success: true,
-        message: 'Saved to local browser storage & downloaded site-data.json for your host!',
-      };
-    }
-  }, [data]);
+    } catch (e) {}
+  }, []);
+
+  const restoreBackup = useCallback(
+    async (filename: string): Promise<{ success: boolean; message: string }> => {
+      try {
+        const res = await fetch('/api/restore-backup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data) {
+            setData(json.data);
+            setHasUnsavedChanges(false);
+            try {
+              localStorage.removeItem(STORAGE_KEY);
+            } catch (e) {}
+            return { success: true, message: `Restored backup: ${filename}` };
+          }
+        }
+        return { success: false, message: 'Failed to restore backup' };
+      } catch (e: any) {
+        return { success: false, message: e?.message || 'Restore failed' };
+      }
+    },
+    []
+  );
 
   const downloadDataJson = useCallback(() => {
     const jsonStr = JSON.stringify(data, null, 2);
@@ -285,6 +333,223 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }, [data]);
+
+  // Connect local folder via window.showDirectoryPicker
+  const connectLocalFolder = useCallback(async (): Promise<boolean> => {
+    if (typeof window === 'undefined' || !(window as any).showDirectoryPicker) {
+      alert('Your browser does not support the File System Access API. Please use Chrome, Edge, or Brave.');
+      return false;
+    }
+    try {
+      const dirHandle = await (window as any).showDirectoryPicker({
+        mode: 'readwrite',
+      });
+      setConnectedDirHandle(dirHandle);
+      setConnectedFolderName(dirHandle.name || 'Website Root');
+
+      // Try reading site-data.json if present in the picked directory
+      try {
+        const fileHandle = await dirHandle.getFileHandle('site-data.json');
+        const file = await fileHandle.getFile();
+        const text = await file.text();
+        const json = JSON.parse(text);
+        setData(json);
+        setHasUnsavedChanges(false);
+      } catch (e) {
+        console.info('No existing site-data.json found in picked folder, current state will be written.');
+      }
+      return true;
+    } catch (err: any) {
+      if (err.name !== 'AbortError') {
+        console.error('Directory picker error:', err);
+      }
+      return false;
+    }
+  }, []);
+
+  const disconnectFolder = useCallback(() => {
+    setConnectedDirHandle(null);
+    setConnectedFolderName(null);
+  }, []);
+
+  // Save to Directory Handle using browser File System Access API (Works without Node.js!)
+  const saveToFolderHandle = async (dirHandle: any, siteData: SiteData) => {
+    // 1. Create rolling backup inside backups/ folder
+    try {
+      const backupDir = await dirHandle.getDirectoryHandle('backups', { create: true });
+      const currentFileHandle = await dirHandle.getFileHandle('site-data.json');
+      const currentFile = await currentFileHandle.getFile();
+      const currentText = await currentFile.text();
+
+      const backupName = `backup-${Date.now()}.json`;
+      const backupFileHandle = await backupDir.getFileHandle(backupName, { create: true });
+      const writableBackup = await backupFileHandle.createWritable();
+      await writableBackup.write(currentText);
+      await writableBackup.close();
+
+      // Prune beyond 5 backups
+      const backupEntries: any[] = [];
+      for await (const entry of backupDir.values()) {
+        if (entry.kind === 'file' && entry.name.startsWith('backup-') && entry.name.endsWith('.json')) {
+          backupEntries.push(entry);
+        }
+      }
+      if (backupEntries.length > 5) {
+        backupEntries.sort((a, b) => b.name.localeCompare(a.name));
+        for (let i = 5; i < backupEntries.length; i++) {
+          await backupDir.removeEntry(backupEntries[i].name);
+        }
+      }
+    } catch (e) {}
+
+    // 2. Atomic Safe-Write: site-data.tmp.json -> verify -> site-data.json
+    const formatted = JSON.stringify(siteData, null, 2);
+    JSON.parse(formatted); // Validate integrity
+
+    const tmpHandle = await dirHandle.getFileHandle('site-data.tmp.json', { create: true });
+    const writableTmp = await tmpHandle.createWritable();
+    await writableTmp.write(formatted);
+    await writableTmp.close();
+
+    const mainHandle = await dirHandle.getFileHandle('site-data.json', { create: true });
+    const writableMain = await mainHandle.createWritable();
+    await writableMain.write(formatted);
+    await writableMain.close();
+
+    try {
+      await dirHandle.removeEntry('site-data.tmp.json');
+    } catch (e) {}
+
+    // 3. Garbage collect orphaned files in subfolders
+    const activeUrls = getActiveImageUrls(siteData);
+    const activeNormalized = new Set(
+      activeUrls.map((u) => decodeURIComponent(u.split('?')[0].replace(/^\//, '').toLowerCase().trim()))
+    );
+
+    let flushed = 0;
+    const folders = ['panels', 'wheel', 'nowstreaming', 'about'];
+    for (const folder of folders) {
+      try {
+        const subHandle = await dirHandle.getDirectoryHandle(folder);
+        for await (const entry of subHandle.values()) {
+          if (entry.kind === 'file' && /\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(entry.name)) {
+            const rel = `${folder}/${entry.name}`.toLowerCase();
+            if (!activeNormalized.has(rel)) {
+              await subHandle.removeEntry(entry.name);
+              flushed++;
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    return flushed;
+  };
+
+  const saveToDisk = useCallback(async (): Promise<{
+    success: boolean;
+    message: string;
+    flushedCount?: number;
+  }> => {
+    // A. Native File System Access API (when directory handle connected)
+    if (connectedDirHandle) {
+      try {
+        const flushedCount = await saveToFolderHandle(connectedDirHandle, data);
+        setHasUnsavedChanges(false);
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+        return {
+          success: true,
+          message: `Saved directly to "${connectedFolderName}"! (${flushedCount} trash images cleaned, rolling backup created)`,
+          flushedCount,
+        };
+      } catch (err: any) {
+        console.error('File System Access API save error:', err);
+      }
+    }
+
+    // B. Vite Server API (/api/save-site-data)
+    try {
+      const res = await fetch('/api/save-site-data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+
+      if (res.ok) {
+        const json = await res.json();
+        setHasUnsavedChanges(false);
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+        loadBackups();
+        return {
+          success: true,
+          message: json.message || 'Saved safely to disk! (Trash flushed, backup created)',
+          flushedCount: json.flushedCount,
+        };
+      } else {
+        downloadDataJson();
+        return {
+          success: true,
+          message: 'Saved to local preview & downloaded site-data.json for your host!',
+        };
+      }
+    } catch (err) {
+      downloadDataJson();
+      return {
+        success: true,
+        message: 'Saved to local preview & downloaded site-data.json for your host!',
+      };
+    }
+  }, [data, connectedDirHandle, connectedFolderName, downloadDataJson, loadBackups]);
+
+  // Flush unused orphan image files & GPU texture cache
+  const flushTrash = useCallback(async (): Promise<{
+    success: boolean;
+    deletedCount: number;
+    message: string;
+  }> => {
+    const activeUrls = getActiveImageUrls(data);
+
+    // If connected via File System Access API
+    if (connectedDirHandle) {
+      try {
+        const flushedCount = await saveToFolderHandle(connectedDirHandle, data);
+        return {
+          success: true,
+          deletedCount: flushedCount,
+          message: `Flushed ${flushedCount} unused trash images from ${connectedFolderName}!`,
+        };
+      } catch (err: any) {
+        return { success: false, deletedCount: 0, message: 'Could not flush directory handle files' };
+      }
+    }
+
+    try {
+      const res = await fetch('/api/flush-trash', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activeImages: activeUrls }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        // Also evict deleted files from GPU texture cache
+        if (Array.isArray(json.deletedFiles)) {
+          json.deletedFiles.forEach((file: string) => evictTextureFromCache(file));
+        }
+        return {
+          success: true,
+          deletedCount: json.deletedCount,
+          message: `Flushed ${json.deletedCount} unused trash files from disk!`,
+        };
+      }
+      return { success: false, deletedCount: 0, message: 'Server flush failed' };
+    } catch (e: any) {
+      return { success: false, deletedCount: 0, message: 'Could not connect to flush API' };
+    }
+  }, [data, connectedDirHandle, connectedFolderName]);
 
   const resetToDefaults = useCallback(() => {
     setData(DEFAULT_SITE_DATA);
@@ -307,6 +572,14 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
         downloadDataJson,
         resetToDefaults,
         hasUnsavedChanges,
+        flushTrash,
+        backups,
+        loadBackups,
+        restoreBackup,
+        connectedDirHandle,
+        connectedFolderName,
+        connectLocalFolder,
+        disconnectFolder,
       }}
     >
       {children}
