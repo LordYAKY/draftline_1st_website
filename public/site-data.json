@@ -21,151 +21,151 @@
   },
   "navbar": {
     "showreelTitle": "DRAFTLINE STUDIO SHOWREEL",
-    "showreelYoutubeUrl": "",
+    "showreelYoutubeUrl": "https://www.youtube.com/watch?v=9iNsJb6YdLk",
     "showreelFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"
   },
   "heroSection": {
     "headline": "STORIES THAT HIT DIFFERENT",
     "brushSubtitle": "Unforgettable",
-    "description": "We turn bold ideas into iconic anime series, trailers, and comics people can’t stop watching.",
-    "ctaButtonText": "Watch Showreel"
+    "description": "We turn ideas into iconic anime series, trailers, and comics people can’t stop watching.",
+    "ctaButtonText": "Watch More!"
   },
   "bigScreenSection": {
     "headline": "BUILT FOR THE BIG SCREEN",
-    "brushSubtitle": "Pure Energy",
-    "description": "Every frame, every cut, every character crafted to make your audience feel the impact.",
+    "brushSubtitle": "Pure Effort",
+    "description": "Every frame, every cut, every character made to make your audience feel the impact.",
     "cardInstruction": "Click any card to inspect high-res keyframe",
     "wheelItems": [
       {
         "id": "stage-01",
-        "title": "1",
-        "description": "Early pencil layout for the opening action scene.",
+        "title": "Singapore stage",
+        "description": "Picture from our big appearance on stage in Singapore back in 2025.",
         "image": "/wheel/1.png",
         "accentColor": "#FF1E38"
       },
       {
         "id": "stage-02",
-        "title": "2",
-        "description": "Lighting and color test for the night street background.",
+        "title": "concept art #1",
+        "description": "sketch for the upcoming series anime!",
         "image": "/wheel/2.png",
         "accentColor": "#FF6B00"
       },
       {
         "id": "stage-03",
-        "title": "3",
-        "description": "Character expression and outfit turnaround sheet.",
+        "title": "our in studio cosplayer",
+        "description": "Say hi to our in studio cosplayer @ritabae.",
         "image": "/wheel/3.png",
         "accentColor": "#FFB800"
       },
       {
         "id": "stage-04",
-        "title": "5",
-        "description": "Rough storyboard frames for the episode climax.",
+        "title": "Branch animators",
+        "description": "A look into our in studio animators working to achieve the deadline",
         "image": "/wheel/5.png",
         "accentColor": "#00E5FF"
       },
       {
         "id": "stage-05",
-        "title": "6",
-        "description": "Keyframe cleanup and ink pass for the sword sequence.",
+        "title": "3d scene of xinyi",
+        "description": "protagonist xinyi in our famous 3D animation series.",
         "image": "/wheel/6.png",
         "accentColor": "#00F59B"
       },
       {
         "id": "stage-06",
-        "title": "7",
-        "description": "Environment concept sketch for the ruined sanctuary.",
+        "title": "collab #1",
+        "description": "In partnership with our friends at [...] studio.",
         "image": "/wheel/7.jpg",
         "accentColor": "#A855F7"
       },
       {
         "id": "stage-07",
-        "title": "8",
-        "description": "Color script exploration for the dusk rooftop encounter.",
+        "title": "Original 3D dragon",
+        "description": "Behind the scenes shot of our goofy dragon.",
         "image": "/wheel/8.png",
         "accentColor": "#38BDF8"
       },
       {
         "id": "stage-08",
-        "title": "9",
-        "description": "Composite test combining hand-drawn effects with 3D camera move.",
+        "title": "masterpiece in progress",
+        "description": "Orchestra of the century in the progress of making a masterpiece.",
         "image": "/wheel/9.png",
         "accentColor": "#FF1E38"
       },
       {
         "id": "stage-09",
-        "title": "10",
-        "description": "Facial close-up study capturing emotional dialogue beat.",
+        "title": "2nd anniversary collab",
+        "description": "What's better than celebrating the 2nd anniversary of our game.",
         "image": "/wheel/10.jpg",
         "accentColor": "#FF6B00"
       },
       {
         "id": "stage-10",
-        "title": "11",
-        "description": "Dynamic pose thumbnail sheet for aerial combat choreography.",
+        "title": "painted with passion",
+        "description": "Our in studio artist @gomezgori making some nice art.",
         "image": "/wheel/11.jpg",
         "accentColor": "#FFB800"
       },
       {
         "id": "stage-11",
-        "title": "12",
-        "description": "Background art pass with watercolor texturing and mist layer.",
+        "title": "draftline animecon",
+        "description": "Shot of Draftline having fun at Animecon 2024.",
         "image": "/wheel/12.jpg",
         "accentColor": "#00E5FF"
       },
       {
         "id": "stage-12",
-        "title": "13",
-        "description": "Prop design blueprints for custom weapon mechanics.",
+        "title": "Game of the year",
+        "description": "Fast-paced rogue game in partnership with studio uzu.",
         "image": "/wheel/13.jpg",
         "accentColor": "#00F59B"
       },
       {
         "id": "stage-13",
-        "title": "14",
-        "description": "Mecha silhouette exploration and joint articulation draft.",
+        "title": "Draftline x wuthering waves",
+        "description": "Our in studio cosplayers having fun alongside the mascots of Wuthering waves in another con. ",
         "image": "/wheel/14.webp",
         "accentColor": "#A855F7"
       },
       {
         "id": "stage-14",
-        "title": "15",
-        "description": "Visual development painting establishing mood and scale.",
+        "title": "Concept art #2",
+        "description": "Character sketches idea.",
         "image": "/wheel/15.jpg",
         "accentColor": "#38BDF8"
       },
       {
         "id": "stage-15",
-        "title": "16",
+        "title": "Visual art",
         "description": "Impact frame animation draft with motion lines.",
         "image": "/wheel/16.jpg",
         "accentColor": "#FF1E38"
       },
       {
         "id": "stage-16",
-        "title": "17",
-        "description": "Atmospheric depth study for neon-lit alley sequence.",
+        "title": "our animation secret",
+        "description": "You will never get our secret at Draftline but you can hire us!",
         "image": "/wheel/17.jpeg",
         "accentColor": "#FF6B00"
       },
       {
         "id": "stage-17",
-        "title": "18",
-        "description": "Secondary animation timing chart for hair and cloth motion.",
+        "title": "Sneak peak #1",
+        "description": "Sneak peak at our planners in the Asian branch.",
         "image": "/wheel/18.jpg",
         "accentColor": "#FFB800"
       },
       {
         "id": "stage-18",
-        "title": "19",
-        "description": "Final lineart overlay test on painted matte background.",
+        "title": "oNE PUNCH DUDE",
+        "description": "Tsukubi of One Punch Dude appearance as seen from our previous teasers. ",
         "image": "/wheel/19.jpg",
         "accentColor": "#00E5FF"
       },
       {
         "id": "stage-19",
-        "title": "20",
-        "description": "Theatrical title card thumbnail and typography study.",
+        "title": "Little lamp of redemption",
+        "description": "Our clay game in action! Little Lamp of Redemption.",
         "image": "/wheel/20.jpg",
         "accentColor": "#00F59B"
       }
@@ -310,7 +310,7 @@
   "aboutStudio": {
     "bannerImage": "/about/1.jpg",
     "title": "ABOUT DRAFTLINE",
-    "brushSubtitle": "Built to Move You",
+    "brushSubtitle": "We love what we do",
     "story": "We are an animation and art studio making original series, game trailers, and comics. We work with publishers, game teams, and creators to take stories from rough sketches to finished animation.",
     "whatWeBuildTitle": "WHAT WE BUILD",
     "whatWeBuild": [
@@ -320,10 +320,10 @@
       },
       {
         "title": "Game Trailers & Cinematics",
-        "description": "High-impact launch trailers, opening movies, and story cutscenes that get players hyped."
+        "description": "Launch trailers, opening movies, and story cutscenes that get everyone hyped."
       },
       {
-        "title": "Comics & World Art",
+        "title": "Comics &  Art",
         "description": "Serialized manga, webtoons, concept art, and visual worldbuilding."
       }
     ],
@@ -337,7 +337,6 @@
       "/panels/3.jpg",
       "/panels/4.jpg",
       "/panels/5.jpg",
-      "/panels/6.jpg",
       "/panels/7.jpg",
       "/panels/8.jpg",
       "/panels/9.jpg",
@@ -346,7 +345,13 @@
       "/panels/12.jpg",
       "/panels/13.png",
       "/panels/14.png",
-      "/panels/15.png"
+      "/panels/15.png",
+      "/panels/16.png",
+      "/panels/16.png",
+      "/panels/17.jpg",
+      "/panels/18.jpg",
+      "/panels/19.jpg",
+      "/panels/20.jpg"
     ]
   }
 }
