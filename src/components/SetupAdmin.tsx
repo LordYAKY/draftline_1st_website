@@ -1,28 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  ArrowLeft,
-  Save,
-  Download,
-  Upload,
-  Plus,
-  Trash2,
-  ChevronLeft,
-  ChevronRight,
-  ArrowUp,
-  ArrowDown,
-  Palette,
-  FileText,
-  Disc3,
-  Tv,
-  LayoutGrid,
-  Check,
-  AlertCircle,
-  RotateCcw,
-  History,
-  FolderOpen,
-  Sparkles,
-  ChevronDown,
-} from 'lucide-react';
 import { useSiteData, ThemeColors, SiteData, BackupItem } from '../context/SiteDataContext';
 import { WheelItemConfig, SeriesConfig } from '../config/siteConfig';
 import { evictTextureFromCache } from '../utils/assetCache';
@@ -68,27 +44,11 @@ const COLOR_PRESETS: { name: string; colors: ThemeColors }[] = [
 
 async function uploadImageFile(
   file: File,
-  folder: 'panels' | 'wheel' | 'nowstreaming' | 'about',
-  dirHandle?: any
+  folder: 'panels' | 'wheel' | 'nowstreaming' | 'about'
 ): Promise<string> {
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   const cacheBustUrl = `/${folder}/${encodeURIComponent(safeName)}?v=${Date.now()}`;
 
-  // 1. Native File System Access API (when directory handle connected)
-  if (dirHandle) {
-    try {
-      const subHandle = await dirHandle.getDirectoryHandle(folder, { create: true });
-      const fileHandle = await subHandle.getFileHandle(safeName, { create: true });
-      const writable = await fileHandle.createWritable();
-      await writable.write(await file.arrayBuffer());
-      await writable.close();
-      return cacheBustUrl;
-    } catch (e) {
-      console.warn('Directory handle direct upload failed, falling back to server', e);
-    }
-  }
-
-  // 2. Vite Server API (/api/upload-image)
   const reader = new FileReader();
   return new Promise((resolve, reject) => {
     reader.onload = async () => {
@@ -125,17 +85,12 @@ export const SetupAdmin: React.FC = () => {
     closeSetup,
     updateData,
     saveToDisk,
-    downloadDataJson,
     resetToDefaults,
     hasUnsavedChanges,
     flushTrash,
     backups,
     loadBackups,
     restoreBackup,
-    connectedDirHandle,
-    connectedFolderName,
-    connectLocalFolder,
-    disconnectFolder,
   } = useSiteData();
 
   const [activeTab, setActiveTab] = useState<'brand' | 'sections' | 'wheel' | 'streaming' | 'panels'>('brand');
@@ -144,7 +99,6 @@ export const SetupAdmin: React.FC = () => {
   const [isFlushing, setIsFlushing] = useState(false);
   const [isBackupMenuOpen, setIsBackupMenuOpen] = useState(false);
 
-  // Available images scanned from disk
   const [availableImages, setAvailableImages] = useState<{
     panels: string[];
     wheel: string[];
@@ -197,7 +151,7 @@ export const SetupAdmin: React.FC = () => {
 
   const handleRestore = async (backup: BackupItem) => {
     setIsBackupMenuOpen(false);
-    if (!window.confirm(`Restore site to backup from ${backup.dateStr}? Current uncommitted edits will be replaced.`)) {
+    if (!window.confirm(`Restore site to backup from ${backup.dateStr}? Uncommitted edits will be replaced.`)) {
       return;
     }
     const res = await restoreBackup(backup.filename);
@@ -212,104 +166,72 @@ export const SetupAdmin: React.FC = () => {
       className="fixed inset-0 z-[20000] bg-[#07070B] text-white flex flex-col font-sans select-text overflow-hidden"
     >
       {/* --------------------------------------------------------------------- */}
-      {/* TOP HEADER BAR                                                        */}
+      {/* TOP HEADER BAR (Clean, Architectural, ZERO AI SLOP)                   */}
       {/* --------------------------------------------------------------------- */}
       <header className="h-16 border-b border-white/10 bg-[#0B0B12]/95 px-6 flex items-center justify-between flex-shrink-0 z-10 backdrop-blur-md">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-5">
           <button
             onClick={closeSetup}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-white/90 hover:text-white transition-all text-xs font-semibold uppercase tracking-wider"
+            className="px-3.5 py-1.5 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-white/90 hover:text-white transition-all text-xs font-bold uppercase tracking-wider"
             title="Return to the live site to see your changes"
           >
-            <ArrowLeft className="w-4 h-4 text-[#E61E32]" />
-            <span>Back to Live Website</span>
+            ← Back to Live Website
           </button>
 
           <div className="h-4 w-px bg-white/15" />
 
           <div className="flex items-center gap-2">
-            <span className="font-['Big_Shoulders_Display'] text-xl font-black tracking-wider text-white">
+            <span className="font-['Big_Shoulders_Display'] text-2xl font-black tracking-wider text-white">
               {data.brand.studioName || 'DRAFTLINE'}
             </span>
-            <span className="text-[11px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-[#E61E32]/20 text-[#E61E32] border border-[#E61E32]/30">
-              Folder Administrator
+            <span className="text-[11px] font-bold uppercase tracking-widest text-white/45">
+              Studio Setup
             </span>
           </div>
-
-          {/* Connected Directory Handle Status (Native Browser Folder Access) */}
-          {connectedFolderName ? (
-            <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-[11px]">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Folder: {connectedFolderName}</span>
-              <button
-                onClick={disconnectFolder}
-                className="text-emerald-400 hover:text-white ml-1 text-[10px]"
-                title="Disconnect folder"
-              >
-                ×
-              </button>
-            </div>
-          ) : (
-            typeof window !== 'undefined' &&
-            (window as any).showDirectoryPicker && (
-              <button
-                onClick={connectLocalFolder}
-                className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-white/70 hover:text-white text-[11px] font-medium transition-colors"
-                title="Edit local project folder directly through Chrome/Edge with zero server"
-              >
-                <FolderOpen className="w-3.5 h-3.5 text-[#FFB800]" />
-                <span>Connect Local Website Folder</span>
-              </button>
-            )
-          )}
         </div>
 
         {/* Status notification toast */}
         {saveStatus && (
           <div
-            className={`flex items-center gap-2 px-3 py-1 rounded-md text-xs font-medium animate-fadeIn ${
+            className={`px-3 py-1 rounded text-xs font-semibold uppercase tracking-wider animate-fadeIn ${
               saveStatus.isError
                 ? 'bg-red-900/60 text-red-200 border border-red-500/40'
                 : 'bg-emerald-950/80 text-emerald-200 border border-emerald-500/40'
             }`}
           >
-            {saveStatus.isError ? <AlertCircle className="w-3.5 h-3.5" /> : <Check className="w-3.5 h-3.5" />}
-            <span>{saveStatus.message}</span>
+            {saveStatus.message}
           </div>
         )}
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           {hasUnsavedChanges && !saveStatus && (
-            <span className="text-[11px] text-[#FFB800] bg-[#FFB800]/10 px-2.5 py-1 rounded border border-[#FFB800]/25 font-medium flex items-center gap-1.5">
+            <span className="text-[11px] text-[#FFB800] uppercase tracking-wider font-bold flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-[#FFB800] animate-pulse" />
               Previewing Live
             </span>
           )}
 
-          {/* 1. Flush Unused Files & Cache Button */}
+          {/* Flush Unused Files Button (Zero icons) */}
           <button
             onClick={handleFlushTrash}
             disabled={isFlushing}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-amber-500/10 border border-white/10 hover:border-amber-500/30 text-xs font-medium text-white/75 hover:text-amber-300 transition-colors"
+            className="px-3 py-1.5 rounded bg-white/5 hover:bg-amber-500/10 border border-white/10 hover:border-amber-500/30 text-xs font-bold uppercase tracking-wider text-white/75 hover:text-amber-300 transition-colors"
             title="Clean all orphaned image files from public folders and evict from GPU cache"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#FFB800]" />
-            <span>{isFlushing ? 'Cleaning...' : 'Flush Unused Files & Cache'}</span>
+            {isFlushing ? 'Cleaning...' : 'Flush Unused Files'}
           </button>
 
-          {/* 2. Rolling 5-Backup Restore Dropdown */}
+          {/* Rolling 5-Backup Restore Dropdown (Zero icons) */}
           <div className="relative">
             <button
               onClick={() => {
                 setIsBackupMenuOpen((prev) => !prev);
                 loadBackups();
               }}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-white/75 hover:text-white transition-colors"
+              className="px-3 py-1.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold uppercase tracking-wider text-white/75 hover:text-white transition-colors"
               title="Restore one of the last 5 saved states"
             >
-              <History className="w-3.5 h-3.5" />
-              <span>Backups ({backups.length})</span>
-              <ChevronDown className="w-3 h-3 text-white/50" />
+              Backups ({backups.length})
             </button>
 
             {isBackupMenuOpen && (
@@ -319,7 +241,7 @@ export const SetupAdmin: React.FC = () => {
                 </div>
                 {backups.length === 0 ? (
                   <div className="px-2 py-3 text-xs text-white/40 text-center">
-                    No previous backups yet. Backups are automatically created whenever you save.
+                    No backups yet. Backups are saved automatically on every save.
                   </div>
                 ) : (
                   <div className="space-y-1">
@@ -327,7 +249,7 @@ export const SetupAdmin: React.FC = () => {
                       <button
                         key={b.filename}
                         onClick={() => handleRestore(b)}
-                        className="w-full text-left p-2 rounded-lg hover:bg-white/10 flex items-center justify-between text-xs transition-colors group"
+                        className="w-full text-left p-2 rounded hover:bg-white/10 flex items-center justify-between text-xs transition-colors group"
                       >
                         <div className="truncate">
                           <div className="text-white font-medium truncate">{b.dateStr}</div>
@@ -344,24 +266,13 @@ export const SetupAdmin: React.FC = () => {
             )}
           </div>
 
-          {/* 3. Download site-data.json */}
-          <button
-            onClick={downloadDataJson}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-white/80 hover:text-white transition-colors"
-            title="Download site-data.json to upload onto cPanel, Hostinger, Netlify or any host"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Download site-data.json</span>
-          </button>
-
-          {/* 4. Save to Project Folder */}
+          {/* Save to Project Folder (Zero icons) */}
           <button
             onClick={handleSave}
             disabled={isSaving}
-            className="flex items-center gap-2 px-4 py-1.5 rounded-lg bg-[#E61E32] hover:bg-[#ff2b41] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(230,30,50,0.4)] disabled:opacity-50"
+            className="px-5 py-1.5 rounded bg-[#E61E32] hover:bg-[#ff2b41] text-white text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(230,30,50,0.4)] disabled:opacity-50"
           >
-            <Save className="w-3.5 h-3.5" />
-            <span>{isSaving ? 'Saving...' : 'Save to Project Folder'}</span>
+            {isSaving ? 'Saving...' : 'Save Changes'}
           </button>
         </div>
       </header>
@@ -370,78 +281,72 @@ export const SetupAdmin: React.FC = () => {
       {/* BODY WITH NAVIGATION TABS & CONTENT                                   */}
       {/* --------------------------------------------------------------------- */}
       <div className="flex-1 flex overflow-hidden">
-        {/* SIDEBAR TABS */}
-        <aside className="w-64 border-r border-white/10 bg-[#09090F] flex flex-col p-4 gap-1.5 flex-shrink-0">
+        {/* SIDEBAR TABS (Unnumbered, Zero Icons) */}
+        <aside className="w-60 border-r border-white/10 bg-[#09090F] flex flex-col p-4 gap-1 flex-shrink-0">
           <button
             onClick={() => setActiveTab('brand')}
-            className={`flex items-center gap-3 px-3.5 py-3 rounded-lg text-xs font-bold uppercase tracking-wider text-left transition-all ${
+            className={`px-3.5 py-3 rounded text-xs font-bold uppercase tracking-wider text-left transition-all ${
               activeTab === 'brand'
-                ? 'bg-[#E61E32]/15 text-[#E61E32] border border-[#E61E32]/30 shadow-sm'
-                : 'text-white/70 hover:bg-white/5 hover:text-white'
+                ? 'bg-[#E61E32]/15 text-[#E61E32] border border-[#E61E32]/30'
+                : 'text-white/60 hover:bg-white/5 hover:text-white'
             }`}
           >
-            <Palette className="w-4 h-4 flex-shrink-0" />
-            <span>1. Colors & Brand</span>
+            Colors & Brand
           </button>
 
           <button
             onClick={() => setActiveTab('sections')}
-            className={`flex items-center gap-3 px-3.5 py-3 rounded-lg text-xs font-bold uppercase tracking-wider text-left transition-all ${
+            className={`px-3.5 py-3 rounded text-xs font-bold uppercase tracking-wider text-left transition-all ${
               activeTab === 'sections'
-                ? 'bg-[#E61E32]/15 text-[#E61E32] border border-[#E61E32]/30 shadow-sm'
-                : 'text-white/70 hover:bg-white/5 hover:text-white'
+                ? 'bg-[#E61E32]/15 text-[#E61E32] border border-[#E61E32]/30'
+                : 'text-white/60 hover:bg-white/5 hover:text-white'
             }`}
           >
-            <FileText className="w-4 h-4 flex-shrink-0" />
-            <span>2. Page Copy & Text</span>
+            Page Text
           </button>
 
           <button
             onClick={() => setActiveTab('wheel')}
-            className={`flex items-center gap-3 px-3.5 py-3 rounded-lg text-xs font-bold uppercase tracking-wider text-left transition-all ${
+            className={`px-3.5 py-3 rounded text-xs font-bold uppercase tracking-wider text-left transition-all ${
               activeTab === 'wheel'
-                ? 'bg-[#E61E32]/15 text-[#E61E32] border border-[#E61E32]/30 shadow-sm'
-                : 'text-white/70 hover:bg-white/5 hover:text-white'
+                ? 'bg-[#E61E32]/15 text-[#E61E32] border border-[#E61E32]/30'
+                : 'text-white/60 hover:bg-white/5 hover:text-white'
             }`}
           >
-            <Disc3 className="w-4 h-4 flex-shrink-0" />
-            <span>3. 3D Wheel Slots</span>
+            Wheel Pictures
           </button>
 
           <button
             onClick={() => setActiveTab('streaming')}
-            className={`flex items-center gap-3 px-3.5 py-3 rounded-lg text-xs font-bold uppercase tracking-wider text-left transition-all ${
+            className={`px-3.5 py-3 rounded text-xs font-bold uppercase tracking-wider text-left transition-all ${
               activeTab === 'streaming'
-                ? 'bg-[#E61E32]/15 text-[#E61E32] border border-[#E61E32]/30 shadow-sm'
-                : 'text-white/70 hover:bg-white/5 hover:text-white'
+                ? 'bg-[#E61E32]/15 text-[#E61E32] border border-[#E61E32]/30'
+                : 'text-white/60 hover:bg-white/5 hover:text-white'
             }`}
           >
-            <Tv className="w-4 h-4 flex-shrink-0" />
-            <span>4. Now Streaming Works</span>
+            Streaming Works
           </button>
 
           <button
             onClick={() => setActiveTab('panels')}
-            className={`flex items-center gap-3 px-3.5 py-3 rounded-lg text-xs font-bold uppercase tracking-wider text-left transition-all ${
+            className={`px-3.5 py-3 rounded text-xs font-bold uppercase tracking-wider text-left transition-all ${
               activeTab === 'panels'
-                ? 'bg-[#E61E32]/15 text-[#E61E32] border border-[#E61E32]/30 shadow-sm'
-                : 'text-white/70 hover:bg-white/5 hover:text-white'
+                ? 'bg-[#E61E32]/15 text-[#E61E32] border border-[#E61E32]/30'
+                : 'text-white/60 hover:bg-white/5 hover:text-white'
             }`}
           >
-            <LayoutGrid className="w-4 h-4 flex-shrink-0" />
-            <span>5. Background Manga Wall</span>
+            Background Panels
           </button>
 
           <div className="mt-auto pt-4 border-t border-white/10 flex flex-col gap-2">
             <button
               onClick={resetToDefaults}
-              className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white/5 hover:bg-red-500/10 text-white/50 hover:text-red-400 border border-white/5 text-[11px] font-medium transition-colors"
+              className="px-3 py-2 rounded bg-white/5 hover:bg-red-500/10 text-white/50 hover:text-red-400 border border-white/5 text-[11px] font-bold uppercase tracking-wider transition-colors"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset All to Defaults</span>
+              Reset to Defaults
             </button>
-            <p className="text-[10px] text-white/40 text-center leading-relaxed">
-              Edits preview live in your browser and write directly to disk with rolling backups when you click Save.
+            <p className="text-[10px] text-white/40 text-center leading-relaxed font-sans">
+              Edits preview live in your browser and write directly to disk when you click Save.
             </p>
           </div>
         </aside>
@@ -457,7 +362,6 @@ export const SetupAdmin: React.FC = () => {
               data={data}
               updateData={updateData}
               availableAboutImages={availableImages.about}
-              dirHandle={connectedDirHandle}
             />
           )}
 
@@ -466,7 +370,6 @@ export const SetupAdmin: React.FC = () => {
               data={data}
               updateData={updateData}
               availableWheelImages={availableImages.wheel}
-              dirHandle={connectedDirHandle}
             />
           )}
 
@@ -475,7 +378,6 @@ export const SetupAdmin: React.FC = () => {
               data={data}
               updateData={updateData}
               availableStreamingImages={availableImages.nowstreaming}
-              dirHandle={connectedDirHandle}
             />
           )}
 
@@ -484,7 +386,6 @@ export const SetupAdmin: React.FC = () => {
               data={data}
               updateData={updateData}
               availablePanelImages={availableImages.panels}
-              dirHandle={connectedDirHandle}
             />
           )}
         </main>
@@ -515,15 +416,15 @@ const TabColorsAndBrand: React.FC<{
   return (
     <div className="space-y-8 animate-fadeIn">
       <div>
-        <h2 className="text-xl font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white">
+        <h2 className="text-2xl font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white">
           Color Theme & Brand Identity
         </h2>
-        <p className="text-xs text-white/60 mt-1">
+        <p className="text-xs text-white/60 mt-1 font-sans">
           Pick your brand colors or apply a preset. Changes immediately re-color the site and 3D shaders.
         </p>
       </div>
 
-      {/* ONE CLICK COLOR PRESETS */}
+      {/* ONE CLICK COLOR PRESETS (Zero Dots, Zero Emojis) */}
       <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5">
         <label className="block text-xs font-bold uppercase tracking-wider text-white/80 mb-3">
           One-Click Color Presets
@@ -542,50 +443,35 @@ const TabColorsAndBrand: React.FC<{
                     themeColors: preset.colors,
                   }));
                 }}
-                className={`p-3.5 rounded-lg border text-left flex items-center justify-between transition-all ${
+                className={`p-3.5 rounded border text-left flex items-center justify-between transition-all ${
                   isSelected
                     ? 'border-[#E61E32] bg-[#E61E32]/10 ring-1 ring-[#E61E32]'
                     : 'border-white/10 bg-white/5 hover:bg-white/10'
                 }`}
               >
-                <div>
-                  <div className="text-xs font-semibold text-white">{preset.name}</div>
-                  <div className="flex items-center gap-2 mt-2">
-                    <span
-                      className="w-4 h-4 rounded-full border border-black/40 shadow-sm"
-                      style={{ backgroundColor: preset.colors.primaryAccent }}
-                    />
-                    <span
-                      className="w-4 h-4 rounded-full border border-black/40 shadow-sm"
-                      style={{ backgroundColor: preset.colors.secondaryAccent }}
-                    />
-                    <span
-                      className="w-4 h-4 rounded-full border border-black/40 shadow-sm"
-                      style={{ backgroundColor: preset.colors.backgroundDark }}
-                    />
-                    <span
-                      className="w-4 h-4 rounded-full border border-black/40 shadow-sm"
-                      style={{ backgroundColor: preset.colors.wallTint }}
-                    />
-                  </div>
+                <div className="text-xs font-bold uppercase tracking-wider text-white">
+                  {preset.name}
                 </div>
-                {isSelected && <Check className="w-4 h-4 text-[#E61E32]" />}
+                {isSelected && (
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#E61E32]">
+                    Active
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* INDIVIDUAL COLOR PICKERS */}
+      {/* INDIVIDUAL COLOR PICKERS (No duplicate floating #hex labels) */}
       <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5">
         <label className="block text-xs font-bold uppercase tracking-wider text-white/80 mb-4">
           Custom Theme Colors
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div className="space-y-1.5">
-            <label className="text-xs text-white/70 font-medium flex items-center justify-between">
-              <span>Primary Accent (Lasers, Buttons, Rim Light)</span>
-              <span className="font-mono text-[11px] text-white/50">{colors.primaryAccent}</span>
+            <label className="text-xs text-white/70 font-semibold uppercase tracking-wider">
+              Primary Accent (Lasers, Buttons, Rim Light)
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -598,15 +484,14 @@ const TabColorsAndBrand: React.FC<{
                 type="text"
                 value={colors.primaryAccent}
                 onChange={(e) => setColor('primaryAccent', e.target.value)}
-                className="flex-1 bg-white/5 border border-white/10 rounded px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E61E32]"
+                className="flex-1 bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E61E32]"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs text-white/70 font-medium flex items-center justify-between">
-              <span>Secondary Accent (Brush Highlights & Hover)</span>
-              <span className="font-mono text-[11px] text-white/50">{colors.secondaryAccent}</span>
+            <label className="text-xs text-white/70 font-semibold uppercase tracking-wider">
+              Secondary Accent (Brush Highlights & Hover)
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -619,15 +504,14 @@ const TabColorsAndBrand: React.FC<{
                 type="text"
                 value={colors.secondaryAccent}
                 onChange={(e) => setColor('secondaryAccent', e.target.value)}
-                className="flex-1 bg-white/5 border border-white/10 rounded px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E61E32]"
+                className="flex-1 bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E61E32]"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs text-white/70 font-medium flex items-center justify-between">
-              <span>Website Background (Dark Obsidian)</span>
-              <span className="font-mono text-[11px] text-white/50">{colors.backgroundDark}</span>
+            <label className="text-xs text-white/70 font-semibold uppercase tracking-wider">
+              Website Background (Dark Obsidian)
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -640,15 +524,14 @@ const TabColorsAndBrand: React.FC<{
                 type="text"
                 value={colors.backgroundDark}
                 onChange={(e) => setColor('backgroundDark', e.target.value)}
-                className="flex-1 bg-white/5 border border-white/10 rounded px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E61E32]"
+                className="flex-1 bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E61E32]"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs text-white/70 font-medium flex items-center justify-between">
-              <span>Manga Wall Atmosphere Tint</span>
-              <span className="font-mono text-[11px] text-white/50">{colors.wallTint}</span>
+            <label className="text-xs text-white/70 font-semibold uppercase tracking-wider">
+              Manga Wall Atmosphere Tint
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -661,7 +544,7 @@ const TabColorsAndBrand: React.FC<{
                 type="text"
                 value={colors.wallTint}
                 onChange={(e) => setColor('wallTint', e.target.value)}
-                className="flex-1 bg-white/5 border border-white/10 rounded px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E61E32]"
+                className="flex-1 bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E61E32]"
               />
             </div>
           </div>
@@ -675,7 +558,9 @@ const TabColorsAndBrand: React.FC<{
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Studio Main Name</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
+              Studio Main Name
+            </label>
             <input
               type="text"
               value={data.brand.studioName}
@@ -685,12 +570,14 @@ const TabColorsAndBrand: React.FC<{
                   brand: { ...prev.brand, studioName: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Studio Suffix</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
+              Studio Suffix
+            </label>
             <input
               type="text"
               value={data.brand.studioSuffix}
@@ -700,12 +587,14 @@ const TabColorsAndBrand: React.FC<{
                   brand: { ...prev.brand, studioSuffix: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-[11px] text-white/60 mb-1">Preloader Loading Message</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
+              Preloader Loading Message
+            </label>
             <input
               type="text"
               value={data.brand.loadingMessage}
@@ -715,7 +604,7 @@ const TabColorsAndBrand: React.FC<{
                   brand: { ...prev.brand, loadingMessage: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
         </div>
@@ -728,7 +617,7 @@ const TabColorsAndBrand: React.FC<{
             Top Navbar Commission / Concept Credit
           </label>
           <label className="flex items-center gap-2 cursor-pointer text-xs text-white/70">
-            <span>Enabled</span>
+            <span className="uppercase font-semibold">Enabled</span>
             <input
               type="checkbox"
               checked={data.promoBanner.enabled}
@@ -746,7 +635,9 @@ const TabColorsAndBrand: React.FC<{
         {data.promoBanner.enabled && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
             <div>
-              <label className="block text-[11px] text-white/60 mb-1">Creator / Concept Text</label>
+              <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
+                Creator / Concept Text
+              </label>
               <input
                 type="text"
                 value={data.promoBanner.creatorText}
@@ -756,12 +647,14 @@ const TabColorsAndBrand: React.FC<{
                     promoBanner: { ...prev.promoBanner, creatorText: e.target.value },
                   }))
                 }
-                className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+                className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] text-white/60 mb-1">Call to Action Text</label>
+              <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
+                Call to Action Text
+              </label>
               <input
                 type="text"
                 value={data.promoBanner.ctaText}
@@ -771,12 +664,14 @@ const TabColorsAndBrand: React.FC<{
                     promoBanner: { ...prev.promoBanner, ctaText: e.target.value },
                   }))
                 }
-                className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+                className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] text-white/60 mb-1">Destination URL</label>
+              <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
+                Destination URL
+              </label>
               <input
                 type="text"
                 value={data.promoBanner.url}
@@ -786,7 +681,7 @@ const TabColorsAndBrand: React.FC<{
                     promoBanner: { ...prev.promoBanner, url: e.target.value },
                   }))
                 }
-                className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+                className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
               />
             </div>
           </div>
@@ -803,8 +698,7 @@ const TabPageSections: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
   availableAboutImages: string[];
-  dirHandle?: any;
-}> = ({ data, updateData, availableAboutImages, dirHandle }) => {
+}> = ({ data, updateData, availableAboutImages }) => {
   const [newCategory, setNewCategory] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -814,7 +708,7 @@ const TabPageSections: React.FC<{
     const oldUrl = data.aboutStudio.bannerImage;
     if (oldUrl) evictTextureFromCache(oldUrl);
 
-    const url = await uploadImageFile(file, 'about', dirHandle);
+    const url = await uploadImageFile(file, 'about');
     updateData((prev) => ({
       ...prev,
       aboutStudio: { ...prev.aboutStudio, bannerImage: url },
@@ -824,25 +718,23 @@ const TabPageSections: React.FC<{
   return (
     <div className="space-y-8 animate-fadeIn">
       <div>
-        <h2 className="text-xl font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white">
-          Page Sections & Editorial Copy
+        <h2 className="text-2xl font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white">
+          Page Text & Editorial Copy
         </h2>
-        <p className="text-xs text-white/60 mt-1">
+        <p className="text-xs text-white/60 mt-1 font-sans">
           Customize headlines, descriptions, button labels, and contact fields.
         </p>
       </div>
 
       {/* SECTION 1: HERO */}
       <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-white/10 pb-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#E61E32]">
-            Section 1 — Hero Opening
-          </h3>
-        </div>
+        <h3 className="text-xs font-bold uppercase tracking-wider text-[#E61E32] border-b border-white/10 pb-2">
+          Hero Opening
+        </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Headline</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Headline</label>
             <input
               type="text"
               value={data.heroSection.headline}
@@ -852,12 +744,12 @@ const TabPageSections: React.FC<{
                   heroSection: { ...prev.heroSection, headline: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Button Text</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Button Text</label>
             <input
               type="text"
               value={data.heroSection.ctaButtonText}
@@ -867,12 +759,12 @@ const TabPageSections: React.FC<{
                   heroSection: { ...prev.heroSection, ctaButtonText: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-[11px] text-white/60 mb-1">Hero Description</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Hero Description</label>
             <textarea
               rows={2}
               value={data.heroSection.description}
@@ -882,12 +774,14 @@ const TabPageSections: React.FC<{
                   heroSection: { ...prev.heroSection, description: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Showreel YouTube URL (Optional)</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
+              Showreel YouTube URL (Optional)
+            </label>
             <input
               type="text"
               placeholder="e.g. https://www.youtube.com/watch?v=..."
@@ -898,12 +792,14 @@ const TabPageSections: React.FC<{
                   navbar: { ...prev.navbar, showreelYoutubeUrl: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Direct MP4 Video Fallback</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
+              Direct MP4 Video Fallback
+            </label>
             <input
               type="text"
               value={data.navbar.showreelFallbackVideoUrl}
@@ -913,7 +809,7 @@ const TabPageSections: React.FC<{
                   navbar: { ...prev.navbar, showreelFallbackVideoUrl: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
         </div>
@@ -921,15 +817,13 @@ const TabPageSections: React.FC<{
 
       {/* SECTION 2: BIG SCREEN */}
       <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-white/10 pb-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#FFB800]">
-            Section 2 — Big Screen (3D Wheel Header)
-          </h3>
-        </div>
+        <h3 className="text-xs font-bold uppercase tracking-wider text-[#FFB800] border-b border-white/10 pb-2">
+          Big Screen Gallery Header
+        </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Headline</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Headline</label>
             <input
               type="text"
               value={data.bigScreenSection.headline}
@@ -939,12 +833,12 @@ const TabPageSections: React.FC<{
                   bigScreenSection: { ...prev.bigScreenSection, headline: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Brush Subtitle</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Brush Subtitle</label>
             <input
               type="text"
               value={data.bigScreenSection.brushSubtitle}
@@ -954,12 +848,12 @@ const TabPageSections: React.FC<{
                   bigScreenSection: { ...prev.bigScreenSection, brushSubtitle: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-[11px] text-white/60 mb-1">Description</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Description</label>
             <textarea
               rows={2}
               value={data.bigScreenSection.description}
@@ -969,7 +863,7 @@ const TabPageSections: React.FC<{
                   bigScreenSection: { ...prev.bigScreenSection, description: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
         </div>
@@ -977,15 +871,13 @@ const TabPageSections: React.FC<{
 
       {/* SECTION 4: CONTACT */}
       <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-white/10 pb-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#E61E32]">
-            Section 4 — Contact & Project Inquiries
-          </h3>
-        </div>
+        <h3 className="text-xs font-bold uppercase tracking-wider text-[#E61E32] border-b border-white/10 pb-2">
+          Contact & Inquiries
+        </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Section Headline</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Section Headline</label>
             <input
               type="text"
               value={data.contactSection.headline}
@@ -995,12 +887,12 @@ const TabPageSections: React.FC<{
                   contactSection: { ...prev.contactSection, headline: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Brush Subtitle</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Brush Subtitle</label>
             <input
               type="text"
               value={data.contactSection.brushSubtitle}
@@ -1010,12 +902,12 @@ const TabPageSections: React.FC<{
                   contactSection: { ...prev.contactSection, brushSubtitle: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Modal Popup Title</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Modal Popup Title</label>
             <input
               type="text"
               value={data.contactSection.modalTitle}
@@ -1025,12 +917,12 @@ const TabPageSections: React.FC<{
                   contactSection: { ...prev.contactSection, modalTitle: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Modal Popup Subtitle</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Modal Popup Subtitle</label>
             <input
               type="text"
               value={data.contactSection.modalSubtitle}
@@ -1040,13 +932,14 @@ const TabPageSections: React.FC<{
                   contactSection: { ...prev.contactSection, modalSubtitle: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
-          {/* Project Types Dropdown List */}
           <div className="sm:col-span-2 space-y-2">
-            <label className="block text-[11px] text-white/60">Dropdown Project Categories</label>
+            <label className="block text-[11px] text-white/60 uppercase font-semibold">
+              Dropdown Project Categories
+            </label>
             <div className="flex flex-wrap gap-2">
               {data.contactSection.projectCategories.map((cat, idx) => (
                 <div
@@ -1060,13 +953,11 @@ const TabPageSections: React.FC<{
                         ...prev,
                         contactSection: {
                           ...prev.contactSection,
-                          projectCategories: prev.contactSection.projectCategories.filter(
-                            (_, i) => i !== idx
-                          ),
+                          projectCategories: prev.contactSection.projectCategories.filter((_, i) => i !== idx),
                         },
                       }));
                     }}
-                    className="hover:text-red-400"
+                    className="hover:text-red-400 font-bold ml-1"
                   >
                     ×
                   </button>
@@ -1093,7 +984,7 @@ const TabPageSections: React.FC<{
                     setNewCategory('');
                   }
                 }}
-                className="bg-white/5 border border-white/10 rounded px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#E61E32] flex-1 max-w-xs"
+                className="bg-[#101018] border border-white/10 rounded px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#E61E32] flex-1 max-w-xs"
               />
               <button
                 onClick={() => {
@@ -1107,9 +998,9 @@ const TabPageSections: React.FC<{
                   }));
                   setNewCategory('');
                 }}
-                className="px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded text-xs font-semibold text-white transition-colors"
+                className="px-3.5 py-1.5 bg-white/10 hover:bg-white/20 rounded text-xs font-bold uppercase tracking-wider text-white transition-colors"
               >
-                Add Category
+                Add
               </button>
             </div>
           </div>
@@ -1118,15 +1009,13 @@ const TabPageSections: React.FC<{
 
       {/* ABOUT US MODAL */}
       <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-white/10 pb-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#E61E32]">
-            About Us Popup Overview
-          </h3>
-        </div>
+        <h3 className="text-xs font-bold uppercase tracking-wider text-[#E61E32] border-b border-white/10 pb-2">
+          About Us Popup Overview
+        </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2 flex items-center gap-4">
-            <div className="w-28 h-20 rounded-lg overflow-hidden border border-white/15 bg-black/40 flex-shrink-0 relative">
+            <div className="w-28 h-20 rounded overflow-hidden border border-white/15 bg-black/40 flex-shrink-0 relative">
               <img
                 src={data.aboutStudio.bannerImage}
                 alt="Banner"
@@ -1134,7 +1023,9 @@ const TabPageSections: React.FC<{
               />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-[11px] text-white/60">Banner Image (public/about/)</label>
+              <label className="block text-[11px] text-white/60 uppercase font-semibold">
+                Banner Image
+              </label>
               <div className="flex items-center gap-2">
                 <input
                   type="file"
@@ -1145,10 +1036,9 @@ const TabPageSections: React.FC<{
                 />
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition-colors"
+                  className="px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-bold uppercase tracking-wider text-white transition-colors"
                 >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Upload New Banner</span>
+                  Upload New Banner
                 </button>
                 {availableAboutImages.length > 0 && (
                   <select
@@ -1161,7 +1051,7 @@ const TabPageSections: React.FC<{
                         aboutStudio: { ...prev.aboutStudio, bannerImage: e.target.value + `?v=${Date.now()}` },
                       }));
                     }}
-                    className="bg-white/5 border border-white/10 rounded px-2.5 py-1.5 text-xs text-white"
+                    className="bg-[#101018] border border-white/10 rounded px-2.5 py-1.5 text-xs text-white"
                   >
                     {availableAboutImages.map((img) => (
                       <option key={img} value={img} className="bg-[#0B0B12]">
@@ -1175,7 +1065,7 @@ const TabPageSections: React.FC<{
           </div>
 
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Headline</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Headline</label>
             <input
               type="text"
               value={data.aboutStudio.title}
@@ -1185,12 +1075,12 @@ const TabPageSections: React.FC<{
                   aboutStudio: { ...prev.aboutStudio, title: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] text-white/60 mb-1">Brush Subtitle</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Brush Subtitle</label>
             <input
               type="text"
               value={data.aboutStudio.brushSubtitle}
@@ -1200,12 +1090,12 @@ const TabPageSections: React.FC<{
                   aboutStudio: { ...prev.aboutStudio, brushSubtitle: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-[11px] text-white/60 mb-1">Studio Story</label>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Studio Story</label>
             <textarea
               rows={3}
               value={data.aboutStudio.story}
@@ -1215,18 +1105,17 @@ const TabPageSections: React.FC<{
                   aboutStudio: { ...prev.aboutStudio, story: e.target.value },
                 }))
               }
-              className="w-full bg-white/5 border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
           </div>
 
-          {/* Department Cards */}
           <div className="sm:col-span-2 space-y-3 pt-2">
             <label className="block text-xs font-bold uppercase tracking-wider text-white/80">
               Department Capabilities
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {data.aboutStudio.whatWeBuild.map((item, idx) => (
-                <div key={idx} className="p-3 bg-white/5 border border-white/10 rounded-lg space-y-2">
+                <div key={idx} className="p-3 bg-white/[0.03] border border-white/10 rounded space-y-2">
                   <input
                     type="text"
                     value={item.title}
@@ -1238,7 +1127,7 @@ const TabPageSections: React.FC<{
                         aboutStudio: { ...prev.aboutStudio, whatWeBuild: updated },
                       }));
                     }}
-                    className="w-full bg-transparent border-b border-white/15 pb-1 text-xs font-bold text-white focus:outline-none focus:border-[#E61E32]"
+                    className="w-full bg-transparent border-b border-white/15 pb-1 text-xs font-bold uppercase tracking-wider text-white focus:outline-none focus:border-[#E61E32]"
                   />
                   <textarea
                     rows={3}
@@ -1264,14 +1153,13 @@ const TabPageSections: React.FC<{
 };
 
 // -----------------------------------------------------------------------------
-// TAB 3 — 3D WHEEL SLOTS
+// TAB 3 — 3D WHEEL PICTURES
 // -----------------------------------------------------------------------------
 const TabWheelSlots: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
   availableWheelImages: string[];
-  dirHandle?: any;
-}> = ({ data, updateData, availableWheelImages, dirHandle }) => {
+}> = ({ data, updateData, availableWheelImages }) => {
   const wheelItems = data.bigScreenSection.wheelItems;
 
   const moveSlot = (from: number, to: number) => {
@@ -1323,19 +1211,18 @@ const TabWheelSlots: React.FC<{
     <div className="space-y-6 animate-fadeIn">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white">
-            3D Wheel Artwork Slots
+          <h2 className="text-2xl font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white">
+            3D Wheel Pictures
           </h2>
-          <p className="text-xs text-white/60 mt-1">
+          <p className="text-xs text-white/60 mt-1 font-sans">
             Manage every image card on the Section 2 3D Orbit Wheel ({wheelItems.length} slots active).
           </p>
         </div>
         <button
           onClick={addSlot}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E61E32] hover:bg-[#ff2b41] text-xs font-bold uppercase tracking-wider text-white transition-all shadow-md"
+          className="px-3.5 py-1.5 rounded bg-[#E61E32] hover:bg-[#ff2b41] text-xs font-bold uppercase tracking-wider text-white transition-all shadow-md"
         >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Add New Slot</span>
+          + Add New Slot
         </button>
       </div>
 
@@ -1360,7 +1247,6 @@ const TabWheelSlots: React.FC<{
               }));
             }}
             availableImages={availableWheelImages}
-            dirHandle={dirHandle}
           />
         ))}
       </div>
@@ -1376,27 +1262,26 @@ const WheelSlotCard: React.FC<{
   onRemove: () => void;
   onChange: (updated: WheelItemConfig) => void;
   availableImages: string[];
-  dirHandle?: any;
-}> = ({ item, index, total, onMove, onRemove, onChange, availableImages, dirHandle }) => {
+}> = ({ item, index, total, onMove, onRemove, onChange, availableImages }) => {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await uploadImageFile(file, 'wheel', dirHandle);
+    const url = await uploadImageFile(file, 'wheel');
     onChange({ ...item, image: url });
   };
 
   return (
     <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-4 flex gap-4 transition-all hover:border-white/20">
       <div className="w-24 flex flex-col gap-2 flex-shrink-0">
-        <div className="w-24 h-32 rounded-lg bg-black/60 border border-white/10 overflow-hidden relative group">
+        <div className="w-24 h-32 rounded bg-black/60 border border-white/10 overflow-hidden relative">
           <img
             src={item.image}
             alt={item.title}
             className="w-full h-full object-cover"
           />
-          <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-white bg-black/70 backdrop-blur-sm">
+          <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-white bg-black/70">
             #{index + 1}
           </span>
         </div>
@@ -1410,9 +1295,9 @@ const WheelSlotCard: React.FC<{
         />
         <button
           onClick={() => fileRef.current?.click()}
-          className="w-full py-1 rounded bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-white/80 hover:text-white transition-colors text-center"
+          className="w-full py-1 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold uppercase tracking-wider text-white/80 hover:text-white transition-colors text-center"
         >
-          Upload Image
+          Upload
         </button>
       </div>
 
@@ -1423,57 +1308,57 @@ const WheelSlotCard: React.FC<{
             value={item.title}
             onChange={(e) => onChange({ ...item, title: e.target.value })}
             placeholder="Artwork title..."
-            className="bg-transparent border-b border-white/15 pb-0.5 text-xs font-bold text-white focus:outline-none focus:border-[#E61E32] flex-1"
+            className="bg-transparent border-b border-white/15 pb-0.5 text-xs font-bold uppercase tracking-wider text-white focus:outline-none focus:border-[#E61E32] flex-1"
           />
 
           <div className="flex items-center gap-1">
             <button
               onClick={() => onMove(index, index - 1)}
               disabled={index === 0}
-              className="p-1 rounded hover:bg-white/10 disabled:opacity-30 text-white/70 hover:text-white"
+              className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 disabled:opacity-20 text-xs font-bold text-white"
               title="Move slot earlier"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
+              ←
             </button>
             <button
               onClick={() => onMove(index, index + 1)}
               disabled={index === total - 1}
-              className="p-1 rounded hover:bg-white/10 disabled:opacity-30 text-white/70 hover:text-white"
+              className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 disabled:opacity-20 text-xs font-bold text-white"
               title="Move slot later"
             >
-              <ChevronRight className="w-3.5 h-3.5" />
+              →
             </button>
             <button
               onClick={onRemove}
-              className="p-1 rounded hover:bg-red-500/20 text-white/50 hover:text-red-400"
+              className="px-2 py-0.5 rounded bg-red-500/10 hover:bg-red-500/20 text-xs font-bold text-red-400"
               title="Remove slot"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              ×
             </button>
           </div>
         </div>
 
         <div>
-          <label className="block text-[10px] text-white/50 mb-0.5">Description</label>
+          <label className="block text-[10px] text-white/50 mb-0.5 uppercase font-semibold">Description</label>
           <textarea
             rows={2}
             value={item.description}
             onChange={(e) => onChange({ ...item, description: e.target.value })}
             placeholder="Popup description..."
-            className="w-full bg-white/5 border border-white/10 rounded px-2.5 py-1.5 text-[11px] text-white/80 focus:outline-none focus:border-[#E61E32] leading-tight"
+            className="w-full bg-[#101018] border border-white/10 rounded px-2.5 py-1.5 text-[11px] text-white/80 focus:outline-none focus:border-[#E61E32] leading-tight"
           />
         </div>
 
         <div className="flex items-center justify-between gap-3 pt-1">
           {availableImages.length > 0 && (
             <div className="flex-1">
-              <label className="block text-[10px] text-white/50 mb-0.5">Select Existing</label>
+              <label className="block text-[10px] text-white/50 mb-0.5 uppercase font-semibold">Select Existing</label>
               <select
                 value={item.image.split('?')[0]}
                 onChange={(e) => {
                   onChange({ ...item, image: e.target.value + `?v=${Date.now()}` });
                 }}
-                className="w-full bg-white/5 border border-white/10 rounded px-2 py-1 text-[10px] text-white/80"
+                className="w-full bg-[#101018] border border-white/10 rounded px-2 py-1 text-[10px] text-white/80"
               >
                 {availableImages.map((img) => (
                   <option key={img} value={img} className="bg-[#0B0B12]">
@@ -1485,16 +1370,13 @@ const WheelSlotCard: React.FC<{
           )}
 
           <div>
-            <label className="block text-[10px] text-white/50 mb-0.5">Card Accent</label>
-            <div className="flex items-center gap-1.5">
-              <input
-                type="color"
-                value={item.accentColor || '#E61E32'}
-                onChange={(e) => onChange({ ...item, accentColor: e.target.value })}
-                className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer p-0"
-              />
-              <span className="font-mono text-[10px] text-white/50">{item.accentColor}</span>
-            </div>
+            <label className="block text-[10px] text-white/50 mb-0.5 uppercase font-semibold">Accent</label>
+            <input
+              type="color"
+              value={item.accentColor || '#E61E32'}
+              onChange={(e) => onChange({ ...item, accentColor: e.target.value })}
+              className="w-7 h-7 rounded border border-white/20 bg-transparent cursor-pointer p-0"
+            />
           </div>
         </div>
       </div>
@@ -1503,14 +1385,13 @@ const WheelSlotCard: React.FC<{
 };
 
 // -----------------------------------------------------------------------------
-// TAB 4 — NOW STREAMING WORKS
+// TAB 4 — STREAMING WORKS
 // -----------------------------------------------------------------------------
 const TabStreamingSeries: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
   availableStreamingImages: string[];
-  dirHandle?: any;
-}> = ({ data, updateData, availableStreamingImages, dirHandle }) => {
+}> = ({ data, updateData, availableStreamingImages }) => {
   const seriesList = data.streamingSection.series;
 
   const moveSeries = (from: number, to: number) => {
@@ -1570,19 +1451,18 @@ const TabStreamingSeries: React.FC<{
     <div className="space-y-6 animate-fadeIn">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white">
-            Now Streaming Works & Series
+          <h2 className="text-2xl font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white">
+            Streaming Works
           </h2>
-          <p className="text-xs text-white/60 mt-1">
+          <p className="text-xs text-white/60 mt-1 font-sans">
             Manage your studio works, video trailers, story pitches, and poster images ({seriesList.length} total).
           </p>
         </div>
         <button
           onClick={addSeries}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E61E32] hover:bg-[#ff2b41] text-xs font-bold uppercase tracking-wider text-white transition-all shadow-md"
+          className="px-3.5 py-1.5 rounded bg-[#E61E32] hover:bg-[#ff2b41] text-xs font-bold uppercase tracking-wider text-white transition-all shadow-md"
         >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Add New Series</span>
+          + Add New Series
         </button>
       </div>
 
@@ -1607,7 +1487,6 @@ const TabStreamingSeries: React.FC<{
               }));
             }}
             availableImages={availableStreamingImages}
-            dirHandle={dirHandle}
           />
         ))}
       </div>
@@ -1623,21 +1502,20 @@ const StreamingSeriesCard: React.FC<{
   onRemove: () => void;
   onChange: (updated: SeriesConfig) => void;
   availableImages: string[];
-  dirHandle?: any;
-}> = ({ series, index, total, onMove, onRemove, onChange, availableImages, dirHandle }) => {
+}> = ({ series, index, total, onMove, onRemove, onChange, availableImages }) => {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await uploadImageFile(file, 'nowstreaming', dirHandle);
+    const url = await uploadImageFile(file, 'nowstreaming');
     onChange({ ...series, previewImage: url });
   };
 
   return (
     <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5 flex flex-col sm:flex-row gap-5 transition-all hover:border-white/20">
       <div className="w-full sm:w-40 flex flex-col gap-2 flex-shrink-0">
-        <div className="w-full h-36 rounded-lg bg-black/60 border border-white/10 overflow-hidden relative">
+        <div className="w-full h-36 rounded bg-black/60 border border-white/10 overflow-hidden relative">
           <img
             src={series.previewImage}
             alt={series.title}
@@ -1658,7 +1536,7 @@ const StreamingSeriesCard: React.FC<{
         />
         <button
           onClick={() => fileRef.current?.click()}
-          className="w-full py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-semibold text-white/80 hover:text-white transition-colors text-center"
+          className="w-full py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-bold uppercase tracking-wider text-white/80 hover:text-white transition-colors text-center"
         >
           Upload Poster
         </button>
@@ -1667,7 +1545,7 @@ const StreamingSeriesCard: React.FC<{
           <select
             value={series.previewImage.split('?')[0]}
             onChange={(e) => onChange({ ...series, previewImage: e.target.value + `?v=${Date.now()}` })}
-            className="w-full bg-white/5 border border-white/10 rounded px-2 py-1 text-[11px] text-white/80"
+            className="w-full bg-[#101018] border border-white/10 rounded px-2 py-1 text-[11px] text-white/80"
           >
             {availableImages.map((img) => (
               <option key={img} value={img} className="bg-[#0B0B12]">
@@ -1685,125 +1563,122 @@ const StreamingSeriesCard: React.FC<{
             value={series.title}
             onChange={(e) => onChange({ ...series, title: e.target.value })}
             placeholder="Series Title"
-            className="bg-transparent border-b border-white/20 pb-0.5 text-sm font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white focus:outline-none focus:border-[#E61E32] flex-1"
+            className="bg-transparent border-b border-white/20 pb-0.5 text-base font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white focus:outline-none focus:border-[#E61E32] flex-1"
           />
 
           <div className="flex items-center gap-1">
             <button
               onClick={() => onMove(index, index - 1)}
               disabled={index === 0}
-              className="p-1 rounded hover:bg-white/10 disabled:opacity-30 text-white/70 hover:text-white"
+              className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 disabled:opacity-20 text-xs font-bold text-white"
               title="Move Up"
             >
-              <ArrowUp className="w-3.5 h-3.5" />
+              ↑
             </button>
             <button
               onClick={() => onMove(index, index + 1)}
               disabled={index === total - 1}
-              className="p-1 rounded hover:bg-white/10 disabled:opacity-30 text-white/70 hover:text-white"
+              className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 disabled:opacity-20 text-xs font-bold text-white"
               title="Move Down"
             >
-              <ArrowDown className="w-3.5 h-3.5" />
+              ↓
             </button>
             <button
               onClick={onRemove}
-              className="p-1 rounded hover:bg-red-500/20 text-white/50 hover:text-red-400"
+              className="px-2 py-0.5 rounded bg-red-500/10 hover:bg-red-500/20 text-xs font-bold text-red-400"
               title="Remove Series"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              ×
             </button>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[10px] text-white/50 mb-0.5">Format</label>
+            <label className="block text-[10px] text-white/50 mb-0.5 uppercase font-semibold">Format</label>
             <input
               type="text"
               value={series.category}
               onChange={(e) => onChange({ ...series, category: e.target.value })}
               placeholder="TV Series, Film..."
-              className="w-full bg-white/5 border border-white/10 rounded px-2.5 py-1 text-xs text-white"
+              className="w-full bg-[#101018] border border-white/10 rounded px-2.5 py-1 text-xs text-white"
             />
           </div>
 
           <div>
-            <label className="block text-[10px] text-white/50 mb-0.5">Length / Episodes</label>
+            <label className="block text-[10px] text-white/50 mb-0.5 uppercase font-semibold">Length / Episodes</label>
             <input
               type="text"
               value={series.episodesOrLength}
               onChange={(e) => onChange({ ...series, episodesOrLength: e.target.value })}
               placeholder="24 Episodes, 118 Min..."
-              className="w-full bg-white/5 border border-white/10 rounded px-2.5 py-1 text-xs text-white"
+              className="w-full bg-[#101018] border border-white/10 rounded px-2.5 py-1 text-xs text-white"
             />
           </div>
 
           <div>
-            <label className="block text-[10px] text-white/50 mb-0.5">Series Mood Color</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="color"
-                value={series.color || '#E61E32'}
-                onChange={(e) => onChange({ ...series, color: e.target.value })}
-                className="w-7 h-7 rounded border border-white/20 bg-transparent cursor-pointer p-0"
-              />
-              <span className="font-mono text-xs text-white/60">{series.color}</span>
-            </div>
+            <label className="block text-[10px] text-white/50 mb-0.5 uppercase font-semibold">Series Color</label>
+            <input
+              type="color"
+              value={series.color || '#E61E32'}
+              onChange={(e) => onChange({ ...series, color: e.target.value })}
+              className="w-8 h-8 rounded border border-white/20 bg-transparent cursor-pointer p-0"
+            />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[10px] text-white/50 mb-0.5">Director / Lead</label>
+            <label className="block text-[10px] text-white/50 mb-0.5 uppercase font-semibold">Director / Lead</label>
             <input
               type="text"
               value={series.director}
               onChange={(e) => onChange({ ...series, director: e.target.value })}
-              className="w-full bg-white/5 border border-white/10 rounded px-2.5 py-1 text-xs text-white"
+              className="w-full bg-[#101018] border border-white/10 rounded px-2.5 py-1 text-xs text-white"
             />
           </div>
 
           <div>
-            <label className="block text-[10px] text-white/50 mb-0.5">Partner / Studio Credit</label>
+            <label className="block text-[10px] text-white/50 mb-0.5 uppercase font-semibold">Partner / Studio Credit</label>
             <input
               type="text"
               value={series.partnerOrCredit || ''}
               onChange={(e) => onChange({ ...series, partnerOrCredit: e.target.value })}
               placeholder="Co-Produced with..."
-              className="w-full bg-white/5 border border-white/10 rounded px-2.5 py-1 text-xs text-white"
+              className="w-full bg-[#101018] border border-white/10 rounded px-2.5 py-1 text-xs text-white"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-[10px] text-white/50 mb-0.5">1-Sentence Story Summary</label>
+          <label className="block text-[10px] text-white/50 mb-0.5 uppercase font-semibold">1-Sentence Story Summary</label>
           <textarea
             rows={2}
             value={series.synopsis}
             onChange={(e) => onChange({ ...series, synopsis: e.target.value })}
-            className="w-full bg-white/5 border border-white/10 rounded px-2.5 py-1.5 text-xs text-white"
+            className="w-full bg-[#101018] border border-white/10 rounded px-2.5 py-1.5 text-xs text-white"
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[10px] text-white/50 mb-0.5">YouTube Trailer Link (Optional)</label>
+            <label className="block text-[10px] text-white/50 mb-0.5 uppercase font-semibold">YouTube Trailer Link (Optional)</label>
             <input
               type="text"
               value={series.trailerYoutubeUrl || ''}
               onChange={(e) => onChange({ ...series, trailerYoutubeUrl: e.target.value })}
               placeholder="https://www.youtube.com/watch?v=..."
-              className="w-full bg-white/5 border border-white/10 rounded px-2.5 py-1 text-xs text-white"
+              className="w-full bg-[#101018] border border-white/10 rounded px-2.5 py-1 text-xs text-white"
             />
           </div>
 
           <div>
-            <label className="block text-[10px] text-white/50 mb-0.5">Fallback MP4 Video URL</label>
+            <label className="block text-[10px] text-white/50 mb-0.5 uppercase font-semibold">Fallback MP4 Video URL</label>
             <input
               type="text"
               value={series.trailerFallbackVideoUrl}
               onChange={(e) => onChange({ ...series, trailerFallbackVideoUrl: e.target.value })}
-              className="w-full bg-white/5 border border-white/10 rounded px-2.5 py-1 text-xs text-white"
+              className="w-full bg-[#101018] border border-white/10 rounded px-2.5 py-1 text-xs text-white"
             />
           </div>
         </div>
@@ -1813,14 +1688,13 @@ const StreamingSeriesCard: React.FC<{
 };
 
 // -----------------------------------------------------------------------------
-// TAB 5 — BACKGROUND MANGA WALL SLOTS
+// TAB 5 — BACKGROUND PANELS
 // -----------------------------------------------------------------------------
 const TabMangaPanels: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
   availablePanelImages: string[];
-  dirHandle?: any;
-}> = ({ data, updateData, availablePanelImages, dirHandle }) => {
+}> = ({ data, updateData, availablePanelImages }) => {
   const panels = data.backgroundWall.panels;
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -1849,7 +1723,7 @@ const TabMangaPanels: React.FC<{
   const handleUploadPanel = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await uploadImageFile(file, 'panels', dirHandle);
+    const url = await uploadImageFile(file, 'panels');
     updateData((prev) => ({
       ...prev,
       backgroundWall: { panels: [...prev.backgroundWall.panels, url] },
@@ -1860,10 +1734,10 @@ const TabMangaPanels: React.FC<{
     <div className="space-y-6 animate-fadeIn">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white">
-            Background Manga Wall Panels
+          <h2 className="text-2xl font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white">
+            Background Panels
           </h2>
-          <p className="text-xs text-white/60 mt-1">
+          <p className="text-xs text-white/60 mt-1 font-sans">
             Manage the interlocking comic panels projected onto the 3D background wall ({panels.length} panels in rotation).
           </p>
         </div>
@@ -1877,10 +1751,9 @@ const TabMangaPanels: React.FC<{
           />
           <button
             onClick={() => fileRef.current?.click()}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E61E32] hover:bg-[#ff2b41] text-xs font-bold uppercase tracking-wider text-white transition-all shadow-md"
+            className="px-3.5 py-1.5 rounded bg-[#E61E32] hover:bg-[#ff2b41] text-xs font-bold uppercase tracking-wider text-white transition-all shadow-md"
           >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Upload New Panel</span>
+            + Upload New Panel
           </button>
         </div>
       </div>
@@ -1913,26 +1786,26 @@ const TabMangaPanels: React.FC<{
                   <button
                     onClick={() => movePanel(idx, idx - 1)}
                     disabled={idx === 0}
-                    className="p-1 rounded hover:bg-white/10 disabled:opacity-20 text-white/60 hover:text-white"
+                    className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 disabled:opacity-20 text-xs font-bold text-white"
                     title="Move Left"
                   >
-                    <ChevronLeft className="w-3 h-3" />
+                    ←
                   </button>
                   <button
                     onClick={() => movePanel(idx, idx + 1)}
                     disabled={idx === panels.length - 1}
-                    className="p-1 rounded hover:bg-white/10 disabled:opacity-20 text-white/60 hover:text-white"
+                    className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 disabled:opacity-20 text-xs font-bold text-white"
                     title="Move Right"
                   >
-                    <ChevronRight className="w-3 h-3" />
+                    →
                   </button>
                 </div>
                 <button
                   onClick={() => removePanel(idx)}
-                  className="p-1 rounded hover:bg-red-500/20 text-white/40 hover:text-red-400"
+                  className="px-2 py-0.5 rounded bg-red-500/10 hover:bg-red-500/20 text-xs font-bold text-red-400"
                   title="Remove Panel"
                 >
-                  <Trash2 className="w-3 h-3" />
+                  ×
                 </button>
               </div>
             </div>

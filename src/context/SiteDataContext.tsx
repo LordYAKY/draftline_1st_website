@@ -211,9 +211,17 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [connectedDirHandle, setConnectedDirHandle] = useState<any | null>(null);
   const [connectedFolderName, setConnectedFolderName] = useState<string | null>(null);
 
-  // Check URL hash for #setup or #admin
+  // Check URL hash for #setup or #admin ONLY on localhost (.bat launch)
   useEffect(() => {
     const checkHash = () => {
+      const isLocalhost =
+        typeof window !== 'undefined' &&
+        (window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1');
+      if (!isLocalhost) {
+        setIsSetupOpen(false);
+        return;
+      }
       const hash = window.location.hash.toLowerCase();
       setIsSetupOpen(hash === '#setup' || hash === '#admin');
     };

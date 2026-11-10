@@ -18,10 +18,16 @@ import { SetupAdmin } from './components/SetupAdmin';
 gsap.registerPlugin(ScrollTrigger);
 
 export function App() {
+  const isLocalhost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1');
+
   return (
     <SiteDataProvider>
       <AppContent />
-      <SetupAdmin />
+      {/* Setup Admin is 100% locked to localhost .bat launch only — never accessible on Netlify */}
+      {isLocalhost && <SetupAdmin />}
     </SiteDataProvider>
   );
 }
@@ -124,6 +130,9 @@ function AppContent() {
         />
       </Suspense>
 
+      {/* Full-Screen Subtle Dark Radial Vignette Overlay Between 3D Canvas and UI */}
+      <div className="pointer-events-none fixed inset-0 z-[2] bg-[radial-gradient(circle_at_center,rgba(5,5,8,0.35)_0%,rgba(5,5,8,0.78)_100%)]" />
+
       {/* ========================================================================= */}
       {/* 2. ISOLATED SOLID BLACK PRELOADER (100% Solid Opaque -> 0.7s GSAP Burst)   */}
       {/* ========================================================================= */}
@@ -138,7 +147,7 @@ function AppContent() {
       {/* 3. FOREGROUND EDITORIAL CONTENT (Revealed cleanly during burn wave)       */}
       {/* ========================================================================= */}
       <div
-        className="transition-opacity duration-300 landscape-cinema-content"
+        className="transition-opacity duration-300 landscape-cinema-content relative z-10"
         style={{
           opacity: isBurnStarted ? 1 : 0,
           pointerEvents: isExploded ? 'auto' : 'none',
@@ -211,15 +220,6 @@ function AppContent() {
               isBurning={true}
               onClick={() => setIsAboutOpen(true)}
             />
-
-            {/* Quick discreet link to #setup for convenient access */}
-            <a
-              href="#setup"
-              className="text-[10px] font-mono tracking-widest text-white/30 hover:text-white/80 transition-colors px-1 py-0.5"
-              title="Open Visual Site Setup Administrator"
-            >
-              #SETUP
-            </a>
           </nav>
         </header>
 

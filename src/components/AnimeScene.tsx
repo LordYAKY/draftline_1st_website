@@ -230,8 +230,12 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
       ctx.rect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
       ctx.clip();
 
-      // Subtle screentone overlay
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+      // Deep obsidian atmospheric darkening pass (rich, moody, low-glare vibrancy)
+      ctx.fillStyle = 'rgba(6, 5, 10, 0.58)';
+      ctx.fillRect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
+
+      // Subtle comic halftone screen-tone overlay
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
       const dotSpacing = 16;
       for (let dx = slot.x * scale; dx < (slot.x + slot.w) * scale; dx += dotSpacing * scale) {
         for (let dy = slot.y * scale; dy < (slot.y + slot.h) * scale; dy += dotSpacing * scale) {
@@ -241,24 +245,24 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
         }
       }
 
-      // Soft inner vignette
+      // Dark inner panel vignette
       const vigGrad = ctx.createRadialGradient(
-        slot.x + slot.w / 2,
-        slot.y + slot.h / 2,
-        Math.min(slot.w, slot.h) * 0.28,
-        slot.x + slot.w / 2,
-        slot.y + slot.h / 2,
-        Math.max(slot.w, slot.h) * 0.72
+        (slot.x + slot.w / 2) * scale,
+        (slot.y + slot.h / 2) * scale,
+        Math.min(slot.w, slot.h) * scale * 0.22,
+        (slot.x + slot.w / 2) * scale,
+        (slot.y + slot.h / 2) * scale,
+        Math.max(slot.w, slot.h) * scale * 0.75
       );
       vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vigGrad.addColorStop(1, 'rgba(7, 7, 11, 0.55)');
+      vigGrad.addColorStop(1, 'rgba(6, 5, 10, 0.72)');
       ctx.fillStyle = vigGrad;
-      ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
+      ctx.fillRect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
       ctx.restore();
 
-      // Crisp 4px inner border
-      ctx.strokeStyle = '#1A1A24';
-      ctx.lineWidth = 4;
+      // Crisp inner border
+      ctx.strokeStyle = '#121218';
+      ctx.lineWidth = 4 * scale;
       ctx.strokeRect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
     };
 
@@ -379,8 +383,9 @@ function FlatMangaBackground({
     texture.offset.x += step;
     texture.offset.y += step * 0.65;
 
-    // Atmospheric dark manga wall with high contrast (never blinding neon or cyan)
-    const target = new THREE.Color(tintColor || "#8A0814");
+    // Atmospheric dark manga wall with deep rich tone (never blinding or harsh)
+    const baseColor = new THREE.Color(tintColor || '#8A0814');
+    const target = baseColor.clone().multiplyScalar(0.42);
     currentWallColor.current.lerp(target, lerpAlpha);
     if (materialRef.current) {
       materialRef.current.color.copy(currentWallColor.current);
