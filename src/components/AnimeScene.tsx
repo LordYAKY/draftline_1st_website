@@ -58,7 +58,7 @@ function useCelGradient(isMangaMode: boolean = false) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Interlocking Multi-Ratio Manga Bento Grid Texture (2048x2048 Seamless Tile)
+// 2. Dynamic Interlocking Multi-Ratio Manga Bento Grid (Supports 8 to 60+ Panels)
 // ---------------------------------------------------------------------------
 interface PanelSlot {
   x: number;
@@ -68,29 +68,113 @@ interface PanelSlot {
   type: 'portrait' | 'landscape' | 'medium';
 }
 
-const MANGA_BENTO_SLOTS: PanelSlot[] = [
-  // Row 1 (Y: 16 to 496, height: 480)
-  { x: 16, y: 16, w: 480, h: 480, type: 'medium' },
-  { x: 512, y: 16, w: 620, h: 480, type: 'landscape' },
-  { x: 1148, y: 16, w: 460, h: 480, type: 'medium' },
-  { x: 1624, y: 16, w: 408, h: 480, type: 'portrait' },
+export function generateDynamicMangaGrid(
+  imageCount: number,
+  width: number,
+  height: number
+): PanelSlot[] {
+  const N = Math.max(1, imageCount);
+  const rows = Math.max(2, Math.min(N, Math.ceil(Math.sqrt(N * 0.75))));
 
-  // Row 2 (Y: 512 to 1002, height: 490)
-  { x: 16, y: 512, w: 620, h: 490, type: 'landscape' },
-  { x: 652, y: 512, w: 480, h: 490, type: 'medium' },
-  { x: 1148, y: 512, w: 884, h: 490, type: 'landscape' },
+  // Distribute all N panels across rows with exact totalSlots === N
+  const rowCounts: number[] = [];
+  let remaining = N;
+  for (let r = 0; r < rows; r++) {
+    if (r === rows - 1) {
+      rowCounts.push(remaining);
+    } else {
+      const count = Math.ceil(remaining / (rows - r));
+      rowCounts.push(count);
+      remaining -= count;
+    }
+  }
 
-  // Row 3 (Y: 1018 to 1508, height: 490)
-  { x: 16, y: 1018, w: 520, h: 490, type: 'medium' },
-  { x: 552, y: 1018, w: 480, h: 490, type: 'medium' },
-  { x: 1048, y: 1018, w: 520, h: 490, type: 'medium' },
-  { x: 1584, y: 1018, w: 448, h: 490, type: 'portrait' },
+  const gutter = 14;
+  const totalVerticalGutters = (rows + 1) * gutter;
+  const availableH = Math.max(100, height - totalVerticalGutters);
+  const baseRowH = Math.floor(availableH / rows);
+  const extraH = availableH - baseRowH * rows;
 
-  // Row 4 (Y: 1524 to 2032, height: 508)
-  { x: 16, y: 1524, w: 680, h: 508, type: 'landscape' },
-  { x: 712, y: 1524, w: 640, h: 508, type: 'landscape' },
-  { x: 1368, y: 1524, w: 664, h: 508, type: 'landscape' },
-];
+  const slots: PanelSlot[] = [];
+  let currentY = gutter;
+
+  // Preset ratio variations for standard column counts to look like authentic manga bento pages
+  const RATIO_PRESETS: Record<number, number[][]> = {
+    1: [[1.0]],
+    2: [
+      [0.56, 0.44],
+      [0.42, 0.58],
+      [0.60, 0.40],
+      [0.48, 0.52],
+    ],
+    3: [
+      [0.38, 0.32, 0.30],
+      [0.28, 0.44, 0.28],
+      [0.33, 0.34, 0.33],
+      [0.42, 0.28, 0.30],
+    ],
+    4: [
+      [0.28, 0.24, 0.28, 0.20],
+      [0.22, 0.32, 0.22, 0.24],
+      [0.25, 0.25, 0.25, 0.25],
+      [0.30, 0.20, 0.26, 0.24],
+    ],
+    5: [
+      [0.22, 0.18, 0.22, 0.18, 0.20],
+      [0.18, 0.24, 0.18, 0.22, 0.18],
+      [0.20, 0.20, 0.20, 0.20, 0.20],
+    ],
+  };
+
+  for (let r = 0; r < rows; r++) {
+    const cols = rowCounts[r];
+    const rowH = baseRowH + (r < extraH ? 1 : 0);
+    const totalHorizontalGutters = (cols + 1) * gutter;
+    const availableW = Math.max(100, width - totalHorizontalGutters);
+
+    // Compute column ratios with organic variation
+    let ratios: number[];
+    if (RATIO_PRESETS[cols]) {
+      const presets = RATIO_PRESETS[cols];
+      ratios = presets[r % presets.length];
+    } else {
+      const weights: number[] = [];
+      for (let c = 0; c < cols; c++) {
+        const variance = Math.sin((r + 1) * 3.7 + (c + 1) * 2.3) * 0.18;
+        weights.push(1.0 + variance);
+      }
+      const sumWeight = weights.reduce((a, b) => a + b, 0);
+      ratios = weights.map((w) => w / sumWeight);
+    }
+
+    let currentX = gutter;
+    let accumulatedW = 0;
+
+    for (let c = 0; c < cols; c++) {
+      const isLastCol = c === cols - 1;
+      const colW = isLastCol ? availableW - accumulatedW : Math.round(availableW * ratios[c]);
+      accumulatedW += colW;
+
+      const slotRatio = colW / rowH;
+      const slotType: 'portrait' | 'landscape' | 'medium' =
+        slotRatio > 1.2 ? 'landscape' : slotRatio < 0.85 ? 'portrait' : 'medium';
+
+      slots.push({
+        x: currentX,
+        y: currentY,
+        w: colW,
+        h: rowH,
+        type: slotType,
+      });
+
+      currentX += colW + gutter;
+    }
+
+    currentY += rowH + gutter;
+  }
+
+  return slots;
+}
 
 // Strict drawImageCover() helper: 0% distortion & 28% top-bias so character faces stay in frame!
 function drawImageCover(
@@ -136,24 +220,31 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
         ? __PUBLIC_PANEL_IMAGES__
         : (CUSTOM_PANEL_URLS.length > 0 ? CUSTOM_PANEL_URLS : getResolvedBackgroundPanels());
 
+    const N = Math.max(1, panelUrls.length);
+    const isHighDensity = N > 20;
+    const canvasSize = isMobile ? (isHighDensity ? 1536 : 1024) : (isHighDensity ? 3072 : 2048);
+    const scale = canvasSize / 2048;
+
     const canvas = document.createElement('canvas');
-    const canvasSize = isMobile ? 1024 : 2048;
-    const scale = isMobile ? 0.5 : 1.0;
     canvas.width = canvasSize;
     canvas.height = canvasSize;
     const ctx = canvas.getContext('2d')!;
 
-    // Initial base: Thick 18px dark obsidian ink gutters (#07070b)
+    // Initial base: Thick dark obsidian ink gutters (#07070b)
     ctx.fillStyle = '#07070B';
     ctx.fillRect(0, 0, canvasSize, canvasSize);
 
+    // Dynamic grid layout for 100% of images (from 8 to 60+) with zero ignored files
+    const slots = generateDynamicMangaGrid(N, canvasSize, canvasSize);
+    const totalSlots = slots.length;
+
     // Frame 0 Synchronous High-Art Manga Bento Canvas Painting (ZERO waiting!)
     const KANJI_MARKS = ['斬', '極', '創', '影', '魂', '炎', '閃', '神', '龍', '鋼'];
-    MANGA_BENTO_SLOTS.forEach((slot, sIdx) => {
-      const sx = slot.x * scale;
-      const sy = slot.y * scale;
-      const sw = slot.w * scale;
-      const sh = slot.h * scale;
+    slots.forEach((slot, sIdx) => {
+      const sx = slot.x;
+      const sy = slot.y;
+      const sw = slot.w;
+      const sh = slot.h;
 
       // 1. Subtle deep charcoal/obsidian gradient inside panel
       const pGrad = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh);
@@ -189,16 +280,16 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
 
       // 4. Large Kanji Watermark
       const kanji = KANJI_MARKS[sIdx % KANJI_MARKS.length];
-      ctx.font = `900 ${Math.floor(120 * scale)}px sans-serif`;
+      ctx.font = `900 ${Math.floor(100 * scale)}px sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
       ctx.fillText(kanji, sx + sw / 2, sy + sh / 2);
       ctx.restore();
 
-      // 5. Crisp 4px inner panel border (#1a1a24)
+      // 5. Crisp inner panel border (#1a1a24)
       ctx.strokeStyle = '#1A1A24';
-      ctx.lineWidth = 4 * scale;
+      ctx.lineWidth = Math.max(2, 3.5 * scale);
       ctx.strokeRect(sx, sy, sw, sh);
     });
 
@@ -216,68 +307,66 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
     }
 
     // Strict fixed-slot indexing: pre-allocate array so images are NEVER drawn into wrong slots!
-    const totalSlots = MANGA_BENTO_SLOTS.length;
     const slotImages: (HTMLImageElement | null)[] = new Array(totalSlots).fill(null);
 
     const drawSlotWithEffects = (
       img: HTMLImageElement,
       slot: PanelSlot
     ) => {
-      drawImageCover(ctx, img, slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
+      drawImageCover(ctx, img, slot.x, slot.y, slot.w, slot.h);
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
+      ctx.rect(slot.x, slot.y, slot.w, slot.h);
       ctx.clip();
 
       // Deep obsidian atmospheric darkening pass (rich, moody, low-glare vibrancy)
       ctx.fillStyle = 'rgba(6, 5, 10, 0.58)';
-      ctx.fillRect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
+      ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
 
       // Subtle comic halftone screen-tone overlay
       ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
-      const dotSpacing = 16;
-      for (let dx = slot.x * scale; dx < (slot.x + slot.w) * scale; dx += dotSpacing * scale) {
-        for (let dy = slot.y * scale; dy < (slot.y + slot.h) * scale; dy += dotSpacing * scale) {
+      const dotSpacing = Math.max(12, 16 * scale);
+      for (let dx = slot.x; dx < (slot.x + slot.w); dx += dotSpacing) {
+        for (let dy = slot.y; dy < (slot.y + slot.h); dy += dotSpacing) {
           ctx.beginPath();
-          ctx.arc(dx + 8, dy + 8, 1.8, 0, Math.PI * 2);
+          ctx.arc(dx + 6 * scale, dy + 6 * scale, 1.8 * scale, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
       // Dark inner panel vignette
       const vigGrad = ctx.createRadialGradient(
-        (slot.x + slot.w / 2) * scale,
-        (slot.y + slot.h / 2) * scale,
-        Math.min(slot.w, slot.h) * scale * 0.22,
-        (slot.x + slot.w / 2) * scale,
-        (slot.y + slot.h / 2) * scale,
-        Math.max(slot.w, slot.h) * scale * 0.75
+        slot.x + slot.w / 2,
+        slot.y + slot.h / 2,
+        Math.min(slot.w, slot.h) * 0.22,
+        slot.x + slot.w / 2,
+        slot.y + slot.h / 2,
+        Math.max(slot.w, slot.h) * 0.75
       );
       vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
       vigGrad.addColorStop(1, 'rgba(6, 5, 10, 0.72)');
       ctx.fillStyle = vigGrad;
-      ctx.fillRect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
+      ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
       ctx.restore();
 
       // Crisp inner border
       ctx.strokeStyle = '#121218';
-      ctx.lineWidth = 4 * scale;
-      ctx.strokeRect(slot.x * scale, slot.y * scale, slot.w * scale, slot.h * scale);
+      ctx.lineWidth = Math.max(2, 3.5 * scale);
+      ctx.strokeRect(slot.x, slot.y, slot.w, slot.h);
     };
 
     const redrawSlots = () => {
       ctx.fillStyle = '#07070B';
       ctx.fillRect(0, 0, canvasSize, canvasSize);
 
-      MANGA_BENTO_SLOTS.forEach((slot, sIdx) => {
+      slots.forEach((slot, sIdx) => {
         const targetImg = slotImages[sIdx];
         if (targetImg) {
           drawSlotWithEffects(targetImg, slot);
         } else {
           // Frame 0 blur-up thumbnail fallback
-          const N = panelUrls.length;
-          const assignedUrl = N > 0 ? (sIdx < N ? panelUrls[sIdx] : panelUrls[(sIdx - N + Math.floor(N / 2)) % N]) : '';
+          const assignedUrl = panelUrls[sIdx] || '';
           const b64 = IMAGE_TINY_PREVIEWS[assignedUrl];
           if (b64) {
             const pImg = new Image();
@@ -298,9 +387,8 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
     };
 
     // Frame 0: Paint all instant Base64 blur-up previews immediately (0ms wait!)
-    MANGA_BENTO_SLOTS.forEach((slot, sIdx) => {
-      const N = panelUrls.length;
-      const assignedUrl = N > 0 ? (sIdx < N ? panelUrls[sIdx] : panelUrls[(sIdx - N + Math.floor(N / 2)) % N]) : '';
+    slots.forEach((slot, sIdx) => {
+      const assignedUrl = panelUrls[sIdx] || '';
       const b64 = IMAGE_TINY_PREVIEWS[assignedUrl];
       if (b64) {
         const previewImg = new Image();
@@ -315,9 +403,8 @@ function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = 
     });
 
     // Progressive loading strictly assigned to slotImages[sIdx] (Slot 0 is NEVER drawn in Slot 1!)
-    MANGA_BENTO_SLOTS.forEach((slot, sIdx) => {
-      const N = panelUrls.length;
-      const assignedUrl = N > 0 ? (sIdx < N ? panelUrls[sIdx] : panelUrls[(sIdx - N + Math.floor(N / 2)) % N]) : '';
+    slots.forEach((slot, sIdx) => {
+      const assignedUrl = panelUrls[sIdx] || '';
       if (!assignedUrl) return;
 
       const cachedTex = GLOBAL_TEXTURE_CACHE.get(assignedUrl);

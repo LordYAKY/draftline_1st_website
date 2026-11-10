@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSiteData, ThemeColors, SiteData, BackupItem } from '../context/SiteDataContext';
 import { WheelItemConfig, SeriesConfig } from '../config/siteConfig';
 import { evictTextureFromCache } from '../utils/assetCache';
@@ -1162,6 +1162,46 @@ const TabWheelSlots: React.FC<{
 }> = ({ data, updateData, availableWheelImages }) => {
   const wheelItems = data.bigScreenSection.wheelItems;
 
+  // Auto-sync unreferenced images from public/wheel/ folder into wheelItems
+  const syncWithFolder = useCallback(() => {
+    if (!availableWheelImages || availableWheelImages.length === 0) return;
+    const currentImages = new Set(
+      wheelItems.map((item) => decodeURIComponent(item.image.split('?')[0].toLowerCase().trim()))
+    );
+
+    const missingImages = availableWheelImages.filter((imgUrl) => {
+      const normalized = decodeURIComponent(imgUrl.split('?')[0].toLowerCase().trim());
+      return !currentImages.has(normalized);
+    });
+
+    if (missingImages.length > 0) {
+      const newItems: WheelItemConfig[] = missingImages.map((imgUrl, i) => {
+        const nextIdx = wheelItems.length + i + 1;
+        const filename = imgUrl.split('/').pop()?.split('.')[0] || `Artwork #${nextIdx}`;
+        const cleanTitle = decodeURIComponent(filename).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+        return {
+          id: `slot-${String(nextIdx).padStart(2, '0')}`,
+          title: cleanTitle || `Artwork #${nextIdx}`,
+          description: 'Keyframe visual development artwork for production pipeline.',
+          image: imgUrl,
+          accentColor: '#FF1E38',
+        };
+      });
+
+      updateData((prev) => ({
+        ...prev,
+        bigScreenSection: {
+          ...prev.bigScreenSection,
+          wheelItems: [...prev.bigScreenSection.wheelItems, ...newItems],
+        },
+      }));
+    }
+  }, [availableWheelImages, wheelItems, updateData]);
+
+  useEffect(() => {
+    syncWithFolder();
+  }, [availableWheelImages]);
+
   const moveSlot = (from: number, to: number) => {
     if (to < 0 || to >= wheelItems.length) return;
     const items = [...wheelItems];
@@ -1218,12 +1258,23 @@ const TabWheelSlots: React.FC<{
             Manage every image card on the Section 2 3D Orbit Wheel ({wheelItems.length} slots active).
           </p>
         </div>
-        <button
-          onClick={addSlot}
-          className="px-3.5 py-1.5 rounded bg-[#E61E32] hover:bg-[#ff2b41] text-xs font-bold uppercase tracking-wider text-white transition-all shadow-md"
-        >
-          + Add New Slot
-        </button>
+        <div className="flex items-center gap-2">
+          {availableWheelImages.length > 0 && (
+            <button
+              onClick={syncWithFolder}
+              className="px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-bold uppercase tracking-wider text-white transition-all"
+              title="Ensure all pictures from public/wheel/ are added"
+            >
+              Sync Folder ({availableWheelImages.length})
+            </button>
+          )}
+          <button
+            onClick={addSlot}
+            className="px-3.5 py-1.5 rounded bg-[#E61E32] hover:bg-[#ff2b41] text-xs font-bold uppercase tracking-wider text-white transition-all shadow-md"
+          >
+            + Add New Slot
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1698,6 +1749,32 @@ const TabMangaPanels: React.FC<{
   const panels = data.backgroundWall.panels;
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // Auto-sync unreferenced images from public/panels/ folder into panels list
+  const syncWithFolder = useCallback(() => {
+    if (!availablePanelImages || availablePanelImages.length === 0) return;
+    const currentImages = new Set(
+      panels.map((p) => decodeURIComponent(p.split('?')[0].toLowerCase().trim()))
+    );
+
+    const missingPanels = availablePanelImages.filter((imgUrl) => {
+      const normalized = decodeURIComponent(imgUrl.split('?')[0].toLowerCase().trim());
+      return !currentImages.has(normalized);
+    });
+
+    if (missingPanels.length > 0) {
+      updateData((prev) => ({
+        ...prev,
+        backgroundWall: {
+          panels: [...prev.backgroundWall.panels, ...missingPanels],
+        },
+      }));
+    }
+  }, [availablePanelImages, panels, updateData]);
+
+  useEffect(() => {
+    syncWithFolder();
+  }, [availablePanelImages]);
+
   const movePanel = (from: number, to: number) => {
     if (to < 0 || to >= panels.length) return;
     const items = [...panels];
@@ -1738,10 +1815,19 @@ const TabMangaPanels: React.FC<{
             Background Panels
           </h2>
           <p className="text-xs text-white/60 mt-1 font-sans">
-            Manage the interlocking comic panels projected onto the 3D background wall ({panels.length} panels in rotation).
+            Manage the interlocking comic panels projected onto the 3D background wall ({panels.length} panels active).
           </p>
         </div>
-        <div>
+        <div className="flex items-center gap-2">
+          {availablePanelImages.length > 0 && (
+            <button
+              onClick={syncWithFolder}
+              className="px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-bold uppercase tracking-wider text-white transition-all"
+              title="Ensure all pictures from public/panels/ are added"
+            >
+              Sync Folder ({availablePanelImages.length})
+            </button>
+          )}
           <input
             type="file"
             accept="image/*"

@@ -26,3 +26,4 @@ dist-ssr
 # Temporary files
 *.tmp
 *.bak
+public/backups/*.json

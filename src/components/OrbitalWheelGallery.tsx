@@ -7,6 +7,7 @@ import gsap from 'gsap';
 import { GLOBAL_TEXTURE_CACHE, createFallbackTexture, getTinyPreviewTexture } from '../utils/assetCache';
 import { getResolvedWheelItems, CUSTOM_WHEEL_URLS, GROUNDED_WHEEL_DESCRIPTIONS } from '../config/siteConfig';
 import { PopupWebGLBackdrop, usePopup3DTilt } from './PopupWebGLBackdrop';
+import { useSiteData } from '../context/SiteDataContext';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -55,10 +56,9 @@ const rawWheelImages =
     : CUSTOM_WHEEL_URLS;
 
 const wheelImageCount = rawWheelImages.length;
-// If between 16 and 24, set VISIBLE_SLOTS = wheelImageCount for 100% unique cards with ZERO duplicates!
-export const TOTAL_CARDS =
-  wheelImageCount >= 16 && wheelImageCount <= 24 ? wheelImageCount : 21;
-export const VISIBLE_SLOTS = TOTAL_CARDS;
+// Dynamic slot count supporting 8 to 60+ pictures seamlessly
+export const TOTAL_CARDS = wheelImageCount;
+export const VISIBLE_SLOTS = wheelImageCount <= 24 ? Math.max(8, wheelImageCount) : 22;
 
 const defaultWheelAccents = [
   '#FF1E38',
@@ -70,31 +70,19 @@ const defaultWheelAccents = [
   '#38BDF8',
 ];
 
-// Build wheel items strictly from __PUBLIC_WHEEL_IMAGES__ with zero adjacent duplicates
-export const WHEEL_ITEMS: FloatingCardData[] = Array.from(
-  { length: TOTAL_CARDS },
-  (_, i) => {
-    let imgUrl = '';
-    if (wheelImageCount > 0) {
-      if (i < wheelImageCount) {
-        imgUrl = rawWheelImages[i];
-      } else {
-        const offsetIdx = (i - wheelImageCount + Math.floor(wheelImageCount / 2)) % wheelImageCount;
-        imgUrl = rawWheelImages[offsetIdx];
-      }
-    }
-    const filename = imgUrl.split('/').pop()?.split('.')[0] || `Artwork #${i + 1}`;
-    const cleanTitle = decodeURIComponent(filename).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-    return {
-      id: i,
-      title: cleanTitle || `Artwork #${i + 1}`,
-      description: GROUNDED_WHEEL_DESCRIPTIONS[i % GROUNDED_WHEEL_DESCRIPTIONS.length],
-      accent: defaultWheelAccents[i % defaultWheelAccents.length],
-      image: imgUrl,
-      isBlank: false,
-    };
-  }
-);
+// Fallback wheel items strictly from __PUBLIC_WHEEL_IMAGES__
+export const WHEEL_ITEMS: FloatingCardData[] = rawWheelImages.map((imgUrl, i) => {
+  const filename = imgUrl.split('/').pop()?.split('.')[0] || `Artwork #${i + 1}`;
+  const cleanTitle = decodeURIComponent(filename).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  return {
+    id: i,
+    title: cleanTitle || `Artwork #${i + 1}`,
+    description: GROUNDED_WHEEL_DESCRIPTIONS[i % GROUNDED_WHEEL_DESCRIPTIONS.length],
+    accent: defaultWheelAccents[i % defaultWheelAccents.length],
+    image: imgUrl,
+    isBlank: false,
+  };
+});
 
 export const CARDS_DATA = WHEEL_ITEMS;
 
@@ -436,13 +424,15 @@ function InkEmberVortex({
   );
 }
 
-// 3D Card Slot with Subdivided 32x32 Plane [0.92, 0.56, 32, 32]
+// 3D Card Slot with Subdivided 32x32 Plane (Dynamic scaling based on slot count)
 function SingleWheelSlot({
   slotIdx,
   visibleSlots,
   finalWheelAngle,
   wheelVelocity,
   totalItems,
+  wheelItems,
+  sizeFactor,
   onSelect,
   cardMeshesRef,
   shaderMatRefs,
@@ -453,6 +443,8 @@ function SingleWheelSlot({
   finalWheelAngle: number;
   wheelVelocity: number;
   totalItems: number;
+  wheelItems: FloatingCardData[];
+  sizeFactor: number;
   onSelect: (card: FloatingCardData) => void;
   cardMeshesRef: React.MutableRefObject<(THREE.Mesh | null)[]>;
   shaderMatRefs: React.MutableRefObject<(THREE.ShaderMaterial | null)[]>;
@@ -481,29 +473,40 @@ function SingleWheelSlot({
   const baseScale = THREE.MathUtils.mapLinear(z, -2.9, 1.5, 0.46, 1.02);
   const baseOpacity = 1.0;
 
-  // Seamless item cycling at the far back of the 3D wheel loop (theta = Math.PI)
-  const backAngle = Math.PI;
-  const shiftedTheta = theta - backAngle;
-  const rev = Math.floor(shiftedTheta / (2 * Math.PI));
-  const itemIndex = ((slotIdx + rev * visibleSlots) % totalItems + totalItems) % totalItems;
-  const card = WHEEL_ITEMS[itemIndex];
+  // Dynamic slot item calculation (supports 8 to 60+ cards seamlessly)
+  let itemIndex: number;
+  if (totalItems <= 24) {
+    itemIndex = slotIdx % totalItems;
+  } else {
+    const lap = Math.floor((theta + Math.PI) / (Math.PI * 2));
+    itemIndex = ((slotIdx - lap * visibleSlots) % totalItems + totalItems) % totalItems;
+  }
+  const card = wheelItems[itemIndex] || wheelItems[0];
 
   // Register mesh and shader material refs for central raycasting and hover driving
   useEffect(() => {
     cardMeshesRef.current[slotIdx] = meshRef.current;
     shaderMatRefs.current[slotIdx] = matRef.current;
     if (meshRef.current) {
-      meshRef.current.userData = { slotIndex: slotIdx, itemIndex };
+      meshRef.current.userData = { slotIndex: slotIdx, itemIndex, card };
     }
     return () => {
       cardMeshesRef.current[slotIdx] = null;
       shaderMatRefs.current[slotIdx] = null;
     };
-  }, [slotIdx, itemIndex, cardMeshesRef, shaderMatRefs]);
+  }, [slotIdx, itemIndex, card, cardMeshesRef, shaderMatRefs]);
 
   // Inside EACH individual Wheel Card component, load its image texture directly
   useEffect(() => {
     if (!card.image) return;
+    if (GLOBAL_TEXTURE_CACHE.has(card.image)) {
+      const tex = GLOBAL_TEXTURE_CACHE.get(card.image)!;
+      if (matRef.current) {
+        matRef.current.uniforms.uTex.value = tex;
+        matRef.current.uniformsNeedUpdate = true;
+      }
+      return;
+    }
     let active = true;
     const loader = new THREE.TextureLoader();
     loader.setCrossOrigin('anonymous');
@@ -551,7 +554,7 @@ function SingleWheelSlot({
 
     if (!meshRef.current || !matRef.current) return;
 
-    meshRef.current.userData = { slotIndex: slotIdx, itemIndex };
+    meshRef.current.userData = { slotIndex: slotIdx, itemIndex, card };
 
     // Smoothly lerp uMouseUv toward uTargetMouseUv
     matRef.current.uniforms.uMouseUv.value.lerp(
@@ -602,8 +605,8 @@ function SingleWheelSlot({
         onSelect(card);
       }}
     >
-      {/* Subdivided plane mesh for 3D film-strip curvature (16x16 on mobile, 32x32 on desktop) */}
-      <planeGeometry args={[0.64, 0.40, isMobile ? 16 : 32, isMobile ? 16 : 32]} />
+      {/* Subdivided plane mesh dynamically scaled by slot density (16x16 on mobile, 32x32 on desktop) */}
+      <planeGeometry args={[0.64 * sizeFactor, 0.40 * sizeFactor, isMobile ? 16 : 32, isMobile ? 16 : 32]} />
       <shaderMaterial
         ref={matRef}
         vertexShader={CARD_VERTEX_SHADER}
@@ -618,17 +621,25 @@ function SingleWheelSlot({
   );
 }
 
-// 3D Scene containing the 18-Slot Wheel Loop
+// 3D Scene containing the Dynamic Wheel Loop (Supports 8 to 60+ cards)
 function SingleWheelScene({
   hoveredCardIndexRef,
   isLightboxOpen,
   onSelectCard,
+  wheelItems,
+  visibleSlots,
+  totalItems,
+  sizeFactor,
   isVisible = true,
   isMobile = false,
 }: {
   hoveredCardIndexRef: React.MutableRefObject<number | null>;
   isLightboxOpen: boolean;
   onSelectCard: (card: FloatingCardData) => void;
+  wheelItems: FloatingCardData[];
+  visibleSlots: number;
+  totalItems: number;
+  sizeFactor: number;
   isVisible?: boolean;
   isMobile?: boolean;
 }) {
@@ -702,7 +713,7 @@ function SingleWheelScene({
   useEffect(() => {
     const checkReady = () => {
       let count = 0;
-      WHEEL_ITEMS.forEach((item) => {
+      wheelItems.forEach((item) => {
         const tex = GLOBAL_TEXTURE_CACHE.get(item.image);
         if (tex) {
           count++;
@@ -729,7 +740,7 @@ function SingleWheelScene({
       clearInterval(interval);
       clearTimeout(timeout);
     };
-  }, [gl]);
+  }, [gl, wheelItems]);
 
   // Track canvas-normalized pointer coordinates via window listener (never get stuck!)
   useEffect(() => {
@@ -753,8 +764,10 @@ function SingleWheelScene({
       if (hoveredCardIndexRef.current !== null) {
         const slot = hoveredCardIndexRef.current;
         const mesh = cardMeshesRef.current[slot];
-        if (mesh && mesh.userData && mesh.userData.itemIndex !== undefined) {
-          const item = WHEEL_ITEMS[mesh.userData.itemIndex];
+        if (mesh && mesh.userData) {
+          const item =
+            (mesh.userData.card as FloatingCardData) ||
+            (mesh.userData.itemIndex !== undefined ? wheelItems[mesh.userData.itemIndex] : wheelItems[slot]);
           if (item && !item.isBlank) onSelectCard(item);
         }
       }
@@ -762,7 +775,7 @@ function SingleWheelScene({
     const dom = gl.domElement;
     dom.addEventListener('click', onCanvasClick);
     return () => dom.removeEventListener('click', onCanvasClick);
-  }, [gl, isLightboxOpen, onSelectCard, hoveredCardIndexRef]);
+  }, [gl, isLightboxOpen, onSelectCard, hoveredCardIndexRef, wheelItems]);
 
   // 1. STRICT MESH-ONLY RAYCASTING: ONLY intercept scroll when directly touching a Picture Card mesh!
   useEffect(() => {
@@ -814,11 +827,13 @@ function SingleWheelScene({
       const activeMeshes = cardMeshesRef.current.filter(Boolean) as THREE.Mesh[];
       const hits = state.raycaster.intersectObjects(activeMeshes, false);
       if (hits.length > 0) {
-        // Pick the topmost hit card by highest renderOrder:
         hits.sort((a, b) => (b.object.renderOrder || 0) - (a.object.renderOrder || 0));
         hitSlot = hits[0].object.userData?.slotIndex ?? null;
-        if (hitSlot !== null && WHEEL_ITEMS[hitSlot]?.isBlank) {
-          hitSlot = null;
+        if (hitSlot !== null) {
+          const cardData = hits[0].object.userData?.card || wheelItems[hitSlot];
+          if (cardData?.isBlank) {
+            hitSlot = null;
+          }
         }
         const topHit = hits.find((h) => h.object.userData?.slotIndex === hitSlot);
         if (topHit?.uv && hitSlot !== null && shaderMatRefs.current[hitSlot]) {
@@ -829,8 +844,8 @@ function SingleWheelScene({
     hoveredCardIndexRef.current = hitSlot;
     document.body.style.cursor = hitSlot !== null ? 'pointer' : 'auto';
 
-    // Drive uHover for ALL 18 cards directly here so no card can EVER stay stuck in hover mode!
-    for (let i = 0; i < VISIBLE_SLOTS; i++) {
+    // Drive uHover for all visible cards directly here
+    for (let i = 0; i < visibleSlots; i++) {
       const mat = shaderMatRefs.current[i];
       if (!mat) continue;
       const targetHover = hitSlot === i ? 1.0 : 0.0;
@@ -844,7 +859,7 @@ function SingleWheelScene({
       <directionalLight position={[4, 5, 6]} intensity={2.2} color="#FFFFFF" />
       <directionalLight position={[-4, -3, 3]} intensity={1.2} color="#FF5500" />
 
-      {/* 21 Wheel Cards + Center Core Orb Particle System */}
+      {/* Dynamic 3D Wheel Cards + Center Core Orb Particle System */}
       <group
         position={[1.48, 0.34, 0]}
         rotation={[0, 0, -0.18]}
@@ -858,14 +873,16 @@ function SingleWheelScene({
           isMobile={isMobile}
         />
 
-        {Array.from({ length: VISIBLE_SLOTS }).map((_, slotIdx) => (
+        {Array.from({ length: visibleSlots }).map((_, slotIdx) => (
           <SingleWheelSlot
             key={slotIdx}
             slotIdx={slotIdx}
-            visibleSlots={VISIBLE_SLOTS}
+            visibleSlots={visibleSlots}
             finalWheelAngle={wheelAngleState}
             wheelVelocity={velocityState}
-            totalItems={TOTAL_CARDS}
+            totalItems={totalItems}
+            wheelItems={wheelItems}
+            sizeFactor={sizeFactor}
             onSelect={onSelectCard}
             cardMeshesRef={cardMeshesRef}
             shaderMatRefs={shaderMatRefs}
@@ -1008,6 +1025,27 @@ function WheelImageLightbox({
 
 // Master Component with Native Full-Screen Lightbox Outside the Container
 export const OrbitalWheelGallery: React.FC = () => {
+  const { data } = useSiteData();
+  const siteWheelItems = data?.bigScreenSection?.wheelItems;
+
+  const resolvedWheelItems: FloatingCardData[] = useMemo(() => {
+    if (Array.isArray(siteWheelItems) && siteWheelItems.length > 0) {
+      return siteWheelItems.map((item, idx) => ({
+        id: typeof item.id === 'number' ? item.id : idx,
+        title: item.title || `Artwork #${idx + 1}`,
+        description: item.description || GROUNDED_WHEEL_DESCRIPTIONS[idx % GROUNDED_WHEEL_DESCRIPTIONS.length],
+        image: item.image,
+        accent: item.accentColor || defaultWheelAccents[idx % defaultWheelAccents.length],
+        isBlank: false,
+      }));
+    }
+    return WHEEL_ITEMS;
+  }, [siteWheelItems]);
+
+  const totalItems = Math.max(1, resolvedWheelItems.length);
+  const visibleSlots = totalItems <= 24 ? Math.max(8, totalItems) : 22;
+  const sizeFactor = THREE.MathUtils.clamp(19 / visibleSlots, 0.85, 1.35);
+
   const hoveredCardIndexRef = useRef<number | null>(null);
   const [lightboxCard, setLightboxCard] = useState<FloatingCardData | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1077,6 +1115,10 @@ export const OrbitalWheelGallery: React.FC = () => {
               hoveredCardIndexRef={hoveredCardIndexRef}
               isLightboxOpen={lightboxCard !== null}
               onSelectCard={(card) => setLightboxCard(card)}
+              wheelItems={resolvedWheelItems}
+              visibleSlots={visibleSlots}
+              totalItems={totalItems}
+              sizeFactor={sizeFactor}
               isVisible={isSection2Visible}
               isMobile={isMobile}
             />
