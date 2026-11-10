@@ -355,11 +355,24 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
           </div>
         </div>
 
-        {/* Subtle, Centered 1-Line Concept Demo Credit Note */}
-        <div className="relative z-10 mt-16 sm:mt-24 text-center pointer-events-auto">
-          <p className="text-[11px] text-white/35 font-['Plus_Jakarta_Sans'] tracking-wide">
-            Interactive 3D Concept Demo by Yaki Fuyumi — Sample visuals used for layout demonstration. Available for custom studio builds on Contra.
-          </p>
+        {/* Frameless Concept & Commission Credit */}
+        <div className="relative z-10 mt-16 sm:mt-24 text-center pointer-events-auto select-none">
+          <a
+            href={siteConfig.promoBanner?.url || 'https://contra.com'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group relative inline-flex flex-wrap items-center justify-center gap-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/40 hover:text-white transition-colors duration-300"
+          >
+            <span>Concept by Yaki Fuyumi</span>
+            <span className="text-[#E61E32]">—</span>
+            <span>Sample Visuals For Layout Demonstration</span>
+            <span className="text-[#E61E32]">—</span>
+            <span className="text-white/75 group-hover:text-[#FFB800] transition-colors duration-300">
+              Commission on Contra ↗
+            </span>
+            {/* Sleek bottom laser line on hover */}
+            <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-3/4 h-[1.5px] bg-gradient-to-r from-transparent via-[#E61E32] to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-center" />
+          </a>
         </div>
       </section>
     </div>
