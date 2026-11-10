@@ -65,7 +65,7 @@ export interface LoadedPanelItem {
   ratio: number;
 }
 
-export function buildCappedBentoGrid(items: LoadedPanelItem[], canvasW: number, gutter = 36) {
+export function buildCappedBentoGrid(items: LoadedPanelItem[], canvasW: number, gutter = 28) {
   if (items.length === 0) return { slots: [], totalHeight: canvasW };
 
   // 1. Snap every image's aspect ratio into 3 strict Bento caps (NEVER uncapped wide/tall ratios!):
@@ -157,220 +157,112 @@ function drawImageCover(
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
-function useMangaBentoWallTexture(gl?: THREE.WebGLRenderer, isMobile: boolean = false) {
-  const glRef = useRef(gl);
-  glRef.current = gl;
+// Helper: draw single slot with 8px rounded corners, 30% crimson filter, and 45% dark wash
+function drawSlotWithEffects(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  slot: { x: number; y: number; w: number; h: number },
+  sIdx: number,
+  panelUrls: string[],
+  scale: number
+) {
+  const sx = slot.x;
+  const sy = slot.y;
+  const sw = slot.w;
+  const sh = slot.h;
+  const radius = 8;
 
-  return useMemo(() => {
-    // 1. Dynamic Background Panels strictly from __PUBLIC_PANEL_IMAGES__
-    const panelUrls =
-      typeof __PUBLIC_PANEL_IMAGES__ !== 'undefined' && __PUBLIC_PANEL_IMAGES__.length > 0
-        ? __PUBLIC_PANEL_IMAGES__
-        : (CUSTOM_PANEL_URLS.length > 0 ? CUSTOM_PANEL_URLS : getResolvedBackgroundPanels());
+  ctx.save();
+  // 8px rounded Bento corners clip
+  ctx.beginPath();
+  if (typeof (ctx as any).roundRect === 'function') {
+    (ctx as any).roundRect(sx, sy, sw, sh, radius);
+  } else {
+    ctx.moveTo(sx + radius, sy);
+    ctx.lineTo(sx + sw - radius, sy);
+    ctx.quadraticCurveTo(sx + sw, sy, sx + sw, sy + radius);
+    ctx.lineTo(sx + sw, sy + sh - radius);
+    ctx.quadraticCurveTo(sx + sw, sy + sh, sx + sw - radius, sy + sh);
+    ctx.lineTo(sx + radius, sy + sh);
+    ctx.quadraticCurveTo(sx, sy + sh, sx, sy + sh - radius);
+    ctx.lineTo(sx, sy + radius);
+    ctx.quadraticCurveTo(sx, sy, sx + radius, sy);
+  }
+  ctx.closePath();
+  ctx.clip();
 
-    const canvasW = isMobile ? 1800 : 2400;
-    const gutter = 36;
-    const scale = canvasW / 2400;
-
-    const canvas = document.createElement('canvas');
-    canvas.width = canvasW;
-    canvas.height = canvasW; // Initial height, resized dynamically by buildCappedBentoGrid
-    const ctx = canvas.getContext('2d')!;
-
-    // Initial base: Deep dark obsidian (#050508)
-    ctx.fillStyle = '#050508';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(2.4, 1.8);
-    texture.minFilter = THREE.LinearFilter;
-    texture.magFilter = THREE.LinearFilter;
-    texture.needsUpdate = true;
-
-    // Immediately signal that wall is painted so preloader never stalls!
-    if (typeof window !== 'undefined') {
-      (window as any).__WALL_PAINTED = true;
+  if (img.complete && img.naturalWidth > 0) {
+    drawImageCover(ctx, img, sx, sy, sw, sh);
+  } else {
+    const assignedUrl = panelUrls[sIdx % panelUrls.length] || '';
+    const b64 = IMAGE_TINY_PREVIEWS[assignedUrl];
+    if (b64) {
+      const pImg = new Image();
+      pImg.src = b64;
+      if (pImg.complete && pImg.naturalWidth > 0) {
+        drawImageCover(ctx, pImg, sx, sy, sw, sh);
+      }
+    } else {
+      // Charcoal / obsidian placeholder gradient
+      const pGrad = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh);
+      pGrad.addColorStop(0, '#0E0E16');
+      pGrad.addColorStop(0.5, '#151522');
+      pGrad.addColorStop(1, '#0A0A10');
+      ctx.fillStyle = pGrad;
+      ctx.fillRect(sx, sy, sw, sh);
     }
+  }
 
-    // Helper: draw single slot with 8px rounded corners, 30% crimson filter, and 45% dark wash
-    const drawSlotWithEffects = (
-      img: HTMLImageElement,
-      slot: { x: number; y: number; w: number; h: number },
-      sIdx: number
-    ) => {
-      const sx = slot.x;
-      const sy = slot.y;
-      const sw = slot.w;
-      const sh = slot.h;
-      const radius = 8;
+  // 1. 30% Crimson Tint Overlay
+  ctx.save();
+  ctx.globalAlpha = 0.30;
+  ctx.fillStyle = '#9E0B1C';
+  ctx.fillRect(sx, sy, sw, sh);
+  ctx.restore();
 
-      ctx.save();
-      // 8px rounded Bento corners clip
+  // 2. 45% Dark Obsidian Atmospheric Wash
+  ctx.fillStyle = 'rgba(5, 5, 8, 0.45)';
+  ctx.fillRect(sx, sy, sw, sh);
+
+  // 3. Subtle comic halftone screen-tone overlay
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+  const dotSpacing = Math.max(12, 16 * scale);
+  for (let dx = sx; dx < sx + sw; dx += dotSpacing) {
+    for (let dy = sy; dy < sy + sh; dy += dotSpacing) {
       ctx.beginPath();
-      if (typeof (ctx as any).roundRect === 'function') {
-        (ctx as any).roundRect(sx, sy, sw, sh, radius);
-      } else {
-        ctx.moveTo(sx + radius, sy);
-        ctx.lineTo(sx + sw - radius, sy);
-        ctx.quadraticCurveTo(sx + sw, sy, sx + sw, sy + radius);
-        ctx.lineTo(sx + sw, sy + sh - radius);
-        ctx.quadraticCurveTo(sx + sw, sy + sh, sx + sw - radius, sy + sh);
-        ctx.lineTo(sx + radius, sy + sh);
-        ctx.quadraticCurveTo(sx, sy + sh, sx, sy + sh - radius);
-        ctx.lineTo(sx, sy + radius);
-        ctx.quadraticCurveTo(sx, sy, sx + radius, sy);
-      }
-      ctx.closePath();
-      ctx.clip();
+      ctx.arc(dx + 6 * scale, dy + 6 * scale, 1.6 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
-      if (img.complete && img.naturalWidth > 0) {
-        drawImageCover(ctx, img, sx, sy, sw, sh);
-      } else {
-        const assignedUrl = panelUrls[sIdx % panelUrls.length] || '';
-        const b64 = IMAGE_TINY_PREVIEWS[assignedUrl];
-        if (b64) {
-          const pImg = new Image();
-          pImg.src = b64;
-          if (pImg.complete && pImg.naturalWidth > 0) {
-            drawImageCover(ctx, pImg, sx, sy, sw, sh);
-          }
-        } else {
-          // Charcoal / obsidian placeholder gradient
-          const pGrad = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh);
-          pGrad.addColorStop(0, '#0E0E16');
-          pGrad.addColorStop(0.5, '#151522');
-          pGrad.addColorStop(1, '#0A0A10');
-          ctx.fillStyle = pGrad;
-          ctx.fillRect(sx, sy, sw, sh);
-        }
-      }
+  // 4. Subtle inner panel vignette
+  const vigGrad = ctx.createRadialGradient(
+    sx + sw / 2,
+    sy + sh / 2,
+    Math.min(sw, sh) * 0.28,
+    sx + sw / 2,
+    sy + sh / 2,
+    Math.max(sw, sh) * 0.75
+  );
+  vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vigGrad.addColorStop(1, 'rgba(5, 5, 8, 0.65)');
+  ctx.fillStyle = vigGrad;
+  ctx.fillRect(sx, sy, sw, sh);
 
-      // 1. 30% Crimson Tint Overlay
-      ctx.save();
-      ctx.globalAlpha = 0.30;
-      ctx.fillStyle = '#9E0B1C';
-      ctx.fillRect(sx, sy, sw, sh);
-      ctx.restore();
+  ctx.restore(); // restores clip
 
-      // 2. 45% Dark Obsidian Atmospheric Wash
-      ctx.fillStyle = 'rgba(5, 5, 8, 0.45)';
-      ctx.fillRect(sx, sy, sw, sh);
-
-      // 3. Subtle comic halftone screen-tone overlay
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
-      const dotSpacing = Math.max(12, 16 * scale);
-      for (let dx = sx; dx < sx + sw; dx += dotSpacing) {
-        for (let dy = sy; dy < sy + sh; dy += dotSpacing) {
-          ctx.beginPath();
-          ctx.arc(dx + 6 * scale, dy + 6 * scale, 1.6 * scale, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      // 4. Subtle inner panel vignette
-      const vigGrad = ctx.createRadialGradient(
-        sx + sw / 2,
-        sy + sh / 2,
-        Math.min(sw, sh) * 0.28,
-        sx + sw / 2,
-        sy + sh / 2,
-        Math.max(sw, sh) * 0.75
-      );
-      vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vigGrad.addColorStop(1, 'rgba(5, 5, 8, 0.65)');
-      ctx.fillStyle = vigGrad;
-      ctx.fillRect(sx, sy, sw, sh);
-
-      ctx.restore(); // restores clip
-
-      // 5. Crisp inner border around 8px rounded card
-      ctx.save();
-      ctx.strokeStyle = '#151520';
-      ctx.lineWidth = Math.max(1.5, 2.5 * scale);
-      ctx.beginPath();
-      if (typeof (ctx as any).roundRect === 'function') {
-        (ctx as any).roundRect(sx, sy, sw, sh, radius);
-      } else {
-        ctx.strokeRect(sx, sy, sw, sh);
-      }
-      ctx.stroke();
-      ctx.restore();
-    };
-
-    // Preload & wrap items
-    const items: LoadedPanelItem[] = panelUrls.map((url) => {
-      const cached = GLOBAL_TEXTURE_CACHE.get(url);
-      if (
-        cached &&
-        cached.image &&
-        (cached.image as any).complete !== false &&
-        (cached.image as any).naturalWidth > 0
-      ) {
-        const cImg = cached.image as HTMLImageElement;
-        const r = cImg.naturalWidth / Math.max(cImg.naturalHeight, 1);
-        return { img: cImg, ratio: r };
-      }
-
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.src = url;
-      return { img, ratio: 1.0 };
-    });
-
-    const renderGrid = () => {
-      // Recompute ratios for loaded images
-      items.forEach((item) => {
-        if (item.img.complete && item.img.naturalWidth > 0 && item.img.naturalHeight > 0) {
-          item.ratio = item.img.naturalWidth / Math.max(item.img.naturalHeight, 1);
-        }
-      });
-
-      const { slots, totalHeight } = buildCappedBentoGrid(items, canvas.width, gutter);
-      if (canvas.height !== totalHeight) {
-        canvas.height = totalHeight;
-      }
-
-      // Fill entire canvas background with deep dark obsidian (#050508)
-      ctx.fillStyle = '#050508';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      slots.forEach((slot, sIdx) => {
-        drawSlotWithEffects(slot.img, slot, sIdx);
-      });
-
-      texture.needsUpdate = true;
-      if (glRef.current) {
-        try {
-          glRef.current.initTexture(texture);
-        } catch (e) {}
-      }
-    };
-
-    // Initial render pass
-    renderGrid();
-
-    // Re-render as images load
-    let redrawTimer: any = null;
-    const scheduleRedraw = () => {
-      if (redrawTimer) return;
-      redrawTimer = requestAnimationFrame(() => {
-        redrawTimer = null;
-        renderGrid();
-      });
-    };
-
-    items.forEach((item) => {
-      if (!item.img.complete) {
-        item.img.onload = () => {
-          scheduleRedraw();
-        };
-      }
-    });
-
-    return texture;
-  }, []); // Strictly empty dependency array — NEVER recreate texture on hover or color shift!
+  // 5. Crisp inner border around 8px rounded card
+  ctx.save();
+  ctx.strokeStyle = '#151520';
+  ctx.lineWidth = Math.max(1.5, 2.5 * scale);
+  ctx.beginPath();
+  if (typeof (ctx as any).roundRect === 'function') {
+    (ctx as any).roundRect(sx, sy, sw, sh, radius);
+  } else {
+    ctx.strokeRect(sx, sy, sw, sh);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 
 // ---------------------------------------------------------------------------
@@ -390,8 +282,146 @@ function FlatMangaBackground({
   const { gl } = useThree();
   const meshRef = useRef<THREE.Mesh>(null);
   const materialRef = useRef<THREE.MeshStandardMaterial>(null);
-  const texture = useMangaBentoWallTexture(gl, isMobile);
+  const textureRef = useRef<THREE.CanvasTexture | null>(null);
   const currentWallColor = useRef(new THREE.Color('#FFFFFF'));
+
+  const PLANE_W = 42;
+  const PLANE_H = 28;
+  const repeatX = 1.35;
+  const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
+
+  // Initial Placeholder Texture (Frame 0: painted instantly so preloader never stalls)
+  const initialTexture = useMemo(() => {
+    const canvasW = isMobile ? 1536 : 2048;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvasW;
+    canvas.height = canvasW;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#050508';
+    ctx.fillRect(0, 0, canvasW, canvasW);
+
+    const initRepeatY = (PLANE_H / PLANE_W) * repeatX;
+    repeatYRef.current = initRepeatY;
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, initRepeatY);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    textureRef.current = tex;
+
+    if (typeof window !== 'undefined') {
+      (window as any).__WALL_PAINTED = true;
+    }
+    return tex;
+  }, [isMobile]);
+
+  // Load all images and build aspect-matched capped bento grid ONCE
+  useEffect(() => {
+    let isCancelled = false;
+    const panelUrls =
+      typeof __PUBLIC_PANEL_IMAGES__ !== 'undefined' && __PUBLIC_PANEL_IMAGES__.length > 0
+        ? __PUBLIC_PANEL_IMAGES__
+        : (CUSTOM_PANEL_URLS.length > 0 ? CUSTOM_PANEL_URLS : getResolvedBackgroundPanels());
+
+    const canvasW = isMobile ? 1536 : 2048;
+    const gutter = 28;
+    const scale = canvasW / 2048;
+
+    const loadImages = async () => {
+      // 1. Wait until all panel images have resolved actual dimensions
+      const items: LoadedPanelItem[] = await Promise.all(
+        panelUrls.map((url) => {
+          return new Promise<LoadedPanelItem>((resolve) => {
+            const cached = GLOBAL_TEXTURE_CACHE.get(url);
+            if (
+              cached &&
+              cached.image &&
+              (cached.image as any).complete !== false &&
+              (cached.image as any).naturalWidth > 0
+            ) {
+              const cImg = cached.image as HTMLImageElement;
+              resolve({
+                img: cImg,
+                ratio: cImg.naturalWidth / Math.max(cImg.naturalHeight, 1),
+              });
+              return;
+            }
+
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.src = url;
+            img.onload = () => {
+              resolve({
+                img,
+                ratio: img.naturalWidth / Math.max(img.naturalHeight, 1),
+              });
+            };
+            img.onerror = () => {
+              resolve({ img, ratio: 1.0 });
+            };
+          });
+        })
+      );
+
+      if (isCancelled) return;
+
+      // 2. Call buildCappedBentoGrid ONCE with all loaded images
+      const { slots, totalHeight: computedHeight } = buildCappedBentoGrid(items, canvasW, gutter);
+      // Cap totalHeight <= 4096 to protect GPU texture limits
+      const totalHeight = Math.min(4096, Math.max(computedHeight, 512));
+
+      // 3. Size canvas and fill deep dark obsidian (#050508)
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasW;
+      canvas.height = totalHeight;
+      const ctx = canvas.getContext('2d')!;
+
+      ctx.fillStyle = '#050508';
+      ctx.fillRect(0, 0, canvasW, totalHeight);
+
+      // Draw all Bento cards
+      slots.forEach((slot, sIdx) => {
+        drawSlotWithEffects(ctx, slot.img, slot, sIdx, panelUrls, scale);
+      });
+
+      // 4. Dynamically calculate wallTexture.repeat.y from totalHeight (Zero vertical squishing!)
+      const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvasW / Math.max(totalHeight, 1));
+      repeatYRef.current = repeatY;
+
+      // 5. Create new texture and assign to material with preserved scroll offset
+      const newTexture = new THREE.CanvasTexture(canvas);
+      newTexture.wrapS = THREE.RepeatWrapping;
+      newTexture.wrapT = THREE.RepeatWrapping;
+      newTexture.repeat.set(repeatX, repeatY);
+      newTexture.minFilter = THREE.LinearFilter;
+      newTexture.magFilter = THREE.LinearFilter;
+
+      if (textureRef.current) {
+        newTexture.offset.copy(textureRef.current.offset);
+        textureRef.current.dispose();
+      }
+      newTexture.needsUpdate = true;
+      textureRef.current = newTexture;
+
+      if (materialRef.current) {
+        materialRef.current.map = newTexture;
+        materialRef.current.needsUpdate = true;
+      }
+      if (gl) {
+        try {
+          gl.initTexture(newTexture);
+        } catch (e) {}
+      }
+    };
+
+    loadImages();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [gl, isMobile]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.033); // NEVER allow delta > 33ms when returning from a minimized browser!
@@ -402,13 +432,16 @@ function FlatMangaBackground({
       meshRef.current.position.y = state.camera.position.y * 0.65;
     }
 
-    // Endless smooth diagonal scrolling
-    const baseSpeed = 0.035;
-    const scrollBoost = scrollProgress * 0.08;
-    const step = dt * (baseSpeed + scrollBoost);
+    const activeTexture = textureRef.current;
+    if (activeTexture) {
+      // 3. Keep scroll speed uniform in world space: scale offset.y by (repeatY / repeatX)
+      const scrollBoost = scrollProgress * 0.04;
+      const rY = repeatYRef.current;
+      const rX = repeatX;
 
-    texture.offset.x += step;
-    texture.offset.y += step * 0.65;
+      activeTexture.offset.x += dt * (0.018 + scrollBoost);
+      activeTexture.offset.y += dt * (0.012 + scrollBoost * 0.65) * (rY / rX);
+    }
 
     // Atmospheric hover mood color lerping strictly in 3D (never resets background scroll position!)
     const baseColor = new THREE.Color(tintColor || '#8A0814');
@@ -429,7 +462,7 @@ function FlatMangaBackground({
       <planeGeometry args={[42, 28]} />
       <meshStandardMaterial
         ref={materialRef}
-        map={texture}
+        map={initialTexture}
         color="#FFFFFF"
         roughness={0.7}
         metalness={0.05}
