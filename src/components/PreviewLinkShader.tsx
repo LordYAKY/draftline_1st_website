@@ -20,73 +20,48 @@ const FRAGMENT_SHADER = `
   uniform vec2 uResolution;
   uniform vec3 uColor;
 
-  vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-  vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-  vec3 permute(vec3 x) { return mod289(((x * 34.0) + 1.0) * x); }
-
-  float snoise(vec2 v) {
-    const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
-    vec2 i  = floor(v + dot(v, C.yy));
-    vec2 x0 = v - i + dot(i, C.xx);
-    vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
-    vec4 x12 = x0.xyxy + C.xxzz;
-    x12.xy -= i1;
-    i = mod289(i);
-    vec3 p = permute(permute(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));
-    vec3 m = max(0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)), 0.0);
-    m = m * m; m = m * m;
-    vec3 x = 2.0 * fract(p * C.www) - 1.0;
-    vec3 h = abs(x) - 0.5;
-    vec3 ox = floor(x + 0.5);
-    vec3 a0 = x - ox;
-    m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
-    vec3 g;
-    g.x  = a0.x  * x0.x  + h.x  * x0.y;
-    g.yz = a0.yz * x12.xz + h.yz * x12.yw;
-    return 130.0 * dot(m, g);
-  }
-
   void main() {
     vec2 uv = gl_FragCoord.xy / uResolution.xy;
 
-    // Smooth horizontal edge fade (zero rectangular box bounds!)
-    float edgeFadeX = smoothstep(0.02, 0.22, uv.x) * smoothstep(0.98, 0.78, uv.x);
+    // Smooth horizontal edge fade (zero rectangular borders!)
+    float edgeFadeX = smoothstep(0.01, 0.16, uv.x) * smoothstep(0.99, 0.84, uv.x);
 
-    // Energy flows downward from top edge (uv.y = 1.0 connected to preview window) down to bottom
-    float topGlow = pow(uv.y, 1.8);
-    float bottomFade = smoothstep(0.0, 0.25, uv.y);
+    // 1. Razor-clean glowing horizontal energy seam right along the top border (uv.y = 1.0)
+    float distFromTop = 1.0 - uv.y;
+    float topSeamHot = smoothstep(0.025, 0.0, distFromTop) * 3.2;
+    float topSeamGlow = smoothstep(0.14, 0.0, distFromTop) * 1.5;
+    float seam = (topSeamHot + topSeamGlow) * edgeFadeX;
 
-    // Flowing downward tendrils and noise streams
-    float t = uTime * 1.2;
-    vec2 flowUV = vec2(uv.x * 6.0, uv.y * 3.5 - t);
-    float n1 = snoise(flowUV) * 0.5 + 0.5;
-    float n2 = snoise(flowUV * 2.1 + vec2(1.7, -t * 0.5)) * 0.5 + 0.5;
-    float tendrils = pow(n1 * 0.65 + n2 * 0.35, 2.4);
+    // 2. Smooth downward volumetric light-wash (soft power falloff, ZERO squiggles!)
+    float downwardWash = pow(uv.y, 2.0) * 0.72 * edgeFadeX;
 
-    // Fine vertical laser threads
-    float threads = pow(1.0 - abs(sin(uv.x * 32.0 + snoise(vec2(uv.x * 8.0, uv.y * 2.0 - t)) * 2.5)), 4.0);
-
-    // Core light beam pouring down the center-left
-    float centerFlow = exp(-pow((uv.x - 0.35) * 2.8, 2.0)) * pow(uv.y, 1.2);
+    // 3. Subtle rising micro-embers in activeSeries.color (fine particle sparks, zero noise lines)
+    float t = uTime * 0.75;
+    float embers = 0.0;
+    for (float i = 0.0; i < 7.0; i += 1.0) {
+      vec2 sparkPos = vec2(
+        fract(sin(i * 87.345 + 1.23) * 43758.54),
+        fract(sin(i * 47.123 + 4.56) * 28461.12 + t * 0.22)
+      );
+      float d = length((uv - sparkPos) * vec2(1.0, 2.2));
+      embers += smoothstep(0.016, 0.002, d) * smoothstep(0.0, 0.4, sparkPos.y) * 0.75;
+    }
 
     // Pulse wave when hovering new series
-    float pulseEffect = uPulse * 0.65;
+    float pulse = uPulse * 0.55;
 
-    // Composite energy brightness
-    float intensity = (topGlow * 0.55 + tendrils * 0.75 + threads * 0.45 * uv.y + centerFlow * 0.5) * edgeFadeX * bottomFade;
-    intensity *= (0.45 + pulseEffect);
+    // Colors: base series color + white-hot specular seam
+    vec3 baseColor = uColor;
+    vec3 whiteHot = vec3(1.0, 0.98, 0.95);
+    vec3 washColor = baseColor * 0.38;
 
-    // Color gradient: deep series tone -> luminous core -> white-hot specular highlights
-    vec3 deepCol = uColor * 0.45;
-    vec3 brightCol = mix(uColor, vec3(1.0, 0.95, 0.9), 0.35);
-    vec3 hotCore = mix(uColor, vec3(1.0), 0.85);
+    vec3 col = washColor * (downwardWash + pulse * pow(uv.y, 1.4));
+    col += mix(baseColor, whiteHot, 0.80) * seam;
+    col += mix(baseColor, whiteHot, 0.35) * embers * edgeFadeX;
 
-    vec3 finalCol = mix(deepCol, brightCol, smoothstep(0.1, 0.6, intensity));
-    finalCol = mix(finalCol, hotCore, pow(smoothstep(0.5, 0.95, intensity), 2.0));
+    float finalAlpha = clamp((downwardWash * 0.55 + seam * 0.96 + embers * 0.80) * (1.0 + pulse), 0.0, 0.92);
 
-    float finalAlpha = clamp(intensity * 0.85, 0.0, 0.85);
-
-    gl_FragColor = vec4(finalCol * finalAlpha, finalAlpha);
+    gl_FragColor = vec4(col * finalAlpha, finalAlpha);
   }
 `;
 
@@ -200,7 +175,7 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
       animId = requestAnimationFrame(render);
       const elapsed = (now - startTime) * 0.001;
 
-      // Smooth color lerp (6.0 * dt)
+      // Smooth color lerp
       const cur = currentColorRef.current;
       const tgt = targetColorRef.current;
       cur[0] += (tgt[0] - cur[0]) * 0.12;

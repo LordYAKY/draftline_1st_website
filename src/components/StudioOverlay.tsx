@@ -253,25 +253,15 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                 }}
               />
 
-              {/* Crisp frameless typography showing ONLY Title & Format + Partner Credit */}
+              {/* Crisp frameless typography showing ONLY Title */}
               <div className="preview-card-caption absolute bottom-5 left-6 right-6 pointer-events-none select-none z-10 flex flex-col justify-end">
                 <h3 className="preview-card-title font-shoulders font-black text-3xl sm:text-4xl lg:text-5xl text-white tracking-wider uppercase leading-none drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)]">
                   {activeSeries.title}
                 </h3>
-                <div
-                  className="preview-card-meta font-outfit text-xs sm:text-sm font-semibold tracking-wide uppercase mt-2 flex items-center gap-2 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] whitespace-nowrap"
-                  style={{ color: activeSeries.color }}
-                >
-                  <span className="whitespace-nowrap flex-shrink-0">{activeSeries.category}</span>
-                  <span className="text-white/40">—</span>
-                  <span className="text-white/85">
-                    {activeSeries.partnerOrCredit ? activeSeries.partnerOrCredit : 'With Draftline Studio'}
-                  </span>
-                </div>
               </div>
             </div>
 
-            {/* Middle + Bottom: WebGL Shader Link Bridge & Frameless Brief Info */}
+            {/* Middle + Bottom: WebGL Shader Link Bridge & Dark Smoked-Glass Gradient Well */}
             <div className="relative w-full -mt-2 min-h-[85px] lg:min-h-[105px] flex flex-col justify-start overflow-visible">
               {/* Live WebGL GLSL Shader Bridge flowing downward from preview card */}
               <PreviewLinkShader
@@ -280,18 +270,27 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                 className="absolute inset-0 w-full h-full"
               />
 
-              {/* Frameless Brief Info for active series (Zero symbols, Zero pill boxes, Zero wireframe borders) */}
+              {/* Dark Smoked-Glass Gradient Well */}
               <div
                 key={activeSeries.id}
-                className="relative z-10 pt-4 px-2 pointer-events-none transition-all duration-300 animate-fadeIn"
+                className="relative z-10 bg-gradient-to-b from-[#050508]/95 via-[#050508]/82 to-transparent backdrop-blur-md px-5 py-4 pointer-events-none transition-all duration-300 animate-fadeIn rounded-b-xl"
               >
-                <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider mb-1 font-outfit">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider mb-1 font-outfit">
                   <span style={{ color: activeSeries.color }}>
                     {activeSeries.category}
                   </span>
-                  <span className="text-white/45">
+                  <span className="text-white/40">—</span>
+                  <span className="text-white/70">
                     {activeSeries.episodesOrLength}
                   </span>
+                  {activeSeries.partnerOrCredit && (
+                    <>
+                      <span className="text-white/40">—</span>
+                      <span className="text-white/70">
+                        {activeSeries.partnerOrCredit}
+                      </span>
+                    </>
+                  )}
                 </div>
                 <p className="text-white/85 text-xs lg:text-sm leading-relaxed font-outfit max-w-md">
                   {activeSeries.synopsis}

@@ -143,28 +143,18 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 landscape-cinema-modal max-lg:w-[54vw] max-lg:max-w-[440px] w-[94vw] max-w-3xl max-h-[85vh] overflow-y-auto overscroll-contain bg-[#07070D] border border-white/10 shadow-[0_25px_90px_rgba(0,0,0,0.95)] rounded-2xl flex flex-col group will-change-transform scrollbar-thin scrollbar-thumb-white/20"
+        className="relative z-10 series-modal-container max-lg:flex max-lg:flex-row max-lg:items-stretch max-lg:gap-3 max-lg:w-[88vw] max-lg:max-w-[740px] max-lg:bg-transparent max-lg:border-none max-lg:shadow-none max-lg:p-0 w-[94vw] lg:max-w-3xl max-h-[85vh] lg:bg-[#07070D] lg:border lg:border-white/10 lg:shadow-[0_25px_90px_rgba(0,0,0,0.95)] lg:rounded-2xl lg:flex lg:flex-col lg:overflow-y-auto group will-change-transform scrollbar-thin scrollbar-thumb-white/20"
       >
-        {/* 1. Full-Bleed Edge-to-Edge Custom Video Viewport (Supports YouTube & Direct Video) */}
-        <CustomVideoPlayer
-          youtubeUrl={series.trailerYoutubeUrl}
-          fallbackVideoUrl={trailerUrl}
-          posterUrl={posterUrl}
-          title={series.title}
-          accentColor={series.color || '#E61E32'}
-          onClose={handleClose}
-        />
-
-        {/* 2. Clean, Grounded Details Section */}
-        <div className="series-modal-details p-6 sm:p-8 space-y-4 -mt-3 relative z-20">
+        {/* Left Panel on Phone (Details) / Bottom on Desktop */}
+        <div className="series-modal-details order-1 lg:order-2 max-lg:w-[35%] max-lg:bg-[#08080c]/95 max-lg:backdrop-blur-xl max-lg:border max-lg:border-white/10 max-lg:rounded-xl max-lg:p-4 max-lg:flex max-lg:flex-col max-lg:justify-center lg:w-full lg:p-6 lg:sm:p-8 lg:space-y-4 lg:-mt-3 lg:relative lg:z-20">
           <div>
             <div className="flex flex-wrap items-baseline gap-3">
-              <h2 className="series-modal-title anime-title text-4xl sm:text-6xl text-white tracking-wide drop-shadow-xl">
+              <h2 className="series-modal-title anime-title text-2xl sm:text-3xl lg:text-6xl text-white tracking-wide drop-shadow-xl leading-tight">
                 {series.title}
               </h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 mt-2 text-xs sm:text-sm font-cabinet font-medium text-white/70">
+            <div className="flex flex-wrap items-center gap-2 mt-1.5 lg:mt-2 text-[10px] sm:text-xs lg:text-sm font-cabinet font-medium text-white/70">
               <span className="text-white font-bold tracking-wider">
                 {series.episodes || series.episodesOrLength}
               </span>
@@ -174,11 +164,23 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
           </div>
 
           {/* Grounded 1-Sentence Story Summary */}
-          <div>
-            <p className="font-outfit text-sm sm:text-base text-white/85 leading-relaxed">
+          <div className="mt-2 lg:mt-0">
+            <p className="font-outfit text-xs sm:text-sm lg:text-base text-white/85 leading-relaxed line-clamp-3 lg:line-clamp-none">
               {series.synopsis}
             </p>
           </div>
+        </div>
+
+        {/* Right Panel on Phone (Video Player) / Top on Desktop */}
+        <div className="order-2 lg:order-1 max-lg:w-[65%] max-lg:bg-[#08080c]/95 max-lg:border max-lg:border-white/10 max-lg:rounded-xl max-lg:overflow-visible relative lg:w-full flex items-center justify-center">
+          <CustomVideoPlayer
+            youtubeUrl={series.trailerYoutubeUrl}
+            fallbackVideoUrl={trailerUrl}
+            posterUrl={posterUrl}
+            title={series.title}
+            accentColor={series.color || '#E61E32'}
+            onClose={handleClose}
+          />
         </div>
       </div>
     </div>

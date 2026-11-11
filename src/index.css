@@ -12,7 +12,12 @@
     color: #F5F0E6;
     font-family: 'Plus Jakarta Sans', sans-serif;
     overflow-x: hidden;
+    overscroll-behavior: none;
   }
+}
+
+html {
+  overscroll-behavior: none;
 }
 
 /* High-Impact Anime Display Headline */
@@ -250,6 +255,15 @@ html.lenis, html.lenis body {
   }
 
   /* 7. Popups / Modals on Landscape Phone */
+  .series-modal-container {
+    width: 88vw !important;
+    max-width: 740px !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
   .landscape-cinema-modal {
     width: min(85dvh, 54vw) !important;
     max-width: 440px !important;

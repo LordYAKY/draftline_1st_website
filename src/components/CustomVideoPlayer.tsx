@@ -368,7 +368,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
       className="relative w-full aspect-video bg-black overflow-visible select-none flex-shrink-0 group/player"
     >
       {/* 1. Video Render Area — overflow-hidden lives strictly inside here */}
-      <div className="absolute inset-0 overflow-hidden rounded-t-2xl">
+      <div className="absolute inset-0 overflow-hidden rounded-xl lg:rounded-t-2xl">
         {isYouTube ? (
           <div className="relative w-full h-full overflow-hidden bg-black">
             {/* Overscan crop (-mt-[80px], h-[calc(100%+160px)]) hides YouTube title/avatar & bottom logo */}

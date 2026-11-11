@@ -410,8 +410,9 @@ function FlatMangaBackground({
     const lerpAlpha = 1.0 - Math.exp(-6.0 * dt); // Mathematically bounded between 0.0 and 0.18 — NEVER overshoots!
 
     if (meshRef.current) {
-      meshRef.current.position.x = state.camera.position.x;
-      meshRef.current.position.y = state.camera.position.y;
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(state.camera.quaternion);
+      meshRef.current.position.copy(state.camera.position).addScaledVector(forward, 9.5);
+      meshRef.current.quaternion.copy(state.camera.quaternion);
     }
 
     const activeTexture = textureRef.current;
@@ -677,7 +678,7 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
   }, []);
 
   return (
-    <div className="fixed inset-0 w-full h-full pointer-events-none z-[1]">
+    <div className="fixed inset-0 w-full h-[100lvh] h-full pointer-events-none z-[1]">
       <Canvas
         shadows
         dpr={isMobile ? 1 : [1, 1.5]}
