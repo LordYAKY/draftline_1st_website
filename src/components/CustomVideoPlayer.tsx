@@ -409,7 +409,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
             />
           )}
           <div
-            className="relative z-10 w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center text-white shadow-[0_0_35px_rgba(230,30,50,0.8)] transform hover:scale-110 transition-transform cursor-pointer"
+            className="video-player-center-play relative z-10 w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center text-white shadow-[0_0_35px_rgba(230,30,50,0.8)] transform hover:scale-110 transition-transform cursor-pointer"
             style={{ backgroundColor: accentColor }}
           >
             <Play className="w-7 h-7 sm:w-8 sm:h-8 fill-current translate-x-0.5" />
@@ -439,7 +439,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
       {/* 4. Embedded Control Bar (Play/Pause, Scrub, Timer, Dynamic Quality, Fullscreen) */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#07070D] via-[#07070D]/85 to-transparent pt-14 pb-4 px-4 sm:px-6 flex flex-col gap-3 z-20 pointer-events-auto"
+        className="video-player-bottom-bar absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#07070D] via-[#07070D]/85 to-transparent pt-14 pb-4 px-4 sm:px-6 flex flex-col gap-3 z-20 pointer-events-auto"
       >
         {/* Scrubber Progress Bar */}
         <div

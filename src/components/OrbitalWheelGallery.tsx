@@ -1005,15 +1005,15 @@ function WheelImageLightbox({
           />
 
           {/* Smooth Dark Gradient Fade Over Bottom of Artwork */}
-          <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/70 to-transparent pt-28 pb-6 px-6 sm:px-8 flex flex-col justify-end">
+          <div className="wheel-popup-text-overlay absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/70 to-transparent pt-28 pb-6 px-6 sm:px-8 flex flex-col justify-end">
             <div className="flex flex-wrap items-baseline gap-3">
-              <h3 className="font-shoulders font-black text-2xl sm:text-4xl text-white tracking-wider uppercase drop-shadow-lg">
+              <h3 className="wheel-popup-title font-shoulders font-black text-2xl sm:text-4xl text-white tracking-wider uppercase drop-shadow-lg">
                 {card.title}
               </h3>
             </div>
 
             {/* Normal, Human 1-Sentence Studio Note */}
-            <p className="text-sm sm:text-base text-white/85 font-outfit leading-relaxed mt-2 max-w-2xl drop-shadow-md">
+            <p className="wheel-popup-desc text-sm sm:text-base text-white/85 font-outfit leading-relaxed mt-2 max-w-2xl drop-shadow-md">
               {card.description}
             </p>
           </div>

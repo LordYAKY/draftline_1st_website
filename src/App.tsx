@@ -175,7 +175,7 @@ function AppContent() {
                 href={data.promoBanner.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group relative inline-flex items-center gap-2 ml-6 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/55 hover:text-white transition-colors duration-300 whitespace-nowrap"
+                className="promo-contra-link group relative inline-flex items-center gap-2 ml-6 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/55 hover:text-white transition-colors duration-300 whitespace-nowrap"
               >
                 <span>{data.promoBanner.creatorText}</span>
                 <span style={{ color: themeColors.primaryAccent }}>—</span>

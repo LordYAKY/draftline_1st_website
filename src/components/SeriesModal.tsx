@@ -156,10 +156,10 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
         />
 
         {/* 2. Clean, Grounded Details Section */}
-        <div className="p-6 sm:p-8 space-y-4 -mt-3 relative z-20">
+        <div className="series-modal-details p-6 sm:p-8 space-y-4 -mt-3 relative z-20">
           <div>
             <div className="flex flex-wrap items-baseline gap-3">
-              <h2 className="anime-title text-4xl sm:text-6xl text-white tracking-wide drop-shadow-xl">
+              <h2 className="series-modal-title anime-title text-4xl sm:text-6xl text-white tracking-wide drop-shadow-xl">
                 {series.title}
               </h2>
             </div>

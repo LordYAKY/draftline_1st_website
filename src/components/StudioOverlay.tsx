@@ -46,7 +46,7 @@ const SeriesTitleButton: React.FC<SeriesTitleButtonProps> = ({
       }}
     >
       <span
-        className="font-shoulders font-black text-[2.6vw] lg:text-5xl tracking-wide uppercase inline-block transition-all duration-300 select-none pr-8 py-1"
+        className="font-shoulders text-4xl sm:text-6xl xl:text-7xl font-extrabold tracking-wide uppercase inline-block transition-all duration-300 select-none pr-8 py-1"
         style={{
           color: isActive ? '#FFFFFF' : 'rgba(255, 255, 255, 0.88)',
           backgroundImage: isActive
@@ -140,12 +140,12 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
 
         <div className="relative z-10 w-full max-w-4xl flex flex-col items-center justify-center text-center mx-auto pointer-events-auto">
           {/* Centered Headline (Brush Subtitle Removed for Section 1 Only) */}
-          <h1 className="anime-title text-[5.6vw] lg:text-7xl text-white tracking-wide text-center leading-[0.92] max-w-[14ch]">
+          <h1 className="anime-title text-6xl sm:text-8xl md:text-9xl xl:text-[6.8rem] text-white tracking-wide text-center">
             {data.heroSection.headline}
           </h1>
 
           {/* Centered Description Directly Underneath Headline */}
-          <p className="text-[1.15vw] lg:text-base text-[#F5F0E6]/90 max-w-[34ch] lg:max-w-xl mx-auto text-center mt-5 font-outfit leading-relaxed">
+          <p className="text-base sm:text-lg xl:text-xl text-[#F5F0E6]/90 max-w-xl mx-auto text-center mt-5 font-outfit leading-relaxed">
             {data.heroSection.description}
           </p>
 
@@ -186,15 +186,15 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         {/* Left Column: Atmospheric Studio Copy (compact on mobile, stacked nicely) */}
         <div className="relative z-20 max-w-xl pointer-events-none space-y-4 text-left w-fit pt-0 px-0">
           <div className="space-y-2 pointer-events-auto">
-            <h2 className="anime-title text-[5.2vw] lg:text-7xl text-white tracking-wide leading-[0.92] max-w-[8.5ch] break-words">
+            <h2 className="anime-title text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-white tracking-wide">
               {data.bigScreenSection.headline}
             </h2>
-            <div className="brush-text text-[2.0vw] lg:text-4xl text-[#FF1E38]">
+            <div className="brush-text text-2xl sm:text-4xl md:text-5xl text-[#FF1E38]">
               {data.bigScreenSection.brushSubtitle}
             </div>
           </div>
 
-          <p className="text-[1.15vw] lg:text-base text-[#F5F0E6]/90 font-outfit leading-relaxed pointer-events-auto max-w-[34ch] lg:max-w-lg mx-auto md:mx-0">
+          <p className="text-sm sm:text-base md:text-lg text-[#F5F0E6]/90 font-outfit leading-relaxed pointer-events-auto max-w-lg mx-auto md:mx-0">
             {data.bigScreenSection.description}
           </p>
         </div>
@@ -274,15 +274,15 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
           {/* RIGHT SIDE: Now Streaming Titles (Zero Cut-Off Canvas, Zero Stuck Hover!) */}
           <div className="relative w-[44vw] max-w-[600px] shrink-0 pointer-events-auto space-y-4 text-left">
             <div className="space-y-1">
-              <h2 className="anime-title text-[5.0vw] lg:text-7xl text-white leading-[0.92]">
+              <h2 className="anime-title text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-white">
                 {data.streamingSection.headline}
               </h2>
-              <div className="brush-text text-[2.0vw] lg:text-4xl text-[#FFB800]">
+              <div className="brush-text text-2xl sm:text-4xl text-[#FFB800]">
                 {data.streamingSection.brushSubtitle}
               </div>
             </div>
 
-            <p className="text-[1.15vw] lg:text-base text-[#F5F0E6]/90 font-outfit max-w-[34ch] lg:max-w-xl">
+            <p className="text-sm sm:text-base text-[#F5F0E6]/90 font-outfit">
               {data.streamingSection.description}
             </p>
 
@@ -336,14 +336,14 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
             onClick={onOpenContact}
             className="group cursor-pointer space-y-3 transition-all duration-300 hover:scale-[1.02] origin-center select-none flex flex-col items-center text-center"
           >
-            <h2 className="anime-title text-[5.4vw] lg:text-7xl text-white group-hover:text-[#FF1E38] transition-colors drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] text-center leading-[0.92] max-w-[12ch]">
+            <h2 className="anime-title text-6xl sm:text-8xl md:text-9xl text-white group-hover:text-[#FF1E38] transition-colors drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] text-center">
               {data.contactSection.headline}
             </h2>
-            <div className="brush-text text-[2.2vw] lg:text-5xl text-[#FFB800] group-hover:text-white transition-colors text-center">
+            <div className="brush-text text-3xl sm:text-5xl text-[#FFB800] group-hover:text-white transition-colors text-center">
               {data.contactSection.brushSubtitle}
             </div>
 
-            <p className="text-[1.15vw] lg:text-base text-[#F5F0E6]/90 max-w-[34ch] lg:max-w-xl font-outfit leading-relaxed pt-1 text-center">
+            <p className="text-base sm:text-lg text-[#F5F0E6]/90 max-w-xl font-outfit leading-relaxed pt-1 text-center">
               {data.contactSection.description}
             </p>
           </div>
