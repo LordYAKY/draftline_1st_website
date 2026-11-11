@@ -6,13 +6,13 @@
     "wallTint": "#8A0814"
   },
   "promoBanner": {
-    "enabled": false,
+    "enabled": true,
     "creatorText": "Concept by Yaki Fuyumi",
     "ctaText": "Commission on Contra",
-    "url": "https://contra.com"
+    "url": "https://contra.com/yaky_fuyumi_t3gsli73?referralExperimentNid=DEFAULT_REFERRAL_PROGRAM&referrerUsername=yaky_fuyumi_t3gsli73"
   },
   "brand": {
-    "browserTabTitle": "Draftline Studio",
+    "browserTabTitle": "Draftline Studio - Live Demo",
     "studioName": "DRAFTLINE",
     "studioSuffix": "STUDIO",
     "loadingMessage": "Hang tight while we cook up the scene...",
@@ -315,7 +315,7 @@
     "whatWeBuildTitle": "WHAT WE BUILD",
     "whatWeBuild": [
       {
-        "title": "Original Series & Pilots",
+        "title": "Original Series",
         "description": "Full story development, character design, and episode animation for streaming and broadcast."
       },
       {
@@ -337,19 +337,21 @@
       "/panels/3.jpg",
       "/panels/4.jpg",
       "/panels/5.jpg",
+      "/panels/6.jpg",
       "/panels/7.jpg",
       "/panels/8.jpg",
-      "/panels/9.jpg",
-      "/panels/10.jpeg",
-      "/panels/11.jpg",
+      "/panels/9.jpeg",
+      "/panels/10.jpg",
+      "/panels/11.png",
       "/panels/12.png",
       "/panels/13.png",
       "/panels/14.png",
-      "/panels/15.png",
+      "/panels/15.jpg",
       "/panels/16.jpg",
       "/panels/17.jpg",
-      "/panels/18.jpg",
-      "/panels/19.jpg"
+      "/panels/18.png",
+      "/panels/19.jpg",
+      "/panels/20.jpg"
     ]
   }
 }
