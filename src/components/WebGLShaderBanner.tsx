@@ -149,7 +149,7 @@ export const WebGLShaderBanner: React.FC<WebGLShaderBannerProps> = ({
       antialias: false,
       premultipliedAlpha: false,
     }) || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
-    if (!gl) return;
+    if (!gl || gl.isContextLost()) return;
 
     // Compile shaders
     const createShader = (type: number, source: string) => {
@@ -259,7 +259,6 @@ export const WebGLShaderBanner: React.FC<WebGLShaderBannerProps> = ({
       if (program) gl.deleteProgram(program);
       if (vertShader) gl.deleteShader(vertShader);
       if (fragShader) gl.deleteShader(fragShader);
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, [variant, isHovered]);
 

@@ -369,9 +369,6 @@ function FlatMangaBackground({
         drawSlotWithEffects(ctx, slot.img, slot, sIdx, panelUrls, scale);
       });
 
-      // Free raw decoded image elements from memory so they don't stay duplicated in system RAM:
-      items.length = 0;
-
       // 4. Dynamically calculate wallTexture.repeat.y from totalHeight with proportional scaling
       const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvasW / Math.max(totalHeight, 1)) * 1.9;
       repeatYRef.current = repeatY;

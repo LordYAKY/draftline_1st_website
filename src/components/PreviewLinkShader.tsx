@@ -108,7 +108,7 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
       antialias: false,
       premultipliedAlpha: true,
     }) || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
-    if (!gl) return;
+    if (!gl || gl.isContextLost()) return;
 
     const createShader = (type: number, src: string) => {
       const shader = gl.createShader(type);
@@ -209,7 +209,6 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
       if (program) gl.deleteProgram(program);
       if (vs) gl.deleteShader(vs);
       if (fs) gl.deleteShader(fs);
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, []);
 

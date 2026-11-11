@@ -166,7 +166,8 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
       antialias: true,
     });
 
-    if (!gl) {
+    if (!gl || gl.isContextLost()) {
+      onBurnStart?.();
       onComplete();
       return;
     }
@@ -184,12 +185,14 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
 
     if (!gl.getShaderParameter(fragShader, gl.COMPILE_STATUS)) {
       console.error('Preloader frag shader compile error:', gl.getShaderInfoLog(fragShader));
+      onBurnStart?.();
       onComplete();
       return;
     }
 
     const program = gl.createProgram();
     if (!program) {
+      onBurnStart?.();
       onComplete();
       return;
     }
@@ -198,6 +201,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       console.error('Preloader program link error:', gl.getProgramInfoLog(program));
+      onBurnStart?.();
       onComplete();
       return;
     }
@@ -542,7 +546,6 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
       if (program) gl.deleteProgram(program);
       if (vertShader) gl.deleteShader(vertShader);
       if (fragShader) gl.deleteShader(fragShader);
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, [onComplete, onBurnStart]);
 

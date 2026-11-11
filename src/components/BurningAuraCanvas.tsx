@@ -92,7 +92,7 @@ export const BurningAuraCanvas: React.FC = () => {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    if (!gl) return;
+    if (!gl || gl.isContextLost()) return;
 
     const vert = gl.createShader(gl.VERTEX_SHADER)!;
     gl.shaderSource(vert, VERT_SRC);
@@ -161,7 +161,6 @@ export const BurningAuraCanvas: React.FC = () => {
       if (prog) gl.deleteProgram(prog);
       if (vert) gl.deleteShader(vert);
       if (frag) gl.deleteShader(frag);
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, []);
 

@@ -194,7 +194,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     };
   }, []);
 
-  // 4. WebGL Lifecycle: Mounted ONLY when isVisible === true, explicitly calls loseContext() on unmount/exit
+  // 4. WebGL Lifecycle: Mounted ONLY when isVisible === true
   useEffect(() => {
     if (!isVisible) return;
 
@@ -206,7 +206,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       antialias: false,
       premultipliedAlpha: false,
     }) || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
-    if (!gl) return;
+    if (!gl || gl.isContextLost()) return;
 
     const createShader = (type: number, source: string) => {
       const shader = gl.createShader(type);
@@ -320,8 +320,6 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       if (program) gl.deleteProgram(program);
       if (vertShader) gl.deleteShader(vertShader);
       if (fragShader) gl.deleteShader(fragShader);
-      // Explicitly lose WebGL context on unmount so mobile never exhausts context limits!
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, [isVisible, isLTR]);
 
