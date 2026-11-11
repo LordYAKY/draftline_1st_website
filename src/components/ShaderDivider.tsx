@@ -84,9 +84,8 @@ const FRAGMENT_SHADER = `
     vec2 uv = gl_FragCoord.xy / uResolution.xy;
     float aspect = uResolution.x / max(uResolution.y, 1.0);
 
-    // Only gate the start (when uProgress < 0.04 on Section 1).
-    // DO NOT cut off at 0.92! Let uHeadX travel all the way to +1.65 / -0.65 so the entire tail slides off the end of the line naturally!
-    float startGate = smoothstep(0.02, 0.07, uProgress);
+    // Only gate the start (at ~1% scroll progress).
+    float startGate = smoothstep(0.005, 0.025, uProgress);
 
     float dx = uv.x - uHeadX;
     // Continuous nose/tail blend based on uScreenDir (+1 moving right -> nose on right, tail on left; -1 moving left -> nose on left, tail on right):
@@ -141,7 +140,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
   const displayProgressRef = useRef(0);
 
   const directionNum = direction === 'ltr' ? 1.0 : -1.0;
-  const initialHeadX = directionNum > 0 ? -0.35 : 1.35;
+  const initialHeadX = directionNum > 0 ? -0.12 : 1.12;
   const prevHeadXRef = useRef(initialHeadX);
   const targetScreenDirRef = useRef(directionNum > 0 ? 1.0 : -1.0);
   const currentScreenDirRef = useRef(directionNum > 0 ? 1.0 : -1.0);
@@ -288,15 +287,16 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       const dt = Math.min((now - lastTimeRef.current) * 0.001, 0.033);
       lastTimeRef.current = now;
 
-      // Slower, capped glide speed so the divider never zips across too fast:
+      // Closer, faster tracking to scroll timing (less sliding lag):
       const diff = targetProgressRef.current - displayProgressRef.current;
-      const maxStep = dt * 0.42; // Takes ~2.4 seconds minimum to glide across the full line
-      const step = Math.max(-maxStep, Math.min(maxStep, diff * 2.8 * dt));
+      const maxStep = dt * 1.15;
+      const step = Math.max(-maxStep, Math.min(maxStep, diff * 9.0 * dt));
       displayProgressRef.current += step;
 
-      // Calculate exact screen-space headX (-0.35 to +1.65 so the ENTIRE tail exits the end of the line!):
+      // Tighter entry (-0.12) so at 1% scroll the nose immediately enters the screen edge,
+      // while still traveling to +1.42 at the end so the full tail exits cleanly:
       const p = displayProgressRef.current;
-      const rawHead = -0.35 + p * 2.0; // -0.35 at p=0, +1.65 at p=1
+      const rawHead = -0.12 + p * 1.54; // -0.12 at p=0, +1.42 at p=1
       const currentHeadX = directionNum > 0 ? rawHead : (1.0 - rawHead);
 
       // Derive movement direction directly from how headX is moving on screen (+1 = Moving Right, -1 = Moving Left):
