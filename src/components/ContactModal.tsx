@@ -179,15 +179,15 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 landscape-cinema-modal w-[94vw] max-w-xl max-h-[85vh] overflow-y-auto overscroll-contain rounded-2xl p-6 sm:p-8 md:p-10 bg-gradient-to-b from-[#1a130b]/80 via-[#0c0a0e]/88 to-[#140d08]/92 backdrop-blur-2xl border border-amber-400/20 shadow-[0_25px_90px_rgba(0,0,0,0.85),0_0_70px_-10px_rgba(245,158,11,0.22),inset_0_1px_24px_rgba(255,190,90,0.08)] select-none will-change-transform"
+        className="relative z-10 contact-modal-container max-lg:w-[86vw] max-lg:max-w-[720px] max-lg:max-h-[84dvh] max-lg:p-4 w-[94vw] lg:max-w-xl lg:max-h-[85vh] overflow-y-auto overscroll-contain rounded-2xl p-6 sm:p-8 md:p-10 bg-gradient-to-b from-[#1a130b]/80 via-[#0c0a0e]/88 to-[#140d08]/92 backdrop-blur-2xl border border-amber-400/20 shadow-[0_25px_90px_rgba(0,0,0,0.85),0_0_70px_-10px_rgba(245,158,11,0.22),inset_0_1px_24px_rgba(255,190,90,0.08)] select-none will-change-transform"
       >
         {/* Floating Close Button */}
         <button
           onClick={handleClose}
-          className="absolute top-6 right-6 w-10 h-10 rounded-full bg-white/[0.06] hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-md z-20"
+          className="absolute top-3 right-3 lg:top-6 lg:right-6 w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-white/[0.06] hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-md z-20"
           title="Close"
         >
-          <X className="w-5 h-5" />
+          <X className="w-4 h-4 lg:w-5 lg:h-5" />
         </button>
 
         {submitted ? (
@@ -211,31 +211,32 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
             </div>
           </div>
         ) : (
-          <form noValidate onSubmit={handleSubmit} className="space-y-5">
-            <div className="space-y-1 pr-8">
-              <div className="brush-text text-xl sm:text-2xl text-amber-400 tracking-wide mb-1">
-                Start a Conversation
+          <form noValidate onSubmit={handleSubmit} className="max-lg:grid max-lg:grid-cols-12 max-lg:gap-4 max-lg:items-stretch lg:space-y-5">
+            {/* Left Column on Phone / Top Section on Desktop */}
+            <div className="max-lg:col-span-5 flex flex-col justify-between max-lg:space-y-2 lg:space-y-4">
+              <div className="space-y-0.5 lg:space-y-1 lg:pr-8">
+                <div className="brush-text text-base sm:text-lg lg:text-2xl text-amber-400 tracking-wide mb-0.5 lg:mb-1">
+                  Start a Conversation
+                </div>
+                <h2 className="anime-title text-2xl sm:text-3xl lg:text-5xl text-white tracking-tight leading-none">
+                  {data.contactSection.modalTitle}
+                </h2>
+                <p className="font-outfit text-[11px] lg:text-sm text-white/70 line-clamp-1 lg:line-clamp-none mt-1">
+                  {data.contactSection.modalSubtitle}
+                </p>
               </div>
-              <h2 className="anime-title text-4xl sm:text-5xl text-white tracking-tight">
-                {data.contactSection.modalTitle}
-              </h2>
-              <p className="font-outfit text-sm text-white/70">
-                {data.contactSection.modalSubtitle}
-              </p>
-            </div>
 
-            <div className="space-y-4 pt-2">
-              {/* Custom Rounded Dropdown Component (Zero Native Select, Zero Windows Blue!) */}
-              <div ref={dropdownRef} className="space-y-1.5 text-left relative z-30">
-                <label className="block text-xs font-cabinet font-semibold uppercase tracking-wider text-white/70">
+              {/* Custom Rounded Dropdown Component */}
+              <div ref={dropdownRef} className="space-y-1 text-left relative z-30">
+                <label className="block text-[10px] lg:text-xs font-cabinet font-semibold uppercase tracking-wider text-white/70">
                   Project Type
                 </label>
 
-                {/* Dropdown Trigger Button with Smooth Rounded Corners */}
+                {/* Dropdown Trigger Button */}
                 <button
                   type="button"
                   onClick={() => setIsDropdownOpen((prev) => !prev)}
-                  className={`w-full flex items-center justify-between bg-[#12121E]/95 border rounded-xl text-white font-sans text-sm p-3.5 outline-none cursor-pointer transition-all ${
+                  className={`w-full flex items-center justify-between bg-[#12121E]/95 border rounded-xl text-white font-sans text-xs lg:text-sm p-2.5 lg:p-3.5 outline-none cursor-pointer transition-all ${
                     isDropdownOpen
                       ? 'border-amber-400/80 shadow-[0_0_15px_rgba(251,191,36,0.25)]'
                       : 'border-white/15 hover:border-white/30'
@@ -243,17 +244,17 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                 >
                   <span className="truncate">{projectType}</span>
                   <ChevronDown
-                    className={`w-4 h-4 text-white/60 transition-transform duration-300 ${
+                    className={`w-3.5 h-3.5 lg:w-4 lg:h-4 text-white/60 transition-transform duration-300 ${
                       isDropdownOpen ? 'rotate-180 text-amber-400' : ''
                     }`}
                   />
                 </button>
 
-                {/* Floating Dark Obsidian Glass Dropdown Menu (100% Solid Opaque!) */}
+                {/* Floating Dark Obsidian Glass Dropdown Menu */}
                 {isDropdownOpen && (
                   <div
                     style={{ backgroundColor: '#0d0a08', opacity: 1 }}
-                    className="absolute top-full left-0 right-0 mt-2 z-50 bg-[#0d0a08] border border-amber-500/30 rounded-xl shadow-[0_25px_70px_rgba(0,0,0,0.98)] py-1.5 overflow-hidden max-h-80 overflow-y-auto scrollbar-thin scrollbar-thumb-white/20 transition-all duration-150"
+                    className="absolute top-full left-0 right-0 mt-2 z-50 bg-[#0d0a08] border border-amber-500/30 rounded-xl shadow-[0_25px_70px_rgba(0,0,0,0.98)] py-1.5 overflow-hidden max-h-56 lg:max-h-80 overflow-y-auto scrollbar-thin scrollbar-thumb-white/20 transition-all duration-150"
                   >
                     {projectOptions.map((opt) => (
                       <button
@@ -261,7 +262,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                         type="button"
                         onClick={() => handleSelectOption(opt)}
                         style={{ backgroundColor: projectType === opt ? 'rgba(245, 158, 11, 0.22)' : 'transparent' }}
-                        className={`w-full text-left px-4 py-2.5 text-sm transition-colors cursor-pointer flex items-center justify-between ${
+                        className={`w-full text-left px-3 py-2 lg:px-4 lg:py-2.5 text-xs lg:text-sm transition-colors cursor-pointer flex items-center justify-between ${
                           projectType === opt
                             ? 'text-amber-200 font-semibold'
                             : 'text-white/85 hover:bg-amber-500/15 hover:text-white'
@@ -275,8 +276,8 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
               </div>
 
               {/* Your Email */}
-              <div className="space-y-1.5 text-left">
-                <label className="block text-xs font-cabinet font-semibold uppercase tracking-wider text-white/70">
+              <div className="space-y-1 text-left">
+                <label className="block text-[10px] lg:text-xs font-cabinet font-semibold uppercase tracking-wider text-white/70">
                   Your Email
                 </label>
                 <input
@@ -287,25 +288,28 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                     setEmail(e.target.value);
                     if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
                   }}
-                  className={`w-full bg-[#12121E]/90 border rounded-xl text-white font-sans text-sm p-3.5 outline-none transition-all ${
+                  className={`w-full bg-[#12121E]/90 border rounded-xl text-white font-sans text-xs lg:text-sm p-2.5 lg:p-3.5 outline-none transition-all ${
                     errors.email ? 'border-[#E61E32]' : 'border-white/15 focus:border-amber-400/70 focus:shadow-[0_0_15px_rgba(251,191,36,0.2)]'
                   }`}
                 />
                 {errors.email && (
-                  <p className="text-[#E61E32] text-xs font-sans tracking-wide mt-1">
+                  <p className="text-[#E61E32] text-[10px] lg:text-xs font-sans tracking-wide mt-0.5">
                     {errors.email}
                   </p>
                 )}
               </div>
+            </div>
 
+            {/* Right Column on Phone / Bottom Section on Desktop */}
+            <div className="max-lg:col-span-7 flex flex-col justify-between max-lg:space-y-2 lg:space-y-4 pt-0 lg:pt-2">
               {/* Tell us about your project */}
-              <div className="space-y-1.5 text-left">
-                <label className="block text-xs font-cabinet font-semibold uppercase tracking-wider text-white/70">
+              <div className="space-y-1 text-left flex-1 flex flex-col">
+                <label className="block text-[10px] lg:text-xs font-cabinet font-semibold uppercase tracking-wider text-white/70">
                   Tell us about your project
                 </label>
                 <textarea
                   ref={messageInputRef}
-                  rows={4}
+                  rows={3}
                   placeholder={
                     projectType === 'Something Else'
                       ? 'Tell us about your project, idea, or custom collaboration...'
@@ -316,22 +320,22 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                     setMessage(e.target.value);
                     if (errors.message) setErrors((prev) => ({ ...prev, message: undefined }));
                   }}
-                  className={`w-full bg-[#12121E]/90 border rounded-xl text-white font-sans text-sm p-3.5 outline-none resize-none transition-all ${
+                  className={`w-full flex-1 min-h-[85px] lg:min-h-[110px] bg-[#12121E]/90 border rounded-xl text-white font-sans text-xs lg:text-sm p-2.5 lg:p-3.5 outline-none resize-none transition-all ${
                     errors.message ? 'border-[#E61E32]' : 'border-white/15 focus:border-amber-400/70 focus:shadow-[0_0_15px_rgba(251,191,36,0.2)]'
                   }`}
                 />
                 {errors.message && (
-                  <p className="text-[#E61E32] text-xs font-sans tracking-wide mt-1">
+                  <p className="text-[#E61E32] text-[10px] lg:text-xs font-sans tracking-wide mt-0.5">
                     {errors.message}
                   </p>
                 )}
               </div>
 
               {/* Submit Button */}
-              <div className="pt-2">
+              <div className="pt-1 lg:pt-2">
                 <button
                   type="submit"
-                  className="w-full py-4 bg-gradient-to-r from-[#E61E32] via-[#FF6B00] to-amber-500 hover:brightness-110 text-white font-cabinet font-bold text-xs uppercase tracking-widest rounded-xl shadow-[0_0_25px_rgba(230,30,50,0.45)] transition-all cursor-pointer"
+                  className="w-full py-2.5 lg:py-4 bg-gradient-to-r from-[#E61E32] via-[#FF6B00] to-amber-500 hover:brightness-110 text-white font-cabinet font-bold text-xs uppercase tracking-widest rounded-xl shadow-[0_0_25px_rgba(230,30,50,0.45)] transition-all cursor-pointer"
                 >
                   SEND MESSAGE
                 </button>

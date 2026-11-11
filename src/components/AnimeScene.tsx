@@ -267,10 +267,10 @@ function FlatMangaBackground({
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
   const currentWallColor = useRef(new THREE.Color('#FFFFFF'));
 
-  const PLANE_W = 48;
-  const PLANE_H = 32;
-  const repeatX = 2.65;
-  const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
+  const PLANE_W = 72;
+  const PLANE_H = 54;
+  const repeatX = 2.65 * 1.7;
+  const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX * 1.9);
 
   // Initial Placeholder Texture (Frame 0: painted instantly so preloader never stalls)
   const initialTexture = useMemo(() => {
@@ -282,7 +282,7 @@ function FlatMangaBackground({
     ctx.fillStyle = '#050508';
     ctx.fillRect(0, 0, canvasW, canvasW);
 
-    const initRepeatY = (PLANE_H / PLANE_W) * repeatX;
+    const initRepeatY = (PLANE_H / PLANE_W) * repeatX * 1.9;
     repeatYRef.current = initRepeatY;
 
     const tex = new THREE.CanvasTexture(canvas);
@@ -368,8 +368,8 @@ function FlatMangaBackground({
         drawSlotWithEffects(ctx, slot.img, slot, sIdx, panelUrls, scale);
       });
 
-      // 4. Dynamically calculate wallTexture.repeat.y from totalHeight with smaller scale (repeatX = 2.65)
-      const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvasW / Math.max(totalHeight, 1));
+      // 4. Dynamically calculate wallTexture.repeat.y from totalHeight with proportional scaling
+      const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvasW / Math.max(totalHeight, 1)) * 1.9;
       repeatYRef.current = repeatY;
 
       // 5. Create new texture and assign to material with preserved scroll offset
@@ -410,9 +410,8 @@ function FlatMangaBackground({
     const lerpAlpha = 1.0 - Math.exp(-6.0 * dt); // Mathematically bounded between 0.0 and 0.18 — NEVER overshoots!
 
     if (meshRef.current) {
-      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(state.camera.quaternion);
-      meshRef.current.position.copy(state.camera.position).addScaledVector(forward, 9.5);
-      meshRef.current.quaternion.copy(state.camera.quaternion);
+      meshRef.current.position.set(0, 0.6, -3.5);
+      meshRef.current.rotation.set(0, 0, 0);
     }
 
     const activeTexture = textureRef.current;
@@ -442,7 +441,7 @@ function FlatMangaBackground({
       rotation={[0, 0, 0]}
       receiveShadow
     >
-      <planeGeometry args={[48, 32]} />
+      <planeGeometry args={[72, 54]} />
       <meshStandardMaterial
         ref={materialRef}
         map={initialTexture}
@@ -678,7 +677,7 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
   }, []);
 
   return (
-    <div className="fixed inset-0 w-full h-[100lvh] h-full pointer-events-none z-[1]">
+    <div className="fixed -top-[15lvh] -bottom-[15lvh] left-0 right-0 w-screen h-[130lvh] bg-[#050508] pointer-events-none z-[1]">
       <Canvas
         shadows
         dpr={isMobile ? 1 : [1, 1.5]}

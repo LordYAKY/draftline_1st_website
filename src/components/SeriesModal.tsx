@@ -146,15 +146,15 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
         className="relative z-10 series-modal-container max-lg:flex max-lg:flex-row max-lg:items-stretch max-lg:gap-3 max-lg:w-[88vw] max-lg:max-w-[740px] max-lg:bg-transparent max-lg:border-none max-lg:shadow-none max-lg:p-0 w-[94vw] lg:max-w-3xl max-h-[85vh] lg:bg-[#07070D] lg:border lg:border-white/10 lg:shadow-[0_25px_90px_rgba(0,0,0,0.95)] lg:rounded-2xl lg:flex lg:flex-col lg:overflow-y-auto group will-change-transform scrollbar-thin scrollbar-thumb-white/20"
       >
         {/* Left Panel on Phone (Details) / Bottom on Desktop */}
-        <div className="series-modal-details order-1 lg:order-2 max-lg:w-[35%] max-lg:bg-[#08080c]/95 max-lg:backdrop-blur-xl max-lg:border max-lg:border-white/10 max-lg:rounded-xl max-lg:p-4 max-lg:flex max-lg:flex-col max-lg:justify-center lg:w-full lg:p-6 lg:sm:p-8 lg:space-y-4 lg:-mt-3 lg:relative lg:z-20">
-          <div>
-            <div className="flex flex-wrap items-baseline gap-3">
-              <h2 className="series-modal-title anime-title text-2xl sm:text-3xl lg:text-6xl text-white tracking-wide drop-shadow-xl leading-tight">
+        <div className="series-modal-details order-1 lg:order-2 max-lg:w-[35%] max-lg:bg-[#08080c]/95 max-lg:backdrop-blur-xl max-lg:border max-lg:border-white/10 max-lg:rounded-xl max-lg:p-4 max-lg:flex max-lg:flex-col max-lg:justify-start max-lg:items-start max-lg:overflow-hidden lg:w-full lg:p-6 lg:sm:p-8 lg:space-y-4 lg:-mt-3 lg:relative lg:z-20">
+          <div className="w-full flex-shrink-0">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <h2 className="series-modal-title anime-title text-lg sm:text-2xl lg:text-6xl text-white tracking-wide drop-shadow-xl leading-tight font-bold">
                 {series.title}
               </h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 mt-1.5 lg:mt-2 text-[10px] sm:text-xs lg:text-sm font-cabinet font-medium text-white/70">
+            <div className="flex flex-wrap items-center gap-2 mt-1 lg:mt-2 text-[10px] sm:text-xs lg:text-sm font-cabinet font-medium text-white/70">
               <span className="text-white font-bold tracking-wider">
                 {series.episodes || series.episodesOrLength}
               </span>
@@ -163,9 +163,17 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
             </div>
           </div>
 
-          {/* Grounded 1-Sentence Story Summary */}
-          <div className="mt-2 lg:mt-0">
-            <p className="font-outfit text-xs sm:text-sm lg:text-base text-white/85 leading-relaxed line-clamp-3 lg:line-clamp-none">
+          {/* Subtle divider on phone */}
+          <div className="w-full h-px bg-white/10 my-2 max-lg:block hidden flex-shrink-0" />
+
+          {/* Grounded Story Summary - Full & Scrollable */}
+          <div
+            data-lenis-prevent="true"
+            onWheel={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
+            className="flex-1 w-full max-lg:overflow-y-auto max-lg:pr-1.5 max-lg:mt-0.5 max-lg:touch-pan-y scrollbar-thin scrollbar-thumb-white/20 mt-2 lg:mt-0"
+          >
+            <p className="font-outfit text-xs sm:text-sm lg:text-base text-white/85 leading-relaxed">
               {series.synopsis}
             </p>
           </div>

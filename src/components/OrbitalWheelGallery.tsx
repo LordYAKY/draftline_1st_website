@@ -979,7 +979,7 @@ function WheelImageLightbox({
         onMouseLeave={handleMouseLeave}
         onClick={(e) => e.stopPropagation()}
         style={tiltStyle}
-        className="relative z-10 landscape-cinema-modal w-[94vw] max-w-4xl max-h-[85vh] overflow-y-auto bg-[#07070D] border border-white/10 shadow-[0_25px_90px_rgba(0,0,0,0.95)] rounded-2xl overflow-hidden group select-none will-change-transform"
+        className="relative z-10 wheel-modal-container max-lg:w-[74vw] max-lg:max-w-[640px] max-lg:max-h-[85dvh] w-[94vw] max-w-4xl max-h-[85vh] overflow-y-auto bg-[#07070D] border border-white/10 shadow-[0_25px_90px_rgba(0,0,0,0.95)] rounded-2xl overflow-hidden group select-none will-change-transform"
       >
         {/* Soft Diagonal Glass Sheen Sweeping Across Surface */}
         <div

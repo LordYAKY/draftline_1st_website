@@ -7,8 +7,8 @@
     color-scheme: dark;
   }
   
-  body {
-    background-color: #0B0B10;
+  html, body, #root {
+    background-color: #050508;
     color: #F5F0E6;
     font-family: 'Plus Jakarta Sans', sans-serif;
     overflow-x: hidden;
@@ -17,6 +17,7 @@
 }
 
 html {
+  background-color: #050508;
   overscroll-behavior: none;
 }
 
@@ -271,6 +272,37 @@ html.lenis, html.lenis body {
     border: none !important;
     box-shadow: none !important;
     padding: 0 !important;
+  }
+
+  .showreel-modal-container {
+    width: 76vw !important;
+    max-width: 660px !important;
+    background: #07070D !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    box-shadow: 0 25px 80px rgba(0, 0, 0, 0.95) !important;
+    border-radius: 1rem !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .wheel-modal-container {
+    width: 74vw !important;
+    max-width: 640px !important;
+    max-height: 85dvh !important;
+    background: #07070D !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    box-shadow: 0 25px 90px rgba(0, 0, 0, 0.95) !important;
+    border-radius: 1rem !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .contact-modal-container {
+    width: 86vw !important;
+    max-width: 720px !important;
+    max-height: 84dvh !important;
+    border-radius: 1rem !important;
+    padding: 1rem !important;
   }
 
   .landscape-cinema-modal {
