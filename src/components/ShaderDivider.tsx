@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -12,30 +12,126 @@ interface ShaderDividerProps {
   nextSectionId?: string;
 }
 
+const VERTEX_SHADER = `
+  attribute vec2 position;
+  void main() {
+    gl_Position = vec4(position, 0.0, 1.0);
+  }
+`;
+
+const FRAGMENT_SHADER = `
+  precision highp float;
+  uniform float uTime;
+  uniform float uProgress;
+  uniform float uDirection; // 1.0 for ltr, -1.0 for rtl
+  uniform vec2 uResolution;
+
+  vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+  vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+  vec3 permute(vec3 x) { return mod289(((x*34.0)+1.0)*x); }
+
+  float snoise(vec2 v) {
+    const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
+    vec2 i  = floor(v + dot(v, C.yy));
+    vec2 x0 = v - i + dot(i, C.xx);
+    vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+    vec4 x12 = x0.xyxy + C.xxzz;
+    x12.xy -= i1;
+    i = mod289(i);
+    vec3 p = permute(permute(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));
+    vec3 m = max(0.5 - vec3(dot(x0,x0), dot(x12.xy,x12.xy), dot(x12.zw,x12.zw)), 0.0);
+    m = m*m; m = m*m;
+    vec3 x = 2.0 * fract(p * C.www) - 1.0;
+    vec3 h = abs(x) - 0.5;
+    vec3 ox = floor(x + 0.5);
+    vec3 a0 = x - ox;
+    m *= 1.79284291400159 - 0.85373472095314 * (a0*a0 + h*h);
+    vec3 g;
+    g.x  = a0.x  * x0.x  + h.x  * x0.y;
+    g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+    return 130.0 * dot(m, g);
+  }
+
+  void main() {
+    vec2 uv = gl_FragCoord.xy / uResolution.xy;
+    float headX = uDirection > 0.0 ? uProgress : (1.0 - uProgress);
+
+    // 1. WIDE HORIZONTAL SPAN (spans 80%+ of the screen width with a long trailing wake):
+    float dx = (uv.x - headX) * (-uDirection);
+    float horizEnv = dx >= 0.0
+      ? exp(-dx * 1.65) // Long, wide horizontal trail behind the slash head
+      : exp(dx * 7.5);  // Sharp leading slash tip
+
+    // Full-width razor hairline track so the seam spans the entire width:
+    float baseTrack = exp(-abs(uv.y - 0.5) * 160.0) * 0.42;
+
+    // 2. RAZOR-THIN VERTICAL PROFILE (NO thick wavy tube, NO outer red lip lines!):
+    float microTension = snoise(vec2(uv.x * 18.0 - uTime * 15.0 * uDirection, uTime * 6.0)) * 0.008 * horizEnv;
+    float dy = abs(uv.y - 0.5 + microTension);
+
+    float razorCore = exp(-dy * 130.0) * horizEnv;
+    float plasmaGlow = exp(-dy * 28.0) * horizEnv * (0.7 + 0.3 * snoise(vec2(uv.x * 10.0 - uTime * 8.0 * uDirection, uv.y * 6.0)));
+
+    // 3. ANISOTROPIC HORIZONTAL SHADER SPARKS (stretched light streaks, NEVER 2D circles, 0% top/bottom clipping!):
+    float verticalSafeMask = smoothstep(0.46, 0.06, abs(uv.y - 0.5));
+    vec2 streakUv = vec2(uv.x * 32.0 - uTime * 14.0 * uDirection, (uv.y - 0.5) * 140.0);
+    float n1 = snoise(streakUv);
+    float n2 = snoise(streakUv * 1.7 + vec2(4.2, -uTime * 9.0));
+    float streaks = pow(max(n1 * 0.6 + n2 * 0.4, 0.0), 7.5) * horizEnv * verticalSafeMask * 2.6;
+
+    vec3 crimson = vec3(0.92, 0.08, 0.18);
+    vec3 moltenOrange = vec3(1.0, 0.36, 0.04);
+    vec3 hotWhite = vec3(1.0, 0.97, 0.92);
+
+    vec3 col = crimson * (plasmaGlow + baseTrack);
+    col = mix(col, moltenOrange, smoothstep(0.12, 0.65, razorCore + streaks * 0.5));
+    col += hotWhite * (pow(razorCore, 1.6) * 1.35 + streaks);
+
+    float alpha = clamp((plasmaGlow * 0.8 + razorCore + streaks + baseTrack) * verticalSafeMask, 0.0, 1.0);
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
 export const ShaderDivider: React.FC<ShaderDividerProps> = ({
-  accentColor = '#E61E32',
-  secondaryColor = '#FF5500',
   direction = 'ltr',
   prevSectionId: _prevSectionId,
   nextSectionId: _nextSectionId,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isVisible, setIsVisible] = useState(false);
   const progressRef = useRef(0);
-  const isVisibleRef = useRef(false);
 
   const isLTR = direction === 'ltr';
 
-  // ScrollTrigger for Beam Progress (strictly scrubs progress without flip-flop)
+  // 1. IntersectionObserver with rootMargin: '150px' to mount/unmount canvas
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsVisible(entry.isIntersecting);
+      },
+      { rootMargin: '150px' }
+    );
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
+  // 2. ScrollTrigger for Beam Progress (strictly scrubs progress without flip-flop)
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     const stSlice = ScrollTrigger.create({
       trigger: el,
-      start: 'top 85%',
-      end: 'top 15%',
-      scrub: 0.4,
+      start: 'top 95%',
+      end: 'top 5%',
+      scrub: 0.3,
       onUpdate: (self) => {
         progressRef.current = self.progress;
       },
@@ -46,20 +142,82 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     };
   }, []);
 
-  // High-DPI 2D Canvas Incision Beam (100% WebGL Context-Free — Zero Context Lost [x_x] Crashes!)
+  // 3. WebGL Lifecycle: Mounted ONLY when isVisible === true, explicitly calls loseContext() on unmount/exit
   useEffect(() => {
+    if (!isVisible) return;
+
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const gl = (canvas.getContext('webgl', {
+      alpha: true,
+      antialias: false,
+      premultipliedAlpha: false,
+    }) || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
+    if (!gl) return;
+
+    const createShader = (type: number, source: string) => {
+      const shader = gl.createShader(type);
+      if (!shader) return null;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.error('ShaderDivider compile error:', gl.getShaderInfoLog(shader));
+        gl.deleteShader(shader);
+        return null;
+      }
+      return shader;
+    };
+
+    const vertShader = createShader(gl.VERTEX_SHADER, VERTEX_SHADER);
+    const fragShader = createShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+    if (!vertShader || !fragShader) return;
+
+    const program = gl.createProgram();
+    if (!program) return;
+    gl.attachShader(program, vertShader);
+    gl.attachShader(program, fragShader);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error('ShaderDivider link error:', gl.getProgramInfoLog(program));
+      return;
+    }
+    gl.useProgram(program);
+
+    const quadBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([
+        -1.0, -1.0,
+         1.0, -1.0,
+        -1.0,  1.0,
+        -1.0,  1.0,
+         1.0, -1.0,
+         1.0,  1.0,
+      ]),
+      gl.STATIC_DRAW
+    );
+
+    const posAttr = gl.getAttribLocation(program, 'position');
+    gl.enableVertexAttribArray(posAttr);
+    gl.vertexAttribPointer(posAttr, 2, gl.FLOAT, false, 0, 0);
+
+    const uTimeLoc = gl.getUniformLocation(program, 'uTime');
+    const uProgressLoc = gl.getUniformLocation(program, 'uProgress');
+    const uDirectionLoc = gl.getUniformLocation(program, 'uDirection');
+    const uResolutionLoc = gl.getUniformLocation(program, 'uResolution');
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.clearColor(0.0, 0.0, 0.0, 0.0);
 
     let animId = 0;
     const startTime = performance.now();
 
     const resize = () => {
       const width = canvas.offsetWidth || 1200;
-      const height = canvas.offsetHeight || 80;
+      const height = canvas.offsetHeight || 48;
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const displayW = Math.floor(width * dpr);
       const displayH = Math.floor(height * dpr);
@@ -67,222 +225,56 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       if (canvas.width !== displayW || canvas.height !== displayH) {
         canvas.width = displayW;
         canvas.height = displayH;
+        gl.viewport(0, 0, displayW, displayH);
       }
     };
     resize();
     window.addEventListener('resize', resize);
 
+    const dirVal = isLTR ? 1.0 : -1.0;
+
     const render = (now: number) => {
-      if (!isVisibleRef.current) {
-        animId = 0;
-        return;
-      }
       animId = requestAnimationFrame(render);
-
-      const w = canvas.width;
-      const h = canvas.height;
-      if (w <= 0 || h <= 0) return;
-
       const elapsed = (now - startTime) * 0.001;
-      const progress = Math.max(0, Math.min(1, progressRef.current));
 
-      ctx.clearRect(0, 0, w, h);
+      gl.clearColor(0.0, 0.0, 0.0, 0.0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
 
-      // Head position follows scroll progress
-      const uHead = isLTR ? progress : 1.0 - progress;
-      const headX = uHead * w;
-      const midY = h * 0.5;
+      gl.useProgram(program);
+      gl.uniform1f(uTimeLoc, elapsed);
+      gl.uniform1f(uProgressLoc, progressRef.current);
+      gl.uniform1f(uDirectionLoc, dirVal);
+      gl.uniform2f(uResolutionLoc, canvas.width, canvas.height);
 
-      const isMobile = window.innerWidth < 768;
-      const mobileScale = isMobile ? 0.45 : 1.0;
-      const maxSplit = (h * 0.22) * mobileScale;
-      const incisionCurve = Math.max(0.15, Math.min(1.0, Math.sin(progress * Math.PI) * 1.35));
-
-      // Active zone around headX
-      const beamHalfWidth = w * (isMobile ? 0.35 : 0.28);
-      const startX = Math.max(0, headX - beamHalfWidth);
-      const endX = Math.min(w, headX + beamHalfWidth);
-
-      if (endX <= startX) return;
-
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-
-      const step = isMobile ? 8 : 5;
-      const numPoints = Math.ceil((endX - startX) / step) + 1;
-
-      // Sample points along the incision
-      const upperPts: { x: number; y: number }[] = [];
-      const lowerPts: { x: number; y: number }[] = [];
-      const centerPts: { x: number; y: number; env: number }[] = [];
-
-      for (let i = 0; i < numPoints; i++) {
-        const x = Math.min(endX, startX + i * step);
-        const distNorm = Math.abs(x - headX) / (beamHalfWidth * 0.65);
-        const env = Math.exp(-distNorm * distNorm * 2.8);
-
-        // Continuous hyper-beam jiggle physics
-        const jiggle =
-          (Math.sin(x * 0.035 - elapsed * 24.0) * 3.2 +
-            Math.cos(x * 0.075 + elapsed * 18.0) * 2.2) *
-          env *
-          mobileScale;
-
-        const split = env * maxSplit * incisionCurve;
-
-        upperPts.push({ x, y: midY - split + jiggle * 0.35 });
-        lowerPts.push({ x, y: midY + split + jiggle * 0.35 });
-        centerPts.push({ x, y: midY + jiggle, env });
-      }
-
-      // 1. Tapered Katana Eye Cut Interior Aura
-      if (upperPts.length > 2) {
-        ctx.beginPath();
-        ctx.moveTo(upperPts[0].x, upperPts[0].y);
-        for (let i = 1; i < upperPts.length; i++) {
-          ctx.lineTo(upperPts[i].x, upperPts[i].y);
-        }
-        for (let i = lowerPts.length - 1; i >= 0; i--) {
-          ctx.lineTo(lowerPts[i].x, lowerPts[i].y);
-        }
-        ctx.closePath();
-
-        const auraGrad = ctx.createRadialGradient(
-          headX,
-          midY,
-          0,
-          headX,
-          midY,
-          beamHalfWidth * 0.8
-        );
-        auraGrad.addColorStop(0, 'rgba(230, 30, 50, 0.28)');
-        auraGrad.addColorStop(0.5, 'rgba(255, 85, 0, 0.12)');
-        auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = auraGrad;
-        ctx.fill();
-      }
-
-      // 2. Upper and Lower Glowing Crimson Incision Cut Lines
-      const drawCutLine = (pts: { x: number; y: number }[]) => {
-        if (pts.length < 2) return;
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (let i = 1; i < pts.length; i++) {
-          ctx.lineTo(pts[i].x, pts[i].y);
-        }
-
-        const lineGrad = ctx.createLinearGradient(startX, 0, endX, 0);
-        lineGrad.addColorStop(0, 'rgba(230, 30, 50, 0)');
-        lineGrad.addColorStop(0.5, accentColor);
-        lineGrad.addColorStop(1, 'rgba(230, 30, 50, 0)');
-
-        ctx.strokeStyle = lineGrad;
-        ctx.lineWidth = isMobile ? 1.5 : 2.5;
-        ctx.stroke();
-      };
-      drawCutLine(upperPts);
-      drawCutLine(lowerPts);
-
-      // 3. Center White-Hot Plasma Incision Beam
-      if (centerPts.length > 2) {
-        const drawBeamPass = (
-          color: string,
-          widthPx: number,
-          alpha: number
-        ) => {
-          ctx.beginPath();
-          ctx.moveTo(centerPts[0].x, centerPts[0].y);
-          for (let i = 1; i < centerPts.length; i++) {
-            ctx.lineTo(centerPts[i].x, centerPts[i].y);
-          }
-          const beamGrad = ctx.createLinearGradient(startX, 0, endX, 0);
-          beamGrad.addColorStop(0, 'rgba(0,0,0,0)');
-          beamGrad.addColorStop(0.2, color);
-          beamGrad.addColorStop(0.5, '#FFFFFF');
-          beamGrad.addColorStop(0.8, color);
-          beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
-
-          ctx.strokeStyle = beamGrad;
-          ctx.lineWidth = widthPx;
-          ctx.globalAlpha = alpha;
-          ctx.stroke();
-        };
-
-        // Broad crimson glow
-        drawBeamPass(accentColor, isMobile ? 8 : 14, 0.45);
-        // Intense molten orange core
-        drawBeamPass(secondaryColor, isMobile ? 4 : 7, 0.85);
-        // Razor white-hot laser center
-        drawBeamPass('#FFF8EB', isMobile ? 1.5 : 2.5, 1.0);
-      }
-
-      // 4. Trailing Ember Sparks
-      ctx.globalAlpha = 0.9;
-      for (let i = 0; i < 9; i++) {
-        const seed = (i * 91.23 + elapsed * 1.5) % 1.0;
-        const trailDir = isLTR ? -1 : 1;
-        const sparkX = headX + trailDir * (seed * beamHalfWidth * 0.7);
-        const sparkY =
-          midY +
-          Math.sin(i * 3.7 + elapsed * 8.0) * (maxSplit * 0.65) +
-          (Math.cos(seed * 12.0) - 0.5) * 6;
-
-        if (sparkX >= 0 && sparkX <= w) {
-          const sparkSize = (1.2 + (i % 3) * 0.8) * (isMobile ? 0.7 : 1.0);
-          ctx.beginPath();
-          ctx.arc(sparkX, sparkY, sparkSize, 0, Math.PI * 2);
-          ctx.fillStyle = i % 2 === 0 ? '#FFF8EB' : secondaryColor;
-          ctx.fill();
-        }
-      }
-
-      ctx.restore();
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
 
-    const startLoop = () => {
-      if (animId === 0) {
-        animId = requestAnimationFrame(render);
-      }
-    };
-
-    const stopLoop = () => {
-      if (animId !== 0) {
-        cancelAnimationFrame(animId);
-        animId = 0;
-      }
-    };
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        isVisibleRef.current = entry.isIntersecting;
-        if (entry.isIntersecting) {
-          startLoop();
-        } else {
-          stopLoop();
-        }
-      },
-      { threshold: 0.01 }
-    );
-    observer.observe(canvas);
+    animId = requestAnimationFrame(render);
 
     return () => {
-      observer.disconnect();
-      stopLoop();
+      if (animId) cancelAnimationFrame(animId);
       window.removeEventListener('resize', resize);
+      if (quadBuffer) gl.deleteBuffer(quadBuffer);
+      if (program) gl.deleteProgram(program);
+      if (vertShader) gl.deleteShader(vertShader);
+      if (fragShader) gl.deleteShader(fragShader);
+      // Explicitly lose WebGL context on unmount so mobile never exhausts context limits!
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
-  }, [accentColor, secondaryColor, isLTR]);
+  }, [isVisible, isLTR]);
 
   return (
     <div
       ref={containerRef}
       className="relative w-full h-0 z-20 pointer-events-none select-none overflow-visible bg-transparent"
     >
-      {/* 100% Context-Safe High-DPI 2D Canvas centered over the seam */}
-      <canvas
-        ref={canvasRef}
-        className="absolute -top-10 left-0 right-0 w-full h-20 pointer-events-none bg-transparent"
-        style={{ background: 'transparent' }}
-      />
+      {isVisible && (
+        <canvas
+          ref={canvasRef}
+          className="absolute -top-6 left-0 right-0 w-full h-12 block pointer-events-none bg-transparent"
+          style={{ background: 'transparent' }}
+        />
+      )}
     </div>
   );
 };
