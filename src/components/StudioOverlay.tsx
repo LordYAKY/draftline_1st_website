@@ -3,6 +3,7 @@ import { Play } from 'lucide-react';
 import { SeriesDetail } from './SeriesModal';
 import { ShaderDivider } from './ShaderDivider';
 import { OrbitalWheelGallery } from './OrbitalWheelGallery';
+import { PreviewLinkShader } from './PreviewLinkShader';
 import { useSiteData } from '../context/SiteDataContext';
 
 interface StudioOverlayProps {
@@ -267,6 +268,34 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                     {activeSeries.partnerOrCredit ? activeSeries.partnerOrCredit : 'With Draftline Studio'}
                   </span>
                 </div>
+              </div>
+            </div>
+
+            {/* Middle + Bottom: WebGL Shader Link Bridge & Frameless Brief Info */}
+            <div className="relative w-full -mt-2 min-h-[85px] lg:min-h-[105px] flex flex-col justify-start overflow-visible">
+              {/* Live WebGL GLSL Shader Bridge flowing downward from preview card */}
+              <PreviewLinkShader
+                color={activeSeries.color}
+                triggerKey={activeSeries.id}
+                className="absolute inset-0 w-full h-full"
+              />
+
+              {/* Frameless Brief Info for active series (Zero symbols, Zero pill boxes, Zero wireframe borders) */}
+              <div
+                key={activeSeries.id}
+                className="relative z-10 pt-4 px-2 pointer-events-none transition-all duration-300 animate-fadeIn"
+              >
+                <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider mb-1 font-outfit">
+                  <span style={{ color: activeSeries.color }}>
+                    {activeSeries.category}
+                  </span>
+                  <span className="text-white/45">
+                    {activeSeries.episodesOrLength}
+                  </span>
+                </div>
+                <p className="text-white/85 text-xs lg:text-sm leading-relaxed font-outfit max-w-md">
+                  {activeSeries.synopsis}
+                </p>
               </div>
             </div>
           </div>

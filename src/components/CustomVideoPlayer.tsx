@@ -365,60 +365,62 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative w-full aspect-video bg-black overflow-hidden select-none flex-shrink-0 group/player"
+      className="relative w-full aspect-video bg-black overflow-visible select-none flex-shrink-0 group/player"
     >
-      {/* 1. Video Render Area */}
-      {isYouTube ? (
-        <div className="relative w-full h-full overflow-hidden bg-black">
-          {/* Overscan crop (-mt-[80px], h-[calc(100%+160px)]) hides YouTube title/avatar & bottom logo */}
-          <div className="w-full h-[calc(100%+160px)] -mt-[80px] pointer-events-none">
-            <div id={playerIdRef.current} className="w-full h-full" />
+      {/* 1. Video Render Area — overflow-hidden lives strictly inside here */}
+      <div className="absolute inset-0 overflow-hidden rounded-t-2xl">
+        {isYouTube ? (
+          <div className="relative w-full h-full overflow-hidden bg-black">
+            {/* Overscan crop (-mt-[80px], h-[calc(100%+160px)]) hides YouTube title/avatar & bottom logo */}
+            <div className="w-full h-[calc(100%+160px)] -mt-[80px] pointer-events-none">
+              <div id={playerIdRef.current} className="w-full h-full" />
+            </div>
           </div>
-        </div>
-      ) : (
-        <div onClick={handleTogglePlay} className="relative w-full h-full bg-black cursor-pointer">
-          <video
-            ref={videoRef}
-            autoPlay
-            muted={isMuted}
-            loop
-            playsInline
-            onTimeUpdate={handleHtml5TimeUpdate}
-            onLoadedMetadata={handleHtml5LoadedMetadata}
-            onPlay={() => setIsPlaying(true)}
-            onPause={() => setIsPlaying(false)}
-            poster={posterUrl}
-            className="w-full h-full object-cover transition-transform duration-700 group-hover/player:scale-[1.01] will-change-transform"
-          >
-            <source src={fallbackVideoUrl} type="video/mp4" />
-          </video>
-        </div>
-      )}
+        ) : (
+          <div onClick={handleTogglePlay} className="relative w-full h-full bg-black cursor-pointer">
+            <video
+              ref={videoRef}
+              autoPlay
+              muted={isMuted}
+              loop
+              playsInline
+              onTimeUpdate={handleHtml5TimeUpdate}
+              onLoadedMetadata={handleHtml5LoadedMetadata}
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => setIsPlaying(false)}
+              poster={posterUrl}
+              className="w-full h-full object-cover transition-transform duration-700 group-hover/player:scale-[1.01] will-change-transform"
+            >
+              <source src={fallbackVideoUrl} type="video/mp4" />
+            </video>
+          </div>
+        )}
 
-      {/* 2. Pause / End Shield (100% hides YouTube "More Videos" popup!) */}
-      {(!isPlaying || isBuffering) && (
-        <div
-          onClick={handleTogglePlay}
-          className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center transition-opacity z-10 cursor-pointer"
-        >
-          {posterUrl && (
-            <img
-              src={posterUrl}
-              alt={title || 'Poster'}
-              className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
-            />
-          )}
+        {/* 2. Pause / End Shield (100% hides YouTube "More Videos" popup!) */}
+        {(!isPlaying || isBuffering) && (
           <div
-            className="video-player-center-play relative z-10 w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center text-white shadow-[0_0_35px_rgba(230,30,50,0.8)] transform hover:scale-110 transition-transform cursor-pointer"
-            style={{ backgroundColor: accentColor }}
+            onClick={handleTogglePlay}
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center transition-opacity z-10 cursor-pointer"
           >
-            <Play className="w-7 h-7 sm:w-8 sm:h-8 fill-current translate-x-0.5" />
+            {posterUrl && (
+              <img
+                src={posterUrl}
+                alt={title || 'Poster'}
+                className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
+              />
+            )}
+            <div
+              className="video-player-center-play relative z-10 w-10 h-10 lg:w-20 lg:h-20 rounded-full flex items-center justify-center text-white shadow-[0_0_35px_rgba(230,30,50,0.8)] transform hover:scale-110 transition-transform cursor-pointer"
+              style={{ backgroundColor: accentColor }}
+            >
+              <Play className="w-5 h-5 lg:w-8 lg:h-8 fill-current translate-x-0.5" />
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* 3. Floating Top Bar with Studio Title & Circular Close Button */}
-      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-4 sm:p-6 bg-gradient-to-b from-black/85 via-black/35 to-transparent pointer-events-none">
+      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-2.5 lg:p-6 bg-gradient-to-b from-black/85 via-black/35 to-transparent pointer-events-none">
         {topHeaderContent ? (
           <div className="pointer-events-auto">{topHeaderContent}</div>
         ) : (
@@ -429,57 +431,57 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
             e.stopPropagation();
             onClose();
           }}
-          className="pointer-events-auto w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/40 backdrop-blur-md hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
+          className="pointer-events-auto w-6 h-6 lg:w-10 lg:h-10 rounded-full bg-black/40 backdrop-blur-md hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
           title="Close"
         >
-          <X className="w-4 h-4 sm:w-5 sm:h-5" />
+          <X className="w-3 h-3 lg:w-5 lg:h-5" />
         </button>
       </div>
 
-      {/* 4. Embedded Control Bar (Play/Pause, Scrub, Timer, Dynamic Quality, Fullscreen) */}
+      {/* 4. Embedded Control Bar (Overlaid inside bottom of 16:9 Video Frame) */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="video-player-bottom-bar absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#07070D] via-[#07070D]/85 to-transparent pt-14 pb-4 px-4 sm:px-6 flex flex-col gap-3 z-20 pointer-events-auto"
+        className="video-player-bottom-bar absolute bottom-0 inset-x-0 z-30 px-2.5 py-1.5 lg:px-5 lg:py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex flex-col gap-1 lg:gap-2 pointer-events-auto"
       >
         {/* Scrubber Progress Bar */}
         <div
           onClick={handleScrubberClick}
-          className="w-full h-1.5 hover:h-2.5 bg-white/20 cursor-pointer relative group/scrub transition-all rounded-full overflow-hidden"
+          className="w-full h-[2px] lg:h-1 hover:h-1.5 lg:hover:h-2 bg-white/20 cursor-pointer relative group/scrub transition-all rounded-full overflow-hidden mb-1 lg:mb-2"
           title="Seek"
         >
           <div
             className="h-full bg-gradient-to-r from-[#8A0814] via-[#E61E32] to-[#FF5500] relative rounded-full"
             style={{ width: `${currentTimePercent}%` }}
           >
-            <div className="absolute right-0 top-1/2 -translate-y-1/2 w-2 h-3.5 bg-white shadow-[0_0_8px_#E61E32] rounded-full" />
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1.5 h-2.5 lg:w-2 lg:h-3.5 bg-white shadow-[0_0_8px_#E61E32] rounded-full" />
           </div>
         </div>
 
         {/* Controls Row */}
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-2 lg:gap-4">
             <button
               onClick={handleTogglePlay}
-              className="w-8 h-8 text-white/90 hover:text-[#E61E32] hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
+              className="w-5 h-5 lg:w-8 lg:h-8 text-white/90 hover:text-[#E61E32] hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
               title={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying ? (
-                <Pause className="w-5 h-5 fill-current" />
+                <Pause className="w-3 h-3 lg:w-5 lg:h-5 fill-current" />
               ) : (
-                <Play className="w-5 h-5 fill-current translate-x-0.5" />
+                <Play className="w-3 h-3 lg:w-5 lg:h-5 fill-current translate-x-0.5" />
               )}
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 lg:gap-2">
               <button
                 onClick={handleToggleMute}
-                className="text-white/80 hover:text-white hover:scale-110 transition-transform cursor-pointer p-1"
+                className="text-white/80 hover:text-white hover:scale-110 transition-transform cursor-pointer p-0.5 lg:p-1"
                 title={isMuted || volume === 0 ? 'Unmute' : 'Mute'}
               >
                 {isMuted || volume === 0 ? (
-                  <VolumeX className="w-5 h-5 text-[#E61E32]" />
+                  <VolumeX className="w-3 h-3 lg:w-5 lg:h-5 text-[#E61E32]" />
                 ) : (
-                  <Volume2 className="w-5 h-5 text-white" />
+                  <Volume2 className="w-3 h-3 lg:w-5 lg:h-5 text-white" />
                 )}
               </button>
 
@@ -490,36 +492,36 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
                 step="0.01"
                 value={isMuted ? 0 : volume}
                 onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-                className="w-16 sm:w-20 h-1.5 accent-[#E61E32] bg-white/25 rounded-full cursor-pointer outline-none"
+                className="w-10 lg:w-20 h-[2px] lg:h-1 accent-[#E61E32] cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-2 [&::-webkit-slider-thumb]:h-2 lg:[&::-webkit-slider-thumb]:w-3 lg:[&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#E61E32]"
                 title="Volume"
               />
             </div>
 
-            <span className="font-cabinet font-semibold text-xs text-white/90 tracking-wider">
+            <span className="whitespace-nowrap font-cabinet font-semibold text-[8.5px] lg:text-xs text-white/90 tracking-wider">
               {formatSeconds(currentSec)} / {formatSeconds(durationSec)}
             </span>
           </div>
 
           {/* Quality & Fullscreen */}
-          <div className="flex items-center gap-3 relative">
+          <div className="flex items-center gap-1.5 lg:gap-3 relative">
             <div className="relative">
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   setIsQualityMenuOpen(!isQualityMenuOpen);
                 }}
-                className="w-8 h-8 text-white/80 hover:text-white hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
+                className="w-5 h-5 lg:w-8 lg:h-8 text-white/80 hover:text-white hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
                 title="Quality"
               >
-                <MoreVertical className="w-4 h-4" />
+                <MoreVertical className="w-3 h-3 lg:w-4 lg:h-4" />
               </button>
 
               {isQualityMenuOpen && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute bottom-11 right-0 z-30 w-36 bg-[#0B0B14]/95 border border-white/10 rounded-xl shadow-[0_15px_40px_rgba(0,0,0,0.9)] p-1.5 flex flex-col space-y-1 backdrop-blur-xl"
+                  className="absolute bottom-full mb-1.5 right-0 z-50 w-24 lg:w-36 max-h-36 lg:max-h-52 overflow-y-auto bg-[#0B0B14]/95 border border-white/10 rounded-lg lg:rounded-xl shadow-[0_15px_40px_rgba(0,0,0,0.9)] p-1 lg:p-1.5 flex flex-col space-y-0.5 lg:space-y-1 backdrop-blur-xl"
                 >
-                  <div className="px-3 py-1 text-[10px] font-cabinet font-bold uppercase tracking-wider text-white/50 border-b border-white/10 mb-1">
+                  <div className="px-2 py-0.5 lg:px-3 lg:py-1 text-[8px] lg:text-[10px] font-cabinet font-bold uppercase tracking-wider text-white/50 border-b border-white/10 mb-0.5">
                     Quality
                   </div>
                   {qualityOptions.map((opt) => {
@@ -531,14 +533,14 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
                           handleSelectQuality(opt.key);
                           setIsQualityMenuOpen(false);
                         }}
-                        className={`w-full flex items-center justify-between px-3 py-1.5 text-xs font-sans text-left transition-colors cursor-pointer rounded-lg ${
+                        className={`w-full flex items-center justify-between px-2 py-0.5 lg:px-3 lg:py-1.5 text-[8.5px] lg:text-xs font-sans text-left transition-colors cursor-pointer rounded-md lg:rounded-lg ${
                           isSelected
                             ? 'bg-[#E61E32] text-white font-bold'
                             : 'text-white/80 hover:bg-white/10 hover:text-white'
                         }`}
                       >
                         <span>{opt.label}</span>
-                        {isSelected && <Check className="w-3.5 h-3.5" />}
+                        {isSelected && <Check className="w-2.5 h-2.5 lg:w-3.5 lg:h-3.5" />}
                       </button>
                     );
                   })}
@@ -548,10 +550,10 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
 
             <button
               onClick={handleFullscreen}
-              className="w-8 h-8 text-white/80 hover:text-white hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
+              className="w-5 h-5 lg:w-8 lg:h-8 text-white/80 hover:text-white hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
               title="Fullscreen"
             >
-              <Maximize className="w-4 h-4" />
+              <Maximize className="w-3 h-3 lg:w-4 lg:h-4" />
             </button>
           </div>
         </div>

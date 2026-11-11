@@ -250,7 +250,13 @@ html.lenis, html.lenis body {
   }
 
   /* 7. Popups / Modals on Landscape Phone */
-  .landscape-cinema-modal,
+  .landscape-cinema-modal {
+    width: min(85dvh, 54vw) !important;
+    max-width: 440px !important;
+    max-height: 80dvh !important;
+    padding: 8px !important;
+  }
+
   .popup-card-container {
     width: min(105dvh, 62vw) !important;
     max-height: 80dvh !important;
@@ -274,16 +280,9 @@ html.lenis, html.lenis body {
   }
 
   /* 9. Video Player UI Controls on Phone */
-  .video-player-bottom-bar {
-    transform: scale(0.65) !important;
-    transform-origin: bottom center !important;
-    padding-bottom: 2px !important;
-    gap: 4px !important;
-  }
-
   .video-player-center-play {
-    width: 2.75rem !important;
-    height: 2.75rem !important;
+    width: 2.5rem !important;
+    height: 2.5rem !important;
   }
 
   .video-player-center-play svg {

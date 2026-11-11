@@ -143,7 +143,7 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 landscape-cinema-modal w-[94vw] max-w-3xl max-h-[85vh] overflow-y-auto overscroll-contain bg-[#07070D] border border-white/10 shadow-[0_25px_90px_rgba(0,0,0,0.95)] rounded-2xl flex flex-col group will-change-transform scrollbar-thin scrollbar-thumb-white/20"
+        className="relative z-10 landscape-cinema-modal max-lg:w-[54vw] max-lg:max-w-[440px] w-[94vw] max-w-3xl max-h-[85vh] overflow-y-auto overscroll-contain bg-[#07070D] border border-white/10 shadow-[0_25px_90px_rgba(0,0,0,0.95)] rounded-2xl flex flex-col group will-change-transform scrollbar-thin scrollbar-thumb-white/20"
       >
         {/* 1. Full-Bleed Edge-to-Edge Custom Video Viewport (Supports YouTube & Direct Video) */}
         <CustomVideoPlayer
