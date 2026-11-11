@@ -28,9 +28,9 @@ const FRAGMENT_SHADER = `
 
   uniform float uTime;
   uniform float uProgress;
-  uniform float uDirection;     // +1.0 (ltr) or -1.0 (rtl)
-  uniform float uScrollFlowDir; // Smoothly lerped between +1.0 (scrolling down) and -1.0 (scrolling up)
-  uniform float uFlowPhase;     // Integrated phase that smoothly reverses direction with ZERO jump!
+  uniform float uHeadX;
+  uniform float uScreenDir; // +1.0 when divider is moving RIGHT, -1.0 when divider is moving LEFT
+  uniform float uFlowPhase; // Integrated phase moving in the exact same direction as the divider
   uniform vec2 uResolution;
 
   vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -59,66 +59,60 @@ const FRAGMENT_SHADER = `
     return 130.0 * dot(m, g);
   }
 
-  float directionalEmbers(vec2 uv, float aspect, float headX, float flowDir, float phase, float densityScale) {
-    // Aspect-corrected metric coordinates so particles are true round/teardrop embers (NEVER stretched 26:1 horizontal lines!):
-    vec2 metricP = vec2((uv.x - headX) * aspect * 0.38, (uv.y - 0.5)) * densityScale;
-    // Advect horizontally using the integrated phase (smoothly reverses direction when scrolling up vs down!):
-    metricP.x += phase * densityScale * 1.35;
-    metricP.y += sin(metricP.x * 0.8 + uTime * 2.0) * 0.12;
+  float softEmbers(vec2 uv, float aspect, float phase, float densityScale) {
+    // 1. Use world screen uv.x (NOT uv.x - headX so particles never stick!)
+    // 2. SUBTRACT phase (- phase) so positive phase moves particles RIGHT (+X) and negative phase moves particles LEFT (-X)!
+    vec2 metricP = vec2(uv.x * aspect * 0.32 * densityScale - phase * densityScale, (uv.y - 0.5) * densityScale * 0.85);
+    metricP.y += sin(metricP.x * 0.9 + uTime * 1.6) * 0.08;
 
     vec2 id = floor(metricP);
     vec2 local = fract(metricP) - 0.5;
     float seed = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453);
-    if (seed < 0.52) return 0.0;
+    if (seed < 0.56) return 0.0;
 
-    vec2 jitter = (vec2(fract(seed * 17.3), fract(seed * 43.7)) - 0.5) * 0.45;
+    // Keep jitter <= 0.18 and radius <= 0.22 so (0.18 + 0.22 = 0.40 < 0.50) — NEVER touches cell walls or clips into rectangular blocks!
+    vec2 jitter = (vec2(fract(seed * 17.3), fract(seed * 43.7)) - 0.5) * 0.34;
     vec2 p = local - jitter;
 
-    // Directional teardrop shape: blunt bright head facing movement (flowDir), tapered tail trailing behind!
-    float tailSide = p.x * (-flowDir);
-    float stretchX = tailSide > 0.0 ? (0.45 / (1.0 + abs(flowDir) * 1.4)) : 1.35;
-    float d = length(vec2(p.x * stretchX, p.y * 1.25));
-
-    float core = smoothstep(0.18, 0.01, d);
-    float glow = exp(-d * d * 18.0) * smoothstep(0.45, 0.05, d);
-    float pulse = 0.7 + 0.3 * sin(uTime * 3.5 + seed * 62.8);
-    return (core * 0.8 + glow * 0.9) * pulse;
+    float d = length(vec2(p.x * 0.85, p.y * 1.15));
+    float orb = smoothstep(0.22, 0.0, d) * exp(-d * d * 24.0);
+    float twinkle = 0.72 + 0.28 * sin(uTime * 3.0 + seed * 62.8);
+    return orb * twinkle;
   }
 
   void main() {
     vec2 uv = gl_FragCoord.xy / uResolution.xy;
     float aspect = uResolution.x / max(uResolution.y, 1.0);
-    float ignition = smoothstep(0.04, 0.11, uProgress) * smoothstep(1.0, 0.92, uProgress);
 
-    float rawHead = mix(-0.22, 1.22, uProgress);
-    float headX = uDirection > 0.0 ? rawHead : (1.0 - rawHead);
+    // Only gate the start (when uProgress < 0.04 on Section 1).
+    // DO NOT cut off at 0.92! Let uHeadX travel all the way to +1.65 / -0.65 so the entire tail slides off the end of the line naturally!
+    float startGate = smoothstep(0.02, 0.07, uProgress);
 
-    // Continuous signed flow direction (+1 moving right, -1 moving left, passes smoothly through 0.0 with ZERO jump!):
-    float signedFlow = uDirection * uScrollFlowDir;
-    float dx = uv.x - headX;
-
-    // Continuous nose/tail morphing (NO discontinuous if/else clamp at 0.0 -> ZERO 1-frame flash!):
-    float dirBlend = clamp(signedFlow * 0.5 + 0.5, 0.0, 1.0);
-    float rightDecay = mix(2.6, 10.5, dirBlend); // Steep nose (10.5) when moving right, long tail (2.6) when moving left
-    float leftDecay  = mix(10.5, 2.6, dirBlend); // Steep nose (10.5) when moving left, long tail (2.6) when moving right
+    float dx = uv.x - uHeadX;
+    // Continuous nose/tail blend based on uScreenDir (+1 moving right -> nose on right, tail on left; -1 moving left -> nose on left, tail on right):
+    float dirBlend = clamp(uScreenDir * 0.5 + 0.5, 0.0, 1.0);
+    float rightDecay = mix(2.4, 11.0, dirBlend);
+    float leftDecay  = mix(11.0, 2.4, dirBlend);
     float decay = dx >= 0.0 ? rightDecay : leftDecay;
 
-    float cometBody = exp(-abs(dx) * decay) * ignition;
+    float cometBody = exp(-abs(dx) * decay) * startGate;
 
-    // Plasma wave advected by integrated uFlowPhase so the wave itself smoothly reverses direction when scrolling up vs down!
-    float wave = snoise(vec2(uv.x * 7.5 + uFlowPhase * 3.2, uTime * 1.4)) * 0.032 * cometBody;
+    // Plasma wave moving in the exact same direction (- uFlowPhase):
+    float wave = snoise(vec2(uv.x * 7.0 - uFlowPhase * 2.4, uTime * 1.2)) * 0.028 * cometBody;
     float dy = abs(uv.y - 0.5 + wave);
     float verticalBounds = smoothstep(0.48, 0.05, abs(uv.y - 0.5));
 
     float hotCore = exp(-dy * 14.0) * cometBody;
-    float plasmaAura = exp(-dy * 4.2) * cometBody * (0.70 + 0.30 * snoise(vec2(uv.x * 9.0 + uFlowPhase * 4.0, uv.y * 3.5)));
-    float seamTrack = exp(-abs(uv.y - 0.5) * 30.0) * 0.25 * ignition;
+    float plasmaAura = exp(-dy * 4.2) * cometBody * (0.72 + 0.28 * snoise(vec2(uv.x * 8.0 - uFlowPhase * 3.0, uv.y * 3.5)));
 
-    // Aspect-corrected directional teardrop embers in the comet body & wake:
-    float emberMask = cometBody * verticalBounds * exp(-dy * 2.8);
-    float e1 = directionalEmbers(uv, aspect, headX, signedFlow, uFlowPhase, 6.5);
-    float e2 = directionalEmbers(uv + vec2(0.13, 0.07), aspect, headX, signedFlow, uFlowPhase * 1.25, 10.0) * 0.75;
-    float embers = (e1 + e2) * emberMask * 1.85;
+    // Subtle base track that only lights up along the active comet body so it disappears cleanly when the tail exits the screen:
+    float seamTrack = exp(-abs(uv.y - 0.5) * 32.0) * cometBody * 0.45;
+
+    // Soft circular/oval embers moving in the exact same direction as the divider (zero rectangular blocks!):
+    float emberMask = cometBody * verticalBounds * exp(-dy * 3.0);
+    float e1 = softEmbers(uv, aspect, uFlowPhase, 5.5);
+    float e2 = softEmbers(uv + vec2(0.19, 0.11), aspect, uFlowPhase * 1.2, 8.5) * 0.75;
+    float embers = (e1 + e2) * emberMask * 2.4;
 
     vec3 crimson = vec3(0.92, 0.08, 0.18);
     vec3 moltenAmber = vec3(1.0, 0.42, 0.06);
@@ -126,7 +120,7 @@ const FRAGMENT_SHADER = `
 
     vec3 col = crimson * (plasmaAura + seamTrack);
     col = mix(col, moltenAmber, smoothstep(0.10, 0.58, hotCore + embers * 0.55));
-    col += hotWhite * (pow(hotCore, 1.45) * 1.25 + embers * 1.10);
+    col += hotWhite * (pow(hotCore, 1.45) * 1.25 + embers * 1.15);
 
     float alpha = clamp((plasmaAura * 0.88 + hotCore + embers + seamTrack) * verticalBounds, 0.0, 1.0);
     gl_FragColor = vec4(col, alpha);
@@ -141,16 +135,18 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isVisible, setIsVisible] = useState(false);
-  const progressRef = useRef(0);
 
-  // Directional scroll flow tracker with 3.5px deadzone and integrated phase
-  const targetFlowDirRef = useRef(1.0);
-  const currentFlowDirRef = useRef(1.0);
-  const flowPhaseRef = useRef(0);
-  const lastTimeRef = useRef(performance.now());
-  const lastScrollYRef = useRef(0);
+  // Slower, capped divider glide progress
+  const targetProgressRef = useRef(0);
+  const displayProgressRef = useRef(0);
 
   const directionNum = direction === 'ltr' ? 1.0 : -1.0;
+  const initialHeadX = directionNum > 0 ? -0.35 : 1.35;
+  const prevHeadXRef = useRef(initialHeadX);
+  const targetScreenDirRef = useRef(directionNum > 0 ? 1.0 : -1.0);
+  const currentScreenDirRef = useRef(directionNum > 0 ? 1.0 : -1.0);
+  const flowPhaseRef = useRef(0);
+  const lastTimeRef = useRef(performance.now());
 
   // 1. IntersectionObserver with rootMargin: '150px' to mount/unmount canvas
   useEffect(() => {
@@ -170,38 +166,18 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     };
   }, []);
 
-  // 2. Track Scroll Direction with 3.5px deadzone
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    lastScrollYRef.current = window.scrollY;
-
-    const onScroll = () => {
-      const currentScrollY = window.scrollY;
-      const deltaY = currentScrollY - lastScrollYRef.current;
-      if (Math.abs(deltaY) > 3.5) {
-        targetFlowDirRef.current = deltaY > 0 ? 1.0 : -1.0;
-        lastScrollYRef.current = currentScrollY;
-      }
-    };
-
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-    };
-  }, []);
-
-  // 3. ScrollTrigger for Beam Progress (strictly scrubs progress without flip-flop)
+  // 2. ScrollTrigger for Beam Progress (start: 'top 92%', end: 'bottom 8%', scrub: 0.4)
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     const stSlice = ScrollTrigger.create({
       trigger: el,
-      start: 'top 95%',
-      end: 'top 10%',
+      start: 'top 92%',
+      end: 'bottom 8%',
       scrub: 0.4,
       onUpdate: (self) => {
-        progressRef.current = self.progress;
+        targetProgressRef.current = self.progress;
       },
     });
 
@@ -210,7 +186,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     };
   }, []);
 
-  // 4. WebGL Lifecycle: Mounted ONLY when isVisible === true
+  // 3. WebGL Lifecycle: Mounted ONLY when isVisible === true
   useEffect(() => {
     if (!isVisible) return;
 
@@ -273,8 +249,8 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
 
     const uTimeLoc = gl.getUniformLocation(program, 'uTime');
     const uProgressLoc = gl.getUniformLocation(program, 'uProgress');
-    const uDirectionLoc = gl.getUniformLocation(program, 'uDirection');
-    const uScrollFlowDirLoc = gl.getUniformLocation(program, 'uScrollFlowDir');
+    const uHeadXLoc = gl.getUniformLocation(program, 'uHeadX');
+    const uScreenDirLoc = gl.getUniformLocation(program, 'uScreenDir');
     const uFlowPhaseLoc = gl.getUniformLocation(program, 'uFlowPhase');
     const uResolutionLoc = gl.getUniformLocation(program, 'uResolution');
 
@@ -312,21 +288,38 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       const dt = Math.min((now - lastTimeRef.current) * 0.001, 0.033);
       lastTimeRef.current = now;
 
-      // Smoothly glide currentFlowDir between +1.0 (down) and -1.0 (up) with zero jump:
-      currentFlowDirRef.current += (targetFlowDirRef.current - currentFlowDirRef.current) * (1.0 - Math.exp(-8.0 * dt));
+      // Slower, capped glide speed so the divider never zips across too fast:
+      const diff = targetProgressRef.current - displayProgressRef.current;
+      const maxStep = dt * 0.42; // Takes ~2.4 seconds minimum to glide across the full line
+      const step = Math.max(-maxStep, Math.min(maxStep, diff * 2.8 * dt));
+      displayProgressRef.current += step;
 
-      // Incrementally integrate flowPhase so particles & noise smoothly decelerate and reverse direction without ever flashing or rewinding!
-      const effectiveVelocity = directionNum * currentFlowDirRef.current;
-      flowPhaseRef.current += dt * effectiveVelocity;
+      // Calculate exact screen-space headX (-0.35 to +1.65 so the ENTIRE tail exits the end of the line!):
+      const p = displayProgressRef.current;
+      const rawHead = -0.35 + p * 2.0; // -0.35 at p=0, +1.65 at p=1
+      const currentHeadX = directionNum > 0 ? rawHead : (1.0 - rawHead);
+
+      // Derive movement direction directly from how headX is moving on screen (+1 = Moving Right, -1 = Moving Left):
+      const deltaHeadX = currentHeadX - prevHeadXRef.current;
+      if (Math.abs(deltaHeadX) > 0.0002) {
+        targetScreenDirRef.current = deltaHeadX > 0 ? 1.0 : -1.0;
+      }
+      prevHeadXRef.current = currentHeadX;
+
+      // Smoothly lerp screenDir (+1 Right, -1 Left):
+      currentScreenDirRef.current += (targetScreenDirRef.current - currentScreenDirRef.current) * (1.0 - Math.exp(-8.0 * dt));
+
+      // Integrate particle phase in the EXACT same direction as headX movement:
+      flowPhaseRef.current += dt * currentScreenDirRef.current * 0.85 + deltaHeadX * 0.65;
 
       gl.clearColor(0.0, 0.0, 0.0, 0.0);
       gl.clear(gl.COLOR_BUFFER_BIT);
 
       gl.useProgram(program);
       gl.uniform1f(uTimeLoc, now * 0.001);
-      gl.uniform1f(uProgressLoc, progressRef.current);
-      gl.uniform1f(uDirectionLoc, directionNum);
-      gl.uniform1f(uScrollFlowDirLoc, currentFlowDirRef.current);
+      gl.uniform1f(uProgressLoc, displayProgressRef.current);
+      gl.uniform1f(uHeadXLoc, currentHeadX);
+      gl.uniform1f(uScreenDirLoc, currentScreenDirRef.current);
       gl.uniform1f(uFlowPhaseLoc, flowPhaseRef.current);
       gl.uniform2f(uResolutionLoc, canvas.width, canvas.height);
 
