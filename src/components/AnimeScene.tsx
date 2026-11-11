@@ -351,8 +351,9 @@ function FlatMangaBackground({
 
       // 2. Call buildCappedBentoGrid ONCE with all loaded images and tight 12px gutters
       const { slots, totalHeight: computedHeight } = buildCappedBentoGrid(items, canvasW, gutter);
-      // Cap totalHeight <= 4096 to protect GPU texture limits
-      const totalHeight = Math.min(4096, Math.max(computedHeight, 512));
+      // Cap totalHeight <= 2048 on mobile/Safari, <= 3072 on Desktop PC to prevent iOS Safari crash
+      const maxHeight = isMobile ? 2048 : 3072;
+      const totalHeight = Math.min(maxHeight, Math.max(computedHeight, 512));
 
       // 3. Size canvas and fill deep dark obsidian (#050508)
       const canvas = document.createElement('canvas');
@@ -367,6 +368,9 @@ function FlatMangaBackground({
       slots.forEach((slot, sIdx) => {
         drawSlotWithEffects(ctx, slot.img, slot, sIdx, panelUrls, scale);
       });
+
+      // Free raw decoded image elements from memory so they don't stay duplicated in system RAM:
+      items.length = 0;
 
       // 4. Dynamically calculate wallTexture.repeat.y from totalHeight with proportional scaling
       const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvasW / Math.max(totalHeight, 1)) * 1.9;
@@ -402,6 +406,10 @@ function FlatMangaBackground({
 
     return () => {
       isCancelled = true;
+      if (textureRef.current) {
+        textureRef.current.dispose();
+      }
+      initialTexture.dispose();
     };
   }, [gl, isMobile]);
 
@@ -687,6 +695,17 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
           alpha: true,
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.15,
+        }}
+        onCreated={({ gl }) => {
+          const canvasEl = gl.domElement;
+          const handleContextLost = (e: Event) => {
+            e.preventDefault();
+          };
+          const handleContextRestored = () => {
+            gl.setSize(canvasEl.clientWidth, canvasEl.clientHeight);
+          };
+          canvasEl.addEventListener('webglcontextlost', handleContextLost, false);
+          canvasEl.addEventListener('webglcontextrestored', handleContextRestored, false);
         }}
         camera={{ position: [-0.6, 0.72, 4.6], fov: 42 }}
       >

@@ -1100,6 +1100,17 @@ export const OrbitalWheelGallery: React.FC = () => {
           gl={{ antialias: true, powerPreference: 'high-performance', alpha: true }}
           dpr={isMobile ? 1 : [1.2, 1.6]}
           style={{ width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'auto' }}
+          onCreated={({ gl }) => {
+            const canvasEl = gl.domElement;
+            const handleContextLost = (e: Event) => {
+              e.preventDefault();
+            };
+            const handleContextRestored = () => {
+              gl.setSize(canvasEl.clientWidth, canvasEl.clientHeight);
+            };
+            canvasEl.addEventListener('webglcontextlost', handleContextLost, false);
+            canvasEl.addEventListener('webglcontextrestored', handleContextRestored, false);
+          }}
           onPointerMissed={() => {
             if (hoveredCardIndexRef.current !== null) {
               hoveredCardIndexRef.current = null;

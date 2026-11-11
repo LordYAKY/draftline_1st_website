@@ -140,6 +140,10 @@ export const BurningAuraCanvas: React.FC = () => {
     const startTime = performance.now();
 
     const render = (now: number) => {
+      if (document.hidden) {
+        animId = requestAnimationFrame(render);
+        return;
+      }
       animId = requestAnimationFrame(render);
       const elapsed = (now - startTime) * 0.001;
 
@@ -157,6 +161,7 @@ export const BurningAuraCanvas: React.FC = () => {
       if (prog) gl.deleteProgram(prog);
       if (vert) gl.deleteShader(vert);
       if (frag) gl.deleteShader(frag);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, []);
 

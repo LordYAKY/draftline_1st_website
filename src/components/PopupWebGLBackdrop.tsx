@@ -219,6 +219,10 @@ export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
     const startTime = performance.now();
 
     const render = (now: number) => {
+      if (document.hidden) {
+        animId = requestAnimationFrame(render);
+        return;
+      }
       animId = requestAnimationFrame(render);
       const elapsed = (now - startTime) * 0.001;
       const [r, g, b] = hexToRgb(accentColor);
@@ -243,6 +247,7 @@ export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
       if (program) gl.deleteProgram(program);
       if (vert) gl.deleteShader(vert);
       if (frag) gl.deleteShader(frag);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, [accentColor]);
 

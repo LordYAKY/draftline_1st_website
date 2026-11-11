@@ -441,6 +441,10 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
 
     // Main render loop
     const render = (now: number) => {
+      if (document.hidden) {
+        animId = requestAnimationFrame(render);
+        return;
+      }
       animId = requestAnimationFrame(render);
       const elapsed = (now - startTime) * 0.001;
 
@@ -538,6 +542,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
       if (program) gl.deleteProgram(program);
       if (vertShader) gl.deleteShader(vertShader);
       if (fragShader) gl.deleteShader(fragShader);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, [onComplete, onBurnStart]);
 

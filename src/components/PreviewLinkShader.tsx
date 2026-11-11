@@ -172,6 +172,10 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
     window.addEventListener('resize', resize);
 
     const render = (now: number) => {
+      if (document.hidden) {
+        animId = requestAnimationFrame(render);
+        return;
+      }
       animId = requestAnimationFrame(render);
       const elapsed = (now - startTime) * 0.001;
 
@@ -205,6 +209,7 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
       if (program) gl.deleteProgram(program);
       if (vs) gl.deleteShader(vs);
       if (fs) gl.deleteShader(fs);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, []);
 

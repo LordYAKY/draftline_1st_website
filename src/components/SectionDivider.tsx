@@ -95,6 +95,10 @@ export const SectionDivider: React.FC<SectionDividerProps> = ({
     const colors = ['#FFFFFF', '#FFCC00', '#FF5500', '#E61E32'];
 
     const render = () => {
+      if (document.hidden) {
+        animId = requestAnimationFrame(render);
+        return;
+      }
       ctx.clearRect(0, 0, width, height);
 
       // Spawn burning embers directly from the current flame head position

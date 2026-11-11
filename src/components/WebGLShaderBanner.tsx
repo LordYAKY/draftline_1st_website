@@ -228,6 +228,10 @@ export const WebGLShaderBanner: React.FC<WebGLShaderBannerProps> = ({
     window.addEventListener('resize', resize);
 
     const render = (now: number) => {
+      if (document.hidden) {
+        animId = requestAnimationFrame(render);
+        return;
+      }
       animId = requestAnimationFrame(render);
       if (!isVisibleRef.current) return;
 
@@ -255,6 +259,7 @@ export const WebGLShaderBanner: React.FC<WebGLShaderBannerProps> = ({
       if (program) gl.deleteProgram(program);
       if (vertShader) gl.deleteShader(vertShader);
       if (fragShader) gl.deleteShader(fragShader);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, [variant, isHovered]);
 
