@@ -9,6 +9,7 @@ export interface ThemeColors {
   secondaryAccent: string;
   backgroundDark: string;
   wallTint: string;
+  dividerColor?: string;
 }
 
 export interface PromoBannerConfig {
@@ -108,6 +109,7 @@ const DEFAULT_SITE_DATA: SiteData = {
     secondaryAccent: '#FFB800',
     backgroundDark: '#050508',
     wallTint: '#8A0814',
+    dividerColor: '#E61E32',
   },
   promoBanner: {
     enabled: siteConfig.promoBanner?.enabled ?? true,

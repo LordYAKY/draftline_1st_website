@@ -3,7 +3,8 @@
     "primaryAccent": "#E61E32",
     "secondaryAccent": "#FFB800",
     "backgroundDark": "#050508",
-    "wallTint": "#8A0814"
+    "wallTint": "#8A0814",
+    "dividerColor": "#E61E32"
   },
   "promoBanner": {
     "enabled": true,

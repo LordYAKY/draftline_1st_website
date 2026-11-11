@@ -1,8 +1,21 @@
 import React, { useRef, useState, useEffect } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useSiteData } from '../context/SiteDataContext';
 
 gsap.registerPlugin(ScrollTrigger);
+
+function hexToVec3(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  const num = parseInt(full, 16);
+  if (isNaN(num)) return [0.902, 0.118, 0.196]; // Default #E61E32
+  return [
+    ((num >> 16) & 255) / 255,
+    ((num >> 8) & 255) / 255,
+    (num & 255) / 255,
+  ];
+}
 
 interface ShaderDividerProps {
   accentColor?: string;
@@ -32,6 +45,7 @@ const FRAGMENT_SHADER = `
   uniform float uScreenDir; // +1.0 when divider is moving RIGHT, -1.0 when divider is moving LEFT
   uniform float uFlowPhase; // Integrated phase moving in the exact same direction as the divider
   uniform vec2 uResolution;
+  uniform vec3 uDividerColor;
 
   vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
   vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -113,13 +127,13 @@ const FRAGMENT_SHADER = `
     float e2 = softEmbers(uv + vec2(0.19, 0.11), aspect, uFlowPhase * 1.2, 8.5) * 0.75;
     float embers = (e1 + e2) * emberMask * 2.4;
 
-    vec3 crimson = vec3(0.92, 0.08, 0.18);
-    vec3 moltenAmber = vec3(1.0, 0.42, 0.06);
-    vec3 hotWhite = vec3(1.0, 0.96, 0.88);
+    vec3 deepAura = uDividerColor * 0.72;
+    vec3 vibrantMid = clamp(uDividerColor * 1.25, 0.0, 1.0);
+    vec3 hotCoreColor = mix(uDividerColor, vec3(1.0, 0.90, 0.92), 0.75);
 
-    vec3 col = crimson * (plasmaAura + seamTrack);
-    col = mix(col, moltenAmber, smoothstep(0.10, 0.58, hotCore + embers * 0.55));
-    col += hotWhite * (pow(hotCore, 1.45) * 1.25 + embers * 1.15);
+    vec3 col = deepAura * (plasmaAura + seamTrack);
+    col = mix(col, vibrantMid, smoothstep(0.08, 0.55, hotCore + embers * 0.55));
+    col += hotCoreColor * (pow(hotCore, 1.45) * 1.25 + embers * 1.15);
 
     float alpha = clamp((plasmaAura * 0.88 + hotCore + embers + seamTrack) * verticalBounds, 0.0, 1.0);
     gl_FragColor = vec4(col, alpha);
@@ -131,6 +145,9 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
   prevSectionId: _prevSectionId,
   nextSectionId: _nextSectionId,
 }) => {
+  const { themeColors } = useSiteData();
+  const dividerHex = themeColors?.dividerColor || themeColors?.primaryAccent || '#E61E32';
+
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isVisible, setIsVisible] = useState(false);
@@ -252,6 +269,12 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     const uScreenDirLoc = gl.getUniformLocation(program, 'uScreenDir');
     const uFlowPhaseLoc = gl.getUniformLocation(program, 'uFlowPhase');
     const uResolutionLoc = gl.getUniformLocation(program, 'uResolution');
+    const uDividerColorLoc = gl.getUniformLocation(program, 'uDividerColor');
+
+    const handleContextLost = (e: Event) => {
+      e.preventDefault();
+    };
+    canvas.addEventListener('webglcontextlost', handleContextLost, false);
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -315,6 +338,8 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       gl.clearColor(0.0, 0.0, 0.0, 0.0);
       gl.clear(gl.COLOR_BUFFER_BIT);
 
+      const [dr, dg, db] = hexToVec3(dividerHex);
+
       gl.useProgram(program);
       gl.uniform1f(uTimeLoc, now * 0.001);
       gl.uniform1f(uProgressLoc, displayProgressRef.current);
@@ -322,6 +347,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       gl.uniform1f(uScreenDirLoc, currentScreenDirRef.current);
       gl.uniform1f(uFlowPhaseLoc, flowPhaseRef.current);
       gl.uniform2f(uResolutionLoc, canvas.width, canvas.height);
+      gl.uniform3f(uDividerColorLoc, dr, dg, db);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
@@ -331,12 +357,13 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     return () => {
       if (animId) cancelAnimationFrame(animId);
       window.removeEventListener('resize', resize);
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
       if (quadBuffer) gl.deleteBuffer(quadBuffer);
       if (program) gl.deleteProgram(program);
       if (vertShader) gl.deleteShader(vertShader);
       if (fragShader) gl.deleteShader(fragShader);
     };
-  }, [isVisible, directionNum]);
+  }, [isVisible, directionNum, dividerHex]);
 
   return (
     <div

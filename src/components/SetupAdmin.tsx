@@ -11,6 +11,7 @@ const COLOR_PRESETS: { name: string; colors: ThemeColors }[] = [
       secondaryAccent: '#FFB800',
       backgroundDark: '#050508',
       wallTint: '#8A0814',
+      dividerColor: '#E61E32',
     },
   },
   {
@@ -20,6 +21,7 @@ const COLOR_PRESETS: { name: string; colors: ThemeColors }[] = [
       secondaryAccent: '#E2E8F0',
       backgroundDark: '#040711',
       wallTint: '#0B2942',
+      dividerColor: '#00C8FF',
     },
   },
   {
@@ -29,6 +31,7 @@ const COLOR_PRESETS: { name: string; colors: ThemeColors }[] = [
       secondaryAccent: '#A7F3D0',
       backgroundDark: '#040d08',
       wallTint: '#0a331c',
+      dividerColor: '#00F59B',
     },
   },
   {
@@ -38,6 +41,7 @@ const COLOR_PRESETS: { name: string; colors: ThemeColors }[] = [
       secondaryAccent: '#FB7185',
       backgroundDark: '#08050e',
       wallTint: '#2b0e45',
+      dividerColor: '#A855F7',
     },
   },
 ];
@@ -551,6 +555,26 @@ const TabColorsAndBrand: React.FC<{
                 type="text"
                 value={colors.wallTint}
                 onChange={(e) => setColor('wallTint', e.target.value)}
+                className="flex-1 bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E61E32]"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs text-white/70 font-semibold uppercase tracking-wider">
+              Section Divider Beam Color
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={colors.dividerColor || colors.primaryAccent || '#E61E32'}
+                onChange={(e) => setColor('dividerColor', e.target.value)}
+                className="w-10 h-10 rounded border border-white/20 bg-transparent cursor-pointer p-0.5"
+              />
+              <input
+                type="text"
+                value={colors.dividerColor || colors.primaryAccent || '#E61E32'}
+                onChange={(e) => setColor('dividerColor', e.target.value)}
                 className="flex-1 bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E61E32]"
               />
             </div>
