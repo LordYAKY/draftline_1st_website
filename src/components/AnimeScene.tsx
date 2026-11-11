@@ -65,7 +65,7 @@ export interface LoadedPanelItem {
   ratio: number;
 }
 
-export function buildCappedBentoGrid(items: LoadedPanelItem[], canvasW: number, gutter = 28) {
+export function buildCappedBentoGrid(items: LoadedPanelItem[], canvasW: number, gutter = 12) {
   if (items.length === 0) return { slots: [], totalHeight: canvasW };
 
   // 1. Snap every image's aspect ratio into 3 strict Bento caps (NEVER uncapped wide/tall ratios!):
@@ -157,7 +157,7 @@ function drawImageCover(
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
-// Helper: draw single slot with 8px rounded corners, 30% crimson filter, and 45% dark wash
+// Helper: draw single slot with sharp 0px corners, 3-step Crimson Manga Duotone filter, and 2px inner border
 function drawSlotWithEffects(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
@@ -170,27 +170,15 @@ function drawSlotWithEffects(
   const sy = slot.y;
   const sw = slot.w;
   const sh = slot.h;
-  const radius = 8;
 
   ctx.save();
-  // 8px rounded Bento corners clip
+  // Sharp 0px rectangular manga clip
   ctx.beginPath();
-  if (typeof (ctx as any).roundRect === 'function') {
-    (ctx as any).roundRect(sx, sy, sw, sh, radius);
-  } else {
-    ctx.moveTo(sx + radius, sy);
-    ctx.lineTo(sx + sw - radius, sy);
-    ctx.quadraticCurveTo(sx + sw, sy, sx + sw, sy + radius);
-    ctx.lineTo(sx + sw, sy + sh - radius);
-    ctx.quadraticCurveTo(sx + sw, sy + sh, sx + sw - radius, sy + sh);
-    ctx.lineTo(sx + radius, sy + sh);
-    ctx.quadraticCurveTo(sx, sy + sh, sx, sy + sh - radius);
-    ctx.lineTo(sx, sy + radius);
-    ctx.quadraticCurveTo(sx, sy, sx + radius, sy);
-  }
-  ctx.closePath();
+  ctx.rect(sx, sy, sw, sh);
   ctx.clip();
 
+  // Step 1: Desaturate original colors & boost manga ink contrast:
+  ctx.filter = 'grayscale(88%) contrast(118%) brightness(72%)';
   if (img.complete && img.naturalWidth > 0) {
     drawImageCover(ctx, img, sx, sy, sw, sh);
   } else {
@@ -212,19 +200,19 @@ function drawSlotWithEffects(
       ctx.fillRect(sx, sy, sw, sh);
     }
   }
+  ctx.filter = 'none';
 
-  // 1. 30% Crimson Tint Overlay
-  ctx.save();
-  ctx.globalAlpha = 0.30;
-  ctx.fillStyle = '#9E0B1C';
-  ctx.fillRect(sx, sy, sw, sh);
-  ctx.restore();
-
-  // 2. 45% Dark Obsidian Atmospheric Wash
-  ctx.fillStyle = 'rgba(5, 5, 8, 0.45)';
+  // Step 2: Multiply rich Crimson Red (#B81224) over the grayscale manga art:
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.fillStyle = '#B81224';
   ctx.fillRect(sx, sy, sw, sh);
 
-  // 3. Subtle comic halftone screen-tone overlay
+  // Step 3: Subtle dark obsidian atmospheric wash so it stays moody and easy on the eyes:
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = 'rgba(6, 5, 10, 0.36)';
+  ctx.fillRect(sx, sy, sw, sh);
+
+  // Subtle comic halftone screen-tone overlay
   ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
   const dotSpacing = Math.max(12, 16 * scale);
   for (let dx = sx; dx < sx + sw; dx += dotSpacing) {
@@ -235,7 +223,7 @@ function drawSlotWithEffects(
     }
   }
 
-  // 4. Subtle inner panel vignette
+  // Subtle inner panel vignette
   const vigGrad = ctx.createRadialGradient(
     sx + sw / 2,
     sy + sh / 2,
@@ -251,17 +239,11 @@ function drawSlotWithEffects(
 
   ctx.restore(); // restores clip
 
-  // 5. Crisp inner border around 8px rounded card
+  // Step 4: Subtle 2px inner border (rgba(230, 30, 50, 0.18))
   ctx.save();
-  ctx.strokeStyle = '#151520';
-  ctx.lineWidth = Math.max(1.5, 2.5 * scale);
-  ctx.beginPath();
-  if (typeof (ctx as any).roundRect === 'function') {
-    (ctx as any).roundRect(sx, sy, sw, sh, radius);
-  } else {
-    ctx.strokeRect(sx, sy, sw, sh);
-  }
-  ctx.stroke();
+  ctx.strokeStyle = 'rgba(230, 30, 50, 0.18)';
+  ctx.lineWidth = Math.max(1.5, 2 * scale);
+  ctx.strokeRect(sx, sy, sw, sh);
   ctx.restore();
 }
 
@@ -287,7 +269,7 @@ function FlatMangaBackground({
 
   const PLANE_W = 42;
   const PLANE_H = 28;
-  const repeatX = 1.35;
+  const repeatX = 2.65;
   const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
 
   // Initial Placeholder Texture (Frame 0: painted instantly so preloader never stalls)
@@ -326,7 +308,7 @@ function FlatMangaBackground({
         : (CUSTOM_PANEL_URLS.length > 0 ? CUSTOM_PANEL_URLS : getResolvedBackgroundPanels());
 
     const canvasW = isMobile ? 1536 : 2048;
-    const gutter = 28;
+    const gutter = 12;
     const scale = canvasW / 2048;
 
     const loadImages = async () => {
@@ -367,7 +349,7 @@ function FlatMangaBackground({
 
       if (isCancelled) return;
 
-      // 2. Call buildCappedBentoGrid ONCE with all loaded images
+      // 2. Call buildCappedBentoGrid ONCE with all loaded images and tight 12px gutters
       const { slots, totalHeight: computedHeight } = buildCappedBentoGrid(items, canvasW, gutter);
       // Cap totalHeight <= 4096 to protect GPU texture limits
       const totalHeight = Math.min(4096, Math.max(computedHeight, 512));
@@ -381,12 +363,12 @@ function FlatMangaBackground({
       ctx.fillStyle = '#050508';
       ctx.fillRect(0, 0, canvasW, totalHeight);
 
-      // Draw all Bento cards
+      // Draw all Bento cards with Crimson Duotone filter
       slots.forEach((slot, sIdx) => {
         drawSlotWithEffects(ctx, slot.img, slot, sIdx, panelUrls, scale);
       });
 
-      // 4. Dynamically calculate wallTexture.repeat.y from totalHeight (Zero vertical squishing!)
+      // 4. Dynamically calculate wallTexture.repeat.y from totalHeight with smaller scale (repeatX = 2.65)
       const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvasW / Math.max(totalHeight, 1));
       repeatYRef.current = repeatY;
 
