@@ -54,30 +54,31 @@ const FRAGMENT_SHADER = `
 
   void main() {
     vec2 uv = gl_FragCoord.xy / uResolution.xy;
-    float headX = uDirection > 0.0 ? uProgress : (1.0 - uProgress);
 
-    // 1. WIDE HORIZONTAL SPAN (spans 80%+ of the screen width with a long trailing wake):
+    // Gate: 0.0 when uProgress < 0.05 (dormant when sitting on Section 1!), ramps up after 5% in frame:
+    float ignition = smoothstep(0.04, 0.11, uProgress) * smoothstep(1.0, 0.92, uProgress);
+
+    // Moves from outside the edge (-0.28) inward across the screen to (+1.28):
+    float rawHead = mix(-0.28, 1.28, uProgress);
+    float headX = uDirection > 0.0 ? rawHead : (1.0 - rawHead);
+
     float dx = (uv.x - headX) * (-uDirection);
-    float horizEnv = dx >= 0.0
-      ? exp(-dx * 1.65) // Long, wide horizontal trail behind the slash head
-      : exp(dx * 7.5);  // Sharp leading slash tip
+    float horizEnv = (dx >= 0.0 ? exp(-dx * 1.8) : exp(dx * 6.5)) * ignition;
+    float baseTrack = exp(-abs(uv.y - 0.5) * 65.0) * 0.35 * ignition;
 
-    // Full-width razor hairline track so the seam spans the entire width:
-    float baseTrack = exp(-abs(uv.y - 0.5) * 160.0) * 0.42;
-
-    // 2. RAZOR-THIN VERTICAL PROFILE (NO thick wavy tube, NO outer red lip lines!):
-    float microTension = snoise(vec2(uv.x * 18.0 - uTime * 15.0 * uDirection, uTime * 6.0)) * 0.008 * horizEnv;
+    float microTension = snoise(vec2(uv.x * 14.0 - uTime * 14.0 * uDirection, uTime * 5.0)) * 0.022 * horizEnv;
     float dy = abs(uv.y - 0.5 + microTension);
 
-    float razorCore = exp(-dy * 130.0) * horizEnv;
-    float plasmaGlow = exp(-dy * 28.0) * horizEnv * (0.7 + 0.3 * snoise(vec2(uv.x * 10.0 - uTime * 8.0 * uDirection, uv.y * 6.0)));
+    // 5x thicker, punchy white-hot core + rich plasma sheath:
+    float razorCore = exp(-dy * 28.0) * horizEnv;
+    float plasmaGlow = exp(-dy * 7.5) * horizEnv * (0.65 + 0.35 * snoise(vec2(uv.x * 8.0 - uTime * 6.0 * uDirection, uv.y * 4.0)));
 
-    // 3. ANISOTROPIC HORIZONTAL SHADER SPARKS (stretched light streaks, NEVER 2D circles, 0% top/bottom clipping!):
-    float verticalSafeMask = smoothstep(0.46, 0.06, abs(uv.y - 0.5));
-    vec2 streakUv = vec2(uv.x * 32.0 - uTime * 14.0 * uDirection, (uv.y - 0.5) * 140.0);
+    // Visible, bold horizontal ember sparks across the plasma band:
+    float verticalSafeMask = smoothstep(0.48, 0.08, abs(uv.y - 0.5));
+    vec2 streakUv = vec2(uv.x * 24.0 - uTime * 12.0 * uDirection, (uv.y - 0.5) * 28.0);
     float n1 = snoise(streakUv);
-    float n2 = snoise(streakUv * 1.7 + vec2(4.2, -uTime * 9.0));
-    float streaks = pow(max(n1 * 0.6 + n2 * 0.4, 0.0), 7.5) * horizEnv * verticalSafeMask * 2.6;
+    float n2 = snoise(streakUv * 1.8 + vec2(3.7, -uTime * 7.0));
+    float streaks = pow(max(n1 * 0.6 + n2 * 0.4, 0.0), 4.2) * horizEnv * verticalSafeMask * 3.8;
 
     vec3 crimson = vec3(0.92, 0.08, 0.18);
     vec3 moltenOrange = vec3(1.0, 0.36, 0.04);
@@ -130,8 +131,8 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     const stSlice = ScrollTrigger.create({
       trigger: el,
       start: 'top 95%',
-      end: 'top 5%',
-      scrub: 0.3,
+      end: 'top 10%',
+      scrub: 0.4,
       onUpdate: (self) => {
         progressRef.current = self.progress;
       },
@@ -217,7 +218,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
 
     const resize = () => {
       const width = canvas.offsetWidth || 1200;
-      const height = canvas.offsetHeight || 48;
+      const height = canvas.offsetHeight || 56;
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const displayW = Math.floor(width * dpr);
       const displayH = Math.floor(height * dpr);
@@ -271,7 +272,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       {isVisible && (
         <canvas
           ref={canvasRef}
-          className="absolute -top-6 left-0 right-0 w-full h-12 block pointer-events-none bg-transparent"
+          className="absolute -top-7 left-0 right-0 w-full h-14 block pointer-events-none bg-transparent"
           style={{ background: 'transparent' }}
         />
       )}

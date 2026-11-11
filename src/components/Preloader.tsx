@@ -75,70 +75,55 @@ const FRAGMENT_SHADER = `
 
   void main() {
     vec2 uv = gl_FragCoord.xy / uResolution.xy;
-    vec2 aspect = vec2(uResolution.x / uResolution.y, 1.0);
-    vec2 centered = (uv - vec2(0.5)) * aspect;
-    float coreDist = length(centered);
+    vec2 p = (uv - 0.5) * vec2(uResolution.x / max(uResolution.y, 1.0), 1.0);
 
     // Deep, sleek Obsidian screen (#060609)
     vec3 obsidian = vec3(0.024, 0.024, 0.035);
 
     // Subtle, slow-breathing crimson radial core glow
     float breathe = 0.5 + 0.5 * sin(uTime * 1.5);
+    float coreDist = length(p);
     float coreGlow = exp(-coreDist * 2.2) * (0.28 + 0.12 * breathe) * (0.6 + 0.4 * uProgress);
     vec3 crimson = vec3(0.85, 0.1, 0.18);
     vec3 preloaderBgColor = mix(obsidian, crimson, clamp(coreGlow, 0.0, 1.0));
 
-    // Flip Y for 2D canvas texture sampling (0,0 is top-left in 2D canvas)
-    vec2 texUv = vec2(uv.x, 1.0 - uv.y);
-
     // Solid Background & Content During Loading (0% to 100%, uBurn <= 0.001)
     if (uBurn <= 0.001) {
+      vec2 texUv = vec2(uv.x, 1.0 - uv.y);
       vec4 content = texture2D(uContentTex, texUv);
       vec3 finalColor = mix(preloaderBgColor, content.rgb, content.a);
       gl_FragColor = vec4(finalColor, 1.0);
       return;
     }
 
-    // 100% Complete: 5-octave domain-warped FBM noise molten burn wave
-    vec2 warp = vec2(
-      fbm(uv * 5.0 + vec2(uTime * 0.4, -uTime * 0.3)),
-      fbm(uv * 5.0 + vec2(7.3 - uTime * 0.3, 2.1 + uTime * 0.4))
-    );
-    float burnNoise = fbm(uv * 5.0 + warp * 1.6 - vec2(0.0, uTime * 0.2)) * 0.25;
-    float dist = coreDist - burnNoise;
+    float noise = fbm(uv * 5.5 + vec2(uTime * 0.4, -uTime * 0.3)) * 0.24;
+    // Distance from center (0.0 at center, ~1.25 at screen corners):
+    float dist = length(p) + noise;
 
-    float burnEdge = dist - uBurn;
+    // Contracting burn boundary: starts OUTSIDE the screen corners (1.48) at uBurn = 0.0,
+    // and contracts INWARD to the dead center (-0.15) at uBurn = 1.0!
+    float burnEdgeRadius = mix(1.48, -0.15, uBurn);
 
-    // Fully incinerated hole in center
-    if (burnEdge < -0.05) {
-      gl_FragColor = vec4(0.0);
-      return;
-    }
+    // Pixels OUTSIDE burnEdgeRadius (dist > burnEdgeRadius) are eaten away to alpha = 0.0!
+    // Pixels INSIDE burnEdgeRadius (dist < burnEdgeRadius) remain visible (alpha = 1.0) until eaten!
+    float remainingMask = smoothstep(burnEdgeRadius + 0.02, burnEdgeRadius - 0.03, dist);
 
-    // Hole alpha: inside burn hole, falls smoothly to 0.0
-    float holeAlpha = smoothstep(-0.05, 0.02, burnEdge);
+    // Roaring jagged fire & molten char ring along the contracting inward edge:
+    float charRim = smoothstep(burnEdgeRadius - 0.20, burnEdgeRadius - 0.01, dist) * remainingMask;
+    float flameTongues = smoothstep(burnEdgeRadius + 0.14, burnEdgeRadius - 0.02, dist) * (1.0 - remainingMask);
 
-    // Physical heat distortion on the content texture right at the fire burn edge
-    float heatDistort = smoothstep(0.35, 0.0, abs(burnEdge));
-    vec2 distortedTexUv = texUv + (warp - 0.5) * heatDistort * 0.035;
-    vec4 content = texture2D(uContentTex, distortedTexUv);
-    vec3 baseColor = mix(preloaderBgColor, content.rgb, content.a);
+    // Heat-warp uContentTex near the inward-moving fire edge:
+    vec2 warpedUv = uv + normalize(p + 0.0001) * charRim * 0.025;
+    vec2 sampleUv = vec2(warpedUv.x, 1.0 - warpedUv.y);
+    vec4 content = texture2D(uContentTex, sampleUv);
+    vec4 contentCol = vec4(mix(preloaderBgColor, content.rgb, content.a), content.a);
 
-    // Charring effect eating the text and background ahead of the flame front
-    float charring = smoothstep(0.24, 0.01, burnEdge) * smoothstep(-0.02, 0.12, burnEdge);
-    vec3 charredColor = mix(baseColor, vec3(0.01, 0.005, 0.005), charring * 0.95);
+    vec3 fireCol = mix(vec3(0.95, 0.12, 0.18), vec3(1.0, 0.55, 0.05), charRim);
+    fireCol = mix(fireCol, vec3(1.0, 0.96, 0.82), pow(charRim, 3.0));
 
-    // Molten white-hot & crimson fiery burning edge
-    float fireIntensity = smoothstep(0.18, 0.0, abs(burnEdge));
-    float whiteHotEdge = smoothstep(0.05, 0.0, abs(burnEdge));
-
-    vec3 moltenFire = mix(vec3(0.9, 0.1, 0.15), vec3(1.0, 0.55, 0.05), fireIntensity);
-    vec3 whiteHot = vec3(1.0, 0.96, 0.88);
-    vec3 burnColor = mix(moltenFire, whiteHot, whiteHotEdge);
-
-    vec3 finalColor = mix(charredColor, burnColor, fireIntensity * 2.2);
-
-    gl_FragColor = vec4(finalColor, holeAlpha);
+    vec3 finalRgb = mix(contentCol.rgb, fireCol, clamp(charRim * 1.4, 0.0, 1.0)) + fireCol * flameTongues * 1.8;
+    float finalAlpha = clamp(remainingMask + flameTongues * 0.85, 0.0, 1.0);
+    gl_FragColor = vec4(finalRgb, finalAlpha);
   }
 `;
 
@@ -417,9 +402,9 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
 
       const burnObj = { val: 0 };
       gsap.to(burnObj, {
-        val: 1.85,
-        duration: 0.95,
-        ease: 'power2.in',
+        val: 1.0,
+        duration: 1.3,
+        ease: 'power2.inOut',
         onUpdate: () => {
           burnRef.current = burnObj.val;
         },
