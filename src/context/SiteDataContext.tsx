@@ -69,12 +69,13 @@ export interface AboutStudioConfig {
   title: string;
   brushSubtitle: string;
   story: string;
-  whatWeBuildTitle: string;
-  whatWeBuild: {
+  locationText?: string;
+  whatWeBuildTitle?: string;
+  whatWeBuild?: {
     title: string;
     description: string;
   }[];
-  ctaText: string;
+  ctaText?: string;
   ctaButtonText: string;
 }
 
@@ -135,6 +136,9 @@ const DEFAULT_SITE_DATA: SiteData = {
   },
   aboutStudio: {
     ...siteConfig.aboutStudio,
+    locationText:
+      siteConfig.aboutStudio?.locationText ||
+      'Based in Tokyo — Working with studios and creators worldwide.',
   },
   backgroundWall: {
     panels: siteConfig.backgroundWall.fallbackPanels,

@@ -1134,42 +1134,20 @@ const TabPageSections: React.FC<{
             />
           </div>
 
-          <div className="sm:col-span-2 space-y-3 pt-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-white/80">
-              Department Capabilities
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {data.aboutStudio.whatWeBuild.map((item, idx) => (
-                <div key={idx} className="p-3 bg-white/[0.03] border border-white/10 rounded space-y-2">
-                  <input
-                    type="text"
-                    value={item.title}
-                    onChange={(e) => {
-                      const updated = [...data.aboutStudio.whatWeBuild];
-                      updated[idx] = { ...updated[idx], title: e.target.value };
-                      updateData((prev) => ({
-                        ...prev,
-                        aboutStudio: { ...prev.aboutStudio, whatWeBuild: updated },
-                      }));
-                    }}
-                    className="w-full bg-transparent border-b border-white/15 pb-1 text-xs font-bold uppercase tracking-wider text-white focus:outline-none focus:border-[#E61E32]"
-                  />
-                  <textarea
-                    rows={3}
-                    value={item.description}
-                    onChange={(e) => {
-                      const updated = [...data.aboutStudio.whatWeBuild];
-                      updated[idx] = { ...updated[idx], description: e.target.value };
-                      updateData((prev) => ({
-                        ...prev,
-                        aboutStudio: { ...prev.aboutStudio, whatWeBuild: updated },
-                      }));
-                    }}
-                    className="w-full bg-transparent text-[11px] text-white/70 focus:outline-none leading-relaxed"
-                  />
-                </div>
-              ))}
-            </div>
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">Location Line</label>
+            <input
+              type="text"
+              value={data.aboutStudio.locationText || 'Based in Tokyo — Working with studios and creators worldwide.'}
+              onChange={(e) =>
+                updateData((prev) => ({
+                  ...prev,
+                  aboutStudio: { ...prev.aboutStudio, locationText: e.target.value },
+                }))
+              }
+              placeholder="Based in Tokyo — Working with studios and creators worldwide."
+              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+            />
           </div>
         </div>
       </div>

@@ -116,101 +116,79 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
         onClose={handleClose}
       />
 
-      {/* Main Editorial Modal Card */}
+      {/* Main Editorial Modal Card (2-Side Split Layout) */}
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 landscape-cinema-modal w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl bg-[#09090F] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.95)] flex flex-col pointer-events-auto"
-        style={{
-          boxShadow: `0 0 70px ${themeColors.primaryAccent}22, 0 35px 90px rgba(0,0,0,0.95)`,
-        }}
+        className="relative z-10 about-modal-container max-lg:flex max-lg:flex-row max-lg:items-stretch max-lg:gap-3 max-lg:w-[86vw] max-lg:max-w-[700px] max-lg:bg-transparent max-lg:border-none max-lg:shadow-none max-lg:p-0 w-[94vw] lg:max-w-4xl max-h-[85vh] lg:bg-[#09090F] lg:border lg:border-white/10 lg:shadow-[0_25px_80px_rgba(0,0,0,0.95)] lg:rounded-2xl lg:flex lg:flex-row lg:overflow-hidden group will-change-transform"
       >
-        {/* Close Button */}
-        <button
-          onClick={handleClose}
-          aria-label="Close About Modal"
-          className="absolute top-5 right-5 z-20 w-10 h-10 rounded-full bg-black/60 hover:bg-black/90 border border-white/15 text-white/80 hover:text-white flex items-center justify-center transition-all duration-200 focus:outline-none cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        {/* Top Header Banner Image with Red Glow Gradient Overlay */}
-        <div className="relative w-full h-56 sm:h-72 overflow-hidden flex-shrink-0">
+        {/* Left Side (w-[42%]): Full-Bleed Artwork */}
+        <div className="w-[42%] flex-shrink-0 relative overflow-hidden max-lg:bg-[#08080c]/95 max-lg:border max-lg:border-white/10 max-lg:rounded-xl lg:border-r lg:border-white/10 lg:bg-black/40">
           <img
-            src={about.bannerImage}
+            src={
+              (typeof __PUBLIC_ABOUT_IMAGES__ !== 'undefined' && __PUBLIC_ABOUT_IMAGES__.length > 0
+                ? __PUBLIC_ABOUT_IMAGES__[0]
+                : '') ||
+              about.bannerImage ||
+              '/about/1.jpg'
+            }
             alt={about.title}
             className="w-full h-full object-cover"
           />
-          {/* Studio Atmosphere Color Overlay */}
+          {/* Subtle atmosphere gradient overlay */}
           <div
-            className="absolute inset-0"
+            className="absolute inset-0 pointer-events-none"
             style={{
-              background: `linear-gradient(to bottom, ${themeColors.primaryAccent}55 0%, rgba(9,9,15,0.7) 60%, #09090F 100%)`,
+              background: `linear-gradient(to right, transparent 60%, rgba(9,9,15,0.7) 100%), linear-gradient(to top, rgba(9,9,15,0.75) 0%, transparent 45%)`,
             }}
           />
+        </div>
 
-          {/* Banner Title & Brush Subtitle */}
-          <div className="absolute bottom-6 left-6 sm:left-10 right-6 z-10">
-            <h2 className="font-['Big_Shoulders_Display'] text-4xl sm:text-6xl font-black uppercase tracking-wider text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]">
+        {/* Right Side (w-[58%]): Studio Headline, Story, Location, & CTA */}
+        <div className="w-[58%] flex-1 relative max-lg:bg-[#08080c]/95 max-lg:backdrop-blur-xl max-lg:border max-lg:border-white/10 max-lg:rounded-xl p-4 lg:p-8 flex flex-col justify-center">
+          {/* Close Button */}
+          <button
+            onClick={handleClose}
+            aria-label="Close About Modal"
+            className="absolute top-2.5 right-2.5 lg:top-5 lg:right-5 z-20 w-6 h-6 lg:w-10 lg:h-10 rounded-full bg-black/60 hover:bg-black/90 border border-white/15 text-white/80 hover:text-white flex items-center justify-center transition-all cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5 lg:w-5 lg:h-5" />
+          </button>
+
+          {/* Headline & Brush Subtitle */}
+          <div>
+            <h2 className="font-['Big_Shoulders_Display'] text-xl lg:text-5xl font-black uppercase tracking-wider text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] leading-none">
               {about.title}
             </h2>
             <div
-              className="brush-text text-xl sm:text-2xl mt-1 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]"
+              className="brush-text text-xs lg:text-xl mt-1 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]"
               style={{ color: themeColors.primaryAccent }}
             >
               {about.brushSubtitle}
             </div>
           </div>
-        </div>
 
-        {/* Body Content */}
-        <div className="p-6 sm:p-10 space-y-8 flex-1">
-          {/* Main Studio Story Paragraph */}
-          <p className="text-base sm:text-lg text-white/90 leading-relaxed font-outfit max-w-3xl">
+          {/* Studio Story Paragraph */}
+          <p className="text-[11px] lg:text-base leading-relaxed text-white/85 mt-2 lg:mt-4 font-outfit">
             {about.story}
           </p>
 
-          {/* Department / What We Build Section */}
-          <div className="pt-4 border-t border-white/10 space-y-4">
-            <h3
-              className="text-xs font-bold uppercase tracking-[0.2em]"
-              style={{ color: themeColors.primaryAccent }}
-            >
-              {about.whatWeBuildTitle}
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {about.whatWeBuild.map((dept, idx) => (
-                <div
-                  key={idx}
-                  className="space-y-2 p-4 rounded-xl bg-white/[0.03] border border-white/5"
-                >
-                  <h4 className="font-['Big_Shoulders_Display'] text-xl font-bold uppercase tracking-wider text-white">
-                    {dept.title}
-                  </h4>
-                  <p className="text-xs sm:text-sm text-white/65 leading-relaxed font-outfit">
-                    {dept.description}
-                  </p>
-                </div>
-              ))}
-            </div>
+          {/* Grounded Location Line */}
+          <div className="text-[10px] lg:text-sm text-white/55 mt-2 lg:mt-4 font-cabinet font-medium">
+            {about.locationText || 'Based in Tokyo — Working with studios and creators worldwide.'}
           </div>
 
-          {/* Bottom Call to Action Bar */}
-          <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="text-sm text-white/60 font-outfit">
-              {about.ctaText}
-            </div>
-
+          {/* Start a Project Button */}
+          <div className="mt-3 lg:mt-6">
             <button
               onClick={handleStartProject}
-              className="w-full sm:w-auto px-6 py-3 font-bold text-xs uppercase tracking-wider text-white rounded-lg transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer shadow-lg"
+              className="inline-flex items-center gap-2 px-4 py-1.5 lg:px-6 lg:py-2.5 text-xs lg:text-sm font-bold uppercase tracking-wider text-white rounded-lg transition-all duration-300 cursor-pointer shadow-lg hover:scale-105"
               style={{
                 backgroundColor: themeColors.primaryAccent,
                 boxShadow: `0 0 20px ${themeColors.primaryAccent}66`,
               }}
             >
-              <span>{about.ctaButtonText}</span>
+              <span>{about.ctaButtonText || 'Start a Project'}</span>
               <span>→</span>
             </button>
           </div>

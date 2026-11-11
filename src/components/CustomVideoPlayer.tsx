@@ -86,13 +86,19 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
   const [useFallback, setUseFallback] = useState(false);
   const isYouTube = !!ytId && !useFallback;
 
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(0.85);
   const [currentSec, setCurrentSec] = useState(0);
   const [durationSec, setDurationSec] = useState(0);
   const [currentTimePercent, setCurrentTimePercent] = useState(0);
+
+  // Touch-Draggable Volume & Scrubber tracking refs
+  const volumeTrackRef = useRef<HTMLDivElement>(null);
+  const isDraggingVolRef = useRef(false);
+  const scrubTrackRef = useRef<HTMLDivElement>(null);
+  const isDraggingScrubRef = useRef(false);
 
   const [qualityOptions, setQualityOptions] = useState<QualityOption[]>([
     { key: 'auto', label: 'Auto' },
@@ -137,7 +143,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
         ytPlayerRef.current = new (window as any).YT.Player(playerIdRef.current, {
           videoId: ytId,
           playerVars: {
-            autoplay: 1,
+            autoplay: 0,
             controls: 0,
             disablekb: 1,
             fs: 0,
@@ -156,8 +162,6 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
                 e.target.unMute();
                 e.target.setVolume(volume * 100);
               }
-              e.target.playVideo();
-              setIsPlaying(true);
               syncYouTubeQualities(e.target);
             },
             onStateChange: (e: any) => {
@@ -312,26 +316,36 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
     }
   };
 
-  // Scrubber Click
-  const handleScrubberClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    e.stopPropagation();
-    const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
-    const targetSec = ratio * durationSec;
+  // Touch-drag volume updater
+  const updateVolFromX = useCallback((clientX: number) => {
+    if (!volumeTrackRef.current) return;
+    const rect = volumeTrackRef.current.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    handleVolumeChange(ratio);
+  }, []);
 
-    if (isYouTube && ytPlayerRef.current) {
-      try {
-        ytPlayerRef.current.seekTo(targetSec, true);
+  // Touch-drag scrubber updater
+  const updateScrubFromX = useCallback(
+    (clientX: number) => {
+      if (!scrubTrackRef.current) return;
+      const rect = scrubTrackRef.current.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const targetSec = ratio * durationSec;
+
+      if (isYouTube && ytPlayerRef.current) {
+        try {
+          ytPlayerRef.current.seekTo(targetSec, true);
+          setCurrentSec(targetSec);
+          setCurrentTimePercent(ratio * 100);
+        } catch (err) {}
+      } else if (videoRef.current) {
+        videoRef.current.currentTime = targetSec;
         setCurrentSec(targetSec);
         setCurrentTimePercent(ratio * 100);
-      } catch (err) {}
-    } else if (videoRef.current) {
-      videoRef.current.currentTime = targetSec;
-      setCurrentSec(targetSec);
-      setCurrentTimePercent(ratio * 100);
-    }
-  };
+      }
+    },
+    [durationSec, isYouTube]
+  );
 
   // Fullscreen Toggle
   const handleFullscreen = (e: React.MouseEvent) => {
@@ -380,7 +394,6 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           <div onClick={handleTogglePlay} className="relative w-full h-full bg-black cursor-pointer">
             <video
               ref={videoRef}
-              autoPlay
               muted={isMuted}
               loop
               playsInline
@@ -396,7 +409,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           </div>
         )}
 
-        {/* 2. Pause / End Shield (100% hides YouTube "More Videos" popup!) */}
+        {/* 2. Pause / Initial Thumbnail Shield (100% hides unplayed/paused state) */}
         {(!isPlaying || isBuffering) && (
           <div
             onClick={handleTogglePlay}
@@ -406,14 +419,15 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
               <img
                 src={posterUrl}
                 alt={title || 'Poster'}
-                className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
+                className="absolute inset-0 w-full h-full object-cover pointer-events-none transition-opacity duration-300"
+                style={{ opacity: currentSec > 0 ? 0.35 : 0.95 }}
               />
             )}
             <div
-              className="video-player-center-play relative z-10 w-10 h-10 lg:w-20 lg:h-20 rounded-full flex items-center justify-center text-white shadow-[0_0_35px_rgba(230,30,50,0.8)] transform hover:scale-110 transition-transform cursor-pointer"
+              className="video-player-center-play relative z-10 w-12 h-12 lg:w-20 lg:h-20 rounded-full flex items-center justify-center text-white shadow-[0_0_35px_rgba(230,30,50,0.8)] transform hover:scale-110 active:scale-95 transition-transform cursor-pointer"
               style={{ backgroundColor: accentColor }}
             >
-              <Play className="w-5 h-5 lg:w-8 lg:h-8 fill-current translate-x-0.5" />
+              <Play className="w-6 h-6 lg:w-8 lg:h-8 fill-current translate-x-0.5" />
             </div>
           </div>
         )}
@@ -443,17 +457,42 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
         onClick={(e) => e.stopPropagation()}
         className="video-player-bottom-bar absolute bottom-0 inset-x-0 z-30 px-2.5 py-1.5 lg:px-5 lg:py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex flex-col gap-1 lg:gap-2 pointer-events-auto"
       >
-        {/* Scrubber Progress Bar */}
+        {/* Scrubber Progress Bar — 100% Touch-Draggable */}
         <div
-          onClick={handleScrubberClick}
-          className="w-full h-[2px] lg:h-1 hover:h-1.5 lg:hover:h-2 bg-white/20 cursor-pointer relative group/scrub transition-all rounded-full overflow-hidden mb-1 lg:mb-2"
+          ref={scrubTrackRef}
+          className="w-full h-5 flex items-center cursor-pointer touch-none select-none group/scrub"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            isDraggingScrubRef.current = true;
+            updateScrubFromX(e.clientX);
+          }}
+          onPointerMove={(e) => {
+            if (!isDraggingScrubRef.current) return;
+            e.stopPropagation();
+            updateScrubFromX(e.clientX);
+          }}
+          onPointerUp={(e) => {
+            e.stopPropagation();
+            isDraggingScrubRef.current = false;
+          }}
+          onTouchStart={(e) => {
+            e.stopPropagation();
+            if (e.touches[0]) updateScrubFromX(e.touches[0].clientX);
+          }}
+          onTouchMove={(e) => {
+            e.stopPropagation();
+            if (e.touches[0]) updateScrubFromX(e.touches[0].clientX);
+          }}
           title="Seek"
         >
-          <div
-            className="h-full bg-gradient-to-r from-[#8A0814] via-[#E61E32] to-[#FF5500] relative rounded-full"
-            style={{ width: `${currentTimePercent}%` }}
-          >
-            <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1.5 h-2.5 lg:w-2 lg:h-3.5 bg-white shadow-[0_0_8px_#E61E32] rounded-full" />
+          <div className="w-full h-[2px] lg:h-1 group-hover/scrub:h-1.5 lg:group-hover/scrub:h-2 bg-white/20 relative transition-all rounded-full overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-[#8A0814] via-[#E61E32] to-[#FF5500] relative rounded-full"
+              style={{ width: `${currentTimePercent}%` }}
+            >
+              <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1.5 h-2.5 lg:w-2 lg:h-3.5 bg-white shadow-[0_0_8px_#E61E32] rounded-full" />
+            </div>
           </div>
         </div>
 
@@ -485,16 +524,47 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
                 )}
               </button>
 
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.01"
-                value={isMuted ? 0 : volume}
-                onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-                className="w-10 lg:w-20 h-[2px] lg:h-1 accent-[#E61E32] cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-2 [&::-webkit-slider-thumb]:h-2 lg:[&::-webkit-slider-thumb]:w-3 lg:[&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#E61E32]"
+              {/* Touch-Draggable Volume Slider with h-7 hit zone */}
+              <div
+                ref={volumeTrackRef}
+                className="relative w-14 lg:w-20 h-7 flex items-center cursor-pointer touch-none select-none"
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                  isDraggingVolRef.current = true;
+                  updateVolFromX(e.clientX);
+                }}
+                onPointerMove={(e) => {
+                  if (!isDraggingVolRef.current) return;
+                  e.stopPropagation();
+                  updateVolFromX(e.clientX);
+                }}
+                onPointerUp={(e) => {
+                  e.stopPropagation();
+                  isDraggingVolRef.current = false;
+                }}
+                onTouchStart={(e) => {
+                  e.stopPropagation();
+                  if (e.touches[0]) updateVolFromX(e.touches[0].clientX);
+                }}
+                onTouchMove={(e) => {
+                  e.stopPropagation();
+                  if (e.touches[0]) updateVolFromX(e.touches[0].clientX);
+                }}
                 title="Volume"
-              />
+              >
+                {/* Thin visual track */}
+                <div className="w-full h-[2px] lg:h-1 bg-white/25 rounded-full relative">
+                  <div
+                    className="h-full bg-[#E61E32] rounded-full"
+                    style={{ width: `${(isMuted ? 0 : volume) * 100}%` }}
+                  />
+                  <div
+                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 lg:w-3.5 lg:h-3.5 rounded-full bg-[#E61E32] shadow"
+                    style={{ left: `${(isMuted ? 0 : volume) * 100}%` }}
+                  />
+                </div>
+              </div>
             </div>
 
             <span className="whitespace-nowrap font-cabinet font-semibold text-[8.5px] lg:text-xs text-white/90 tracking-wider">

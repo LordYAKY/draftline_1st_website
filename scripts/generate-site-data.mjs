@@ -234,22 +234,7 @@ const siteData = {
     title: 'ABOUT DRAFTLINE',
     brushSubtitle: 'Built to Move You',
     story: 'We are an animation and art studio making original series, game trailers, and comics. We work with publishers, game teams, and creators to take stories from rough sketches to finished animation.',
-    whatWeBuildTitle: 'WHAT WE BUILD',
-    whatWeBuild: [
-      {
-        title: 'Original Series & Pilots',
-        description: 'Full story development, character design, and episode animation for streaming and broadcast.',
-      },
-      {
-        title: 'Game Trailers & Cinematics',
-        description: 'High-impact launch trailers, opening movies, and story cutscenes that get players hyped.',
-      },
-      {
-        title: 'Comics & World Art',
-        description: 'Serialized manga, webtoons, concept art, and visual worldbuilding.',
-      },
-    ],
-    ctaText: 'Have a project in mind?',
+    locationText: 'Based in Tokyo — Working with studios and creators worldwide.',
     ctaButtonText: 'Start a Project',
   },
   backgroundWall: {

@@ -264,6 +264,15 @@ html.lenis, html.lenis body {
     padding: 0 !important;
   }
 
+  .about-modal-container {
+    width: 86vw !important;
+    max-width: 700px !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
   .landscape-cinema-modal {
     width: min(85dvh, 54vw) !important;
     max-width: 440px !important;
