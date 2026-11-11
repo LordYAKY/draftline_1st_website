@@ -413,6 +413,7 @@ const TabColorsAndBrand: React.FC<{
   updateData: (updater: (prev: SiteData) => SiteData) => void;
 }> = ({ data, updateData }) => {
   const colors = data.themeColors;
+  const faviconInputRef = useRef<HTMLInputElement>(null);
 
   const setColor = (key: keyof ThemeColors, value: string) => {
     updateData((prev) => ({
@@ -421,6 +422,19 @@ const TabColorsAndBrand: React.FC<{
         ...prev.themeColors,
         [key]: value,
       },
+    }));
+  };
+
+  const handleFaviconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const oldUrl = data.brand?.faviconUrl;
+    if (oldUrl) evictTextureFromCache(oldUrl);
+
+    const url = await uploadImageFile(file, 'about');
+    updateData((prev) => ({
+      ...prev,
+      brand: { ...prev.brand, faviconUrl: url },
     }));
   };
 
@@ -588,7 +602,7 @@ const TabColorsAndBrand: React.FC<{
           Studio Brand & Preloader Text
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2">
+          <div>
             <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
               Browser Tab Title
             </label>
@@ -604,6 +618,50 @@ const TabColorsAndBrand: React.FC<{
               }
               className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
+          </div>
+
+          <div>
+            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
+              Browser Tab Icon (Favicon)
+            </label>
+            <div className="flex items-center gap-2">
+              <div className="w-9 h-9 rounded border border-white/20 bg-black/40 flex items-center justify-center p-1 flex-shrink-0">
+                <img
+                  src={data.brand?.faviconUrl || '/favicon.png'}
+                  alt="Favicon"
+                  className="w-full h-full object-contain"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = '/favicon.png';
+                  }}
+                />
+              </div>
+              <input
+                type="file"
+                accept="image/*"
+                ref={faviconInputRef}
+                className="hidden"
+                onChange={handleFaviconUpload}
+              />
+              <button
+                type="button"
+                onClick={() => faviconInputRef.current?.click()}
+                className="px-3 py-2 rounded bg-white/10 hover:bg-white/20 text-[11px] font-bold uppercase tracking-wider text-white transition-colors whitespace-nowrap"
+              >
+                Upload Icon
+              </button>
+              <input
+                type="text"
+                value={data.brand?.faviconUrl || ''}
+                placeholder="/favicon.png"
+                onChange={(e) =>
+                  updateData((prev) => ({
+                    ...prev,
+                    brand: { ...prev.brand, faviconUrl: e.target.value },
+                  }))
+                }
+                className="flex-1 bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32] font-mono text-[11px]"
+              />
+            </div>
           </div>
 
           <div>

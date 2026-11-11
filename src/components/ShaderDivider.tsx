@@ -98,24 +98,24 @@ const FRAGMENT_SHADER = `
     vec2 uv = gl_FragCoord.xy / uResolution.xy;
     float aspect = uResolution.x / max(uResolution.y, 1.0);
 
-    // Only gate the start (at ~1% scroll progress).
-    float startGate = smoothstep(0.005, 0.025, uProgress);
-
     float dx = uv.x - uHeadX;
-    // Continuous nose/tail blend based on uScreenDir (+1 moving right -> nose on right, tail on left; -1 moving left -> nose on left, tail on right):
-    float dirBlend = clamp(uScreenDir * 0.5 + 0.5, 0.0, 1.0);
-    float rightDecay = mix(2.4, 11.0, dirBlend);
-    float leftDecay  = mix(11.0, 2.4, dirBlend);
-    float decay = dx >= 0.0 ? rightDecay : leftDecay;
+    // Smoothly shift the hot nose inside the plasma body toward the movement direction:
+    float noseOffset = uScreenDir * 0.065;
+    float dxFromNose = uv.x - (uHeadX + noseOffset);
 
-    float cometBody = exp(-abs(dx) * decay) * startGate;
+    // Continuous asymmetric compression (compresses nose side, stretches tail side smoothly through 0.0):
+    float sideWarp = 1.0 - clamp(dx * uScreenDir * 2.1, -0.58, 0.58);
+    float gate = smoothstep(0.005, 0.025, uProgress) * smoothstep(1.0, 0.96, uProgress);
+
+    float cometBody = exp(-pow(dx * 4.2 * sideWarp, 2.0)) * gate;
+    float hotNose = exp(-pow(dxFromNose * 10.5, 2.0)) * cometBody;
 
     // Plasma wave moving in the exact same direction (- uFlowPhase):
     float wave = snoise(vec2(uv.x * 7.0 - uFlowPhase * 2.4, uTime * 1.2)) * 0.028 * cometBody;
     float dy = abs(uv.y - 0.5 + wave);
     float verticalBounds = smoothstep(0.48, 0.05, abs(uv.y - 0.5));
 
-    float hotCore = exp(-dy * 14.0) * cometBody;
+    float hotCore = exp(-dy * 14.0) * (cometBody * 0.75 + hotNose * 0.65);
     float plasmaAura = exp(-dy * 4.2) * cometBody * (0.72 + 0.28 * snoise(vec2(uv.x * 8.0 - uFlowPhase * 3.0, uv.y * 3.5)));
 
     // Subtle base track that only lights up along the active comet body so it disappears cleanly when the tail exits the screen:
@@ -316,10 +316,9 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       const step = Math.max(-maxStep, Math.min(maxStep, diff * 9.0 * dt));
       displayProgressRef.current += step;
 
-      // Tighter entry (-0.12) so at 1% scroll the nose immediately enters the screen edge,
-      // while still traveling to +1.42 at the end so the full tail exits cleanly:
+      // Active until almost completely inside far browser edge (-0.14 to +1.34)
       const p = displayProgressRef.current;
-      const rawHead = -0.12 + p * 1.54; // -0.12 at p=0, +1.42 at p=1
+      const rawHead = -0.14 + p * 1.48; // -0.14 at p=0, +1.34 at p=1
       const currentHeadX = directionNum > 0 ? rawHead : (1.0 - rawHead);
 
       // Derive movement direction directly from how headX is moving on screen (+1 = Moving Right, -1 = Moving Left):
@@ -329,8 +328,8 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       }
       prevHeadXRef.current = currentHeadX;
 
-      // Smoothly lerp screenDir (+1 Right, -1 Left):
-      currentScreenDirRef.current += (targetScreenDirRef.current - currentScreenDirRef.current) * (1.0 - Math.exp(-8.0 * dt));
+      // Smoothly lerp screenDir (+1 Right, -1 Left) - smooth ~0.4s morph:
+      currentScreenDirRef.current += (targetScreenDirRef.current - currentScreenDirRef.current) * (1.0 - Math.exp(-4.2 * dt));
 
       // Integrate particle phase in the EXACT same direction as headX movement:
       flowPhaseRef.current += dt * currentScreenDirRef.current * 0.85 + deltaHeadX * 0.65;

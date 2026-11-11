@@ -58,75 +58,64 @@ function useCelGradient(isMangaMode: boolean = false) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Capped Bento Grid (4–5 Columns, Capped Ratios [0.78, 1.0, 1.35], 36px Gaps)
+// 2. Uniform 18px Bento Grid (4 Rows, Strict 1:1 Aspect Protection, 18px Gaps)
 // ---------------------------------------------------------------------------
 export interface LoadedPanelItem {
   img: HTMLImageElement;
   ratio: number;
+  cappedRatio: number;
 }
 
-export function buildCappedBentoGrid(items: LoadedPanelItem[], canvasW: number, gutter = 12) {
-  if (items.length === 0) return { slots: [], totalHeight: canvasW };
+export interface UniformBentoSlot {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  img: HTMLImageElement;
+}
 
-  // 1. Snap every image's aspect ratio into 3 strict Bento caps (NEVER uncapped wide/tall ratios!):
-  // - Vertical/Portrait cap: 0.78
-  // - Square/Cubicle cap: 1.00
-  // - Horizontal/Landscape cap: 1.35 (max ~28% of row width so it NEVER stretches across the screen!)
-  const cappedItems = items.map((it) => {
-    const raw = it.img.naturalWidth / Math.max(it.img.naturalHeight, 1);
-    const cappedRatio = raw > 1.15 ? 1.35 : raw < 0.88 ? 0.78 : 1.0;
-    return { img: it.img, ratio: cappedRatio };
-  });
+export function buildUniformBentoGrid(
+  items: LoadedPanelItem[],
+  S: number,
+  gutter = 18
+): { slots: UniformBentoSlot[] } {
+  if (items.length === 0) return { slots: [] };
 
-  // 2. Pack 4 to 5 Bento cards per row (TARGET_ROW_RATIO = 4.4) so panels stay medium-sized Bento cards:
-  const rows: typeof cappedItems[] = [];
-  let currentRow: typeof cappedItems = [];
-  let sumR = 0;
-  const TARGET_ROW_RATIO = 4.4;
+  const NUM_ROWS = 4;
+  const rowH = Math.floor((S - (NUM_ROWS + 1) * gutter) / NUM_ROWS);
 
-  for (let i = 0; i < cappedItems.length; i++) {
-    currentRow.push(cappedItems[i]);
-    sumR += cappedItems[i].ratio;
-    if (sumR >= TARGET_ROW_RATIO || currentRow.length >= 5 || i === cappedItems.length - 1) {
-      // Pad the final row so it also has 4 cards and never stretches wide:
-      let padIdx = 0;
-      while (currentRow.length < 4 && cappedItems.length > 0) {
-        const pick = cappedItems[(padIdx * 3) % cappedItems.length];
-        currentRow.push(pick);
-        sumR += pick.ratio;
-        padIdx++;
-      }
-      rows.push(currentRow);
-      currentRow = [];
-      sumR = 0;
+  // Group items into 4 rows with 3 to 4 images per row
+  const rows: LoadedPanelItem[][] = [[], [], [], []];
+  let itemIdx = 0;
+  for (let r = 0; r < NUM_ROWS; r++) {
+    const countInRow = r % 2 === 0 ? 4 : 3;
+    for (let c = 0; c < countInRow; c++) {
+      rows[r].push(items[itemIdx % items.length]);
+      itemIdx++;
     }
   }
 
-  // 3. Calculate exact un-stretched row heights (DO NOT stretch rows to fit an arbitrary canvasH!):
-  const slots: { x: number; y: number; w: number; h: number; img: HTMLImageElement }[] = [];
-  let curY = gutter;
+  const slots: UniformBentoSlot[] = [];
 
-  rows.forEach((row) => {
-    const rowRatioSum = row.reduce((acc, it) => acc + it.ratio, 0);
-    const usableRowW = canvasW - gutter * (row.length + 1);
-    // Exact un-stretched height so every slot's W/H equals its capped Bento ratio (0.78, 1.0, or 1.35):
-    const rowH = Math.round(usableRowW / rowRatioSum);
+  rows.forEach((row, rIdx) => {
+    const curY = gutter + rIdx * (rowH + gutter);
+    const actualRowH = rIdx === NUM_ROWS - 1 ? (S - gutter) - curY : rowH;
+    const rowRatioSum = row.reduce((acc, it) => acc + (it.cappedRatio || 1.0), 0);
+    const usableW = S - (row.length + 1) * gutter;
     let curX = gutter;
 
     row.forEach((item, cIdx) => {
       const slotW =
         cIdx === row.length - 1
-          ? canvasW - gutter - curX
-          : Math.round((item.ratio / rowRatioSum) * usableRowW);
+          ? S - gutter - curX
+          : Math.round(((item.cappedRatio || 1.0) / rowRatioSum) * usableW);
 
-      slots.push({ x: curX, y: curY, w: slotW, h: rowH, img: item.img });
+      slots.push({ x: curX, y: curY, w: slotW, h: actualRowH, img: item.img });
       curX += slotW + gutter;
     });
-
-    curY += rowH + gutter;
   });
 
-  return { slots, totalHeight: curY };
+  return { slots };
 }
 
 // Strict drawImageCover() helper: 0% distortion & 28% top-bias so character faces stay in frame!
@@ -209,7 +198,7 @@ function drawSlotWithEffects(
 
   // Step 3: Subtle dark obsidian atmospheric wash so it stays moody and easy on the eyes:
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = 'rgba(6, 5, 10, 0.36)';
+  ctx.fillStyle = 'rgba(5, 5, 8, 0.48)';
   ctx.fillRect(sx, sy, sw, sh);
 
   // Subtle comic halftone screen-tone overlay
@@ -267,39 +256,38 @@ function FlatMangaBackground({
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
   const currentWallColor = useRef(new THREE.Color('#FFFFFF'));
 
-  const PLANE_W = 72;
-  const PLANE_H = 54;
-  const repeatX = 2.65 * 1.7;
-  const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX * 1.9);
+  const REPEAT = 2.2;
 
-  // Initial Placeholder Texture (Frame 0: painted instantly so preloader never stalls)
+  // Initial Placeholder Texture (Frame 0: 1:1 square painted instantly so preloader never stalls)
   const initialTexture = useMemo(() => {
-    const canvasW = isMobile ? 1536 : 2048;
+    const S = isMobile ? 1024 : 3072;
     const canvas = document.createElement('canvas');
-    canvas.width = canvasW;
-    canvas.height = canvasW;
+    canvas.width = S;
+    canvas.height = S;
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = '#050508';
-    ctx.fillRect(0, 0, canvasW, canvasW);
-
-    const initRepeatY = (PLANE_H / PLANE_W) * repeatX * 1.9;
-    repeatYRef.current = initRepeatY;
+    ctx.fillRect(0, 0, S, S);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(repeatX, initRepeatY);
+    tex.repeat.set(REPEAT, REPEAT);
     tex.minFilter = THREE.LinearFilter;
     tex.magFilter = THREE.LinearFilter;
+    if (gl) {
+      try {
+        tex.anisotropy = gl.capabilities.getMaxAnisotropy();
+      } catch (e) {}
+    }
     textureRef.current = tex;
 
     if (typeof window !== 'undefined') {
       (window as any).__WALL_PAINTED = true;
     }
     return tex;
-  }, [isMobile]);
+  }, [gl, isMobile]);
 
-  // Load all images and build aspect-matched capped bento grid ONCE
+  // Load all images and build uniform 18px bento grid in 1:1 square canvas
   useEffect(() => {
     let isCancelled = false;
     const panelUrls =
@@ -307,9 +295,9 @@ function FlatMangaBackground({
         ? __PUBLIC_PANEL_IMAGES__
         : (CUSTOM_PANEL_URLS.length > 0 ? CUSTOM_PANEL_URLS : getResolvedBackgroundPanels());
 
-    const canvasW = isMobile ? 1536 : 2048;
-    const gutter = 12;
-    const scale = canvasW / 2048;
+    const S = isMobile ? 1024 : 3072;
+    const gutter = 18;
+    const scale = S / 3072;
 
     const loadImages = async () => {
       // 1. Wait until all panel images have resolved actual dimensions
@@ -324,9 +312,12 @@ function FlatMangaBackground({
               (cached.image as any).naturalWidth > 0
             ) {
               const cImg = cached.image as HTMLImageElement;
+              const raw = cImg.naturalWidth / Math.max(cImg.naturalHeight, 1);
+              const cappedRatio = raw > 1.15 ? 1.38 : raw < 0.88 ? 0.75 : 1.0;
               resolve({
                 img: cImg,
-                ratio: cImg.naturalWidth / Math.max(cImg.naturalHeight, 1),
+                ratio: raw,
+                cappedRatio,
               });
               return;
             }
@@ -335,13 +326,16 @@ function FlatMangaBackground({
             img.crossOrigin = 'anonymous';
             img.src = url;
             img.onload = () => {
+              const raw = img.naturalWidth / Math.max(img.naturalHeight, 1);
+              const cappedRatio = raw > 1.15 ? 1.38 : raw < 0.88 ? 0.75 : 1.0;
               resolve({
                 img,
-                ratio: img.naturalWidth / Math.max(img.naturalHeight, 1),
+                ratio: raw,
+                cappedRatio,
               });
             };
             img.onerror = () => {
-              resolve({ img, ratio: 1.0 });
+              resolve({ img, ratio: 1.0, cappedRatio: 1.0 });
             };
           });
         })
@@ -349,37 +343,35 @@ function FlatMangaBackground({
 
       if (isCancelled) return;
 
-      // 2. Call buildCappedBentoGrid ONCE with all loaded images and tight 12px gutters
-      const { slots, totalHeight: computedHeight } = buildCappedBentoGrid(items, canvasW, gutter);
-      // Cap totalHeight <= 2048 on mobile/Safari, <= 3072 on Desktop PC to prevent iOS Safari crash
-      const maxHeight = isMobile ? 2048 : 3072;
-      const totalHeight = Math.min(maxHeight, Math.max(computedHeight, 512));
+      // 2. Call buildUniformBentoGrid with strictly uniform 18px gutters
+      const { slots } = buildUniformBentoGrid(items, S, gutter);
 
-      // 3. Size canvas and fill deep dark obsidian (#050508)
+      // 3. Size 1:1 square canvas and fill deep dark obsidian (#050508)
       const canvas = document.createElement('canvas');
-      canvas.width = canvasW;
-      canvas.height = totalHeight;
+      canvas.width = S;
+      canvas.height = S;
       const ctx = canvas.getContext('2d')!;
 
       ctx.fillStyle = '#050508';
-      ctx.fillRect(0, 0, canvasW, totalHeight);
+      ctx.fillRect(0, 0, S, S);
 
       // Draw all Bento cards with Crimson Duotone filter
       slots.forEach((slot, sIdx) => {
         drawSlotWithEffects(ctx, slot.img, slot, sIdx, panelUrls, scale);
       });
 
-      // 4. Dynamically calculate wallTexture.repeat.y from totalHeight with proportional scaling
-      const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvasW / Math.max(totalHeight, 1)) * 1.9;
-      repeatYRef.current = repeatY;
-
-      // 5. Create new texture and assign to material with preserved scroll offset
+      // 4. Create new 1:1 texture with equal 2.2 repeat and maximum sharpness anisotropy
       const newTexture = new THREE.CanvasTexture(canvas);
       newTexture.wrapS = THREE.RepeatWrapping;
       newTexture.wrapT = THREE.RepeatWrapping;
-      newTexture.repeat.set(repeatX, repeatY);
+      newTexture.repeat.set(REPEAT, REPEAT);
       newTexture.minFilter = THREE.LinearFilter;
       newTexture.magFilter = THREE.LinearFilter;
+      if (gl) {
+        try {
+          newTexture.anisotropy = gl.capabilities.getMaxAnisotropy();
+        } catch (e) {}
+      }
 
       if (textureRef.current) {
         newTexture.offset.copy(textureRef.current.offset);
@@ -421,13 +413,9 @@ function FlatMangaBackground({
 
     const activeTexture = textureRef.current;
     if (activeTexture) {
-      // 3. Keep scroll speed uniform in world space: scale offset.y by (repeatY / repeatX)
       const scrollBoost = scrollProgress * 0.04;
-      const rY = repeatYRef.current;
-      const rX = repeatX;
-
       activeTexture.offset.x += dt * (0.018 + scrollBoost);
-      activeTexture.offset.y += dt * (0.012 + scrollBoost * 0.65) * (rY / rX);
+      activeTexture.offset.y += dt * (0.012 + scrollBoost * 0.65);
     }
 
     // Atmospheric hover mood color lerping strictly in 3D (never resets background scroll position!)
@@ -446,7 +434,7 @@ function FlatMangaBackground({
       rotation={[0, 0, 0]}
       receiveShadow
     >
-      <planeGeometry args={[72, 54]} />
+      <planeGeometry args={[60, 60]} />
       <meshStandardMaterial
         ref={materialRef}
         map={initialTexture}
@@ -682,11 +670,15 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
   }, []);
 
   return (
-    <div className="fixed -top-[15lvh] -bottom-[15lvh] left-0 right-0 w-screen h-[130lvh] bg-[#050508] pointer-events-none z-[1]">
+    <div
+      className="fixed -top-[15lvh] -bottom-[15lvh] left-0 right-0 w-screen h-[130lvh] bg-[#050508] pointer-events-none z-[1]"
+      style={{ pointerEvents: 'none' }}
+    >
       <Canvas
         shadows
         dpr={isMobile ? 1 : [1, 1.5]}
         performance={{ min: 0.5 }}
+        style={{ pointerEvents: 'none' }}
         gl={{
           antialias: true,
           alpha: true,
@@ -695,6 +687,8 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
         }}
         onCreated={({ gl }) => {
           const canvasEl = gl.domElement;
+          canvasEl.style.pointerEvents = 'none';
+          canvasEl.style.touchAction = 'pan-y';
           const handleContextLost = (e: Event) => {
             e.preventDefault();
           };

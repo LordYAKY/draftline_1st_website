@@ -21,6 +21,7 @@ export interface PromoBannerConfig {
 
 export interface BrandConfig {
   browserTabTitle?: string;
+  faviconUrl?: string;
   studioName: string;
   studioSuffix: string;
   loadingMessage: string;
@@ -119,6 +120,7 @@ const DEFAULT_SITE_DATA: SiteData = {
   },
   brand: {
     browserTabTitle: 'Draftline Studio',
+    faviconUrl: '/favicon.png',
     ...siteConfig.brand,
   },
   navbar: {

@@ -14,6 +14,7 @@
   },
   "brand": {
     "browserTabTitle": "Draftline Studio - Live Demo",
+    "faviconUrl": "/favicon.png",
     "studioName": "DRAFTLINE",
     "studioSuffix": "STUDIO",
     "loadingMessage": "Hang tight while we cook up the scene...",

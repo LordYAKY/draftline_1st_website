@@ -32,6 +32,7 @@ function validateAndSanitizeSiteData(data: any): any {
     secondaryAccent: safeHex(data.themeColors?.secondaryAccent, '#FFB800'),
     backgroundDark: safeHex(data.themeColors?.backgroundDark, '#050508'),
     wallTint: safeHex(data.themeColors?.wallTint, '#8A0814'),
+    dividerColor: safeHex(data.themeColors?.dividerColor, '#E61E32'),
   };
 
   // Guarantee arrays
@@ -159,6 +160,9 @@ function flushOrphanImages(
 // Helper to extract all active image references from SiteData
 function extractActiveImageUrls(siteData: any): string[] {
   const urls: string[] = [];
+  if (siteData.brand?.faviconUrl) {
+    urls.push(siteData.brand.faviconUrl);
+  }
   if (siteData.aboutStudio?.bannerImage) {
     urls.push(siteData.aboutStudio.bannerImage);
   }

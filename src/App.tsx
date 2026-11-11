@@ -46,11 +46,22 @@ function AppContent() {
     }
   }, [themeColors.wallTint]);
 
-  // Dynamically update document title from brand config
+  // Dynamically update document title & favicon from brand config
   useEffect(() => {
     const title = data.brand?.browserTabTitle || 'Draftline Studio';
     document.title = title;
   }, [data.brand?.browserTabTitle]);
+
+  useEffect(() => {
+    const faviconUrl = data.brand?.faviconUrl || '/favicon.png';
+    let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    link.href = faviconUrl;
+  }, [data.brand?.faviconUrl]);
 
   // Distinct modal interactive states
   const [isShowreelOpen, setIsShowreelOpen] = useState(false);
@@ -102,12 +113,21 @@ function AppContent() {
   useEffect(() => {
     const isAnyModalOpen = isShowreelOpen || selectedSeries !== null || isContactOpen || isAboutOpen;
     if (isAnyModalOpen) {
+      document.documentElement.style.overflow = 'hidden';
       document.body.style.overflow = 'hidden';
+      document.body.style.touchAction = 'none';
       if (lenisRef.current) {
         lenisRef.current.stop();
       }
     } else {
-      document.body.style.overflow = '';
+      document.documentElement.style.overflowX = 'hidden';
+      document.documentElement.style.overflowY = 'auto';
+      document.documentElement.style.touchAction = 'pan-y';
+      document.documentElement.style.height = 'auto';
+      document.body.style.overflowX = 'hidden';
+      document.body.style.overflowY = 'auto';
+      document.body.style.touchAction = 'pan-y';
+      document.body.style.height = 'auto';
       if (lenisRef.current) {
         lenisRef.current.start();
       }

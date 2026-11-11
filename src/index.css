@@ -12,12 +12,19 @@
     color: #F5F0E6;
     font-family: 'Plus Jakarta Sans', sans-serif;
     overflow-x: hidden;
+    overflow-y: auto !important;
+    touch-action: pan-y !important;
+    height: auto !important;
     overscroll-behavior: none;
   }
 }
 
-html {
+html, body {
   background-color: #050508;
+  overflow-x: hidden;
+  overflow-y: auto !important;
+  touch-action: pan-y !important;
+  height: auto !important;
   overscroll-behavior: none;
 }
 
