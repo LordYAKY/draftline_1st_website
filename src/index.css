@@ -161,12 +161,6 @@ html.lenis, html.lenis body {
     font-size: 10px !important;
   }
 
-  /* 3. Section 1, 2, 3, 4 Main Headlines */
-  .anime-title {
-    font-size: 2.2rem !important;
-    line-height: 0.95 !important;
-  }
-
   /* 4. Brush Subtitles */
   .brush-text {
     font-size: 1rem !important; /* text-base */
@@ -222,9 +216,20 @@ html.lenis, html.lenis body {
   }
 
   /* 7. Popups / Modals on Landscape Phone */
-  .landscape-cinema-modal {
-    max-width: 78vw !important;
-    max-height: 82dvh !important;
-    padding: 1rem !important; /* p-4 */
+  .landscape-cinema-modal,
+  .popup-card-container {
+    width: min(105dvh, 62vw) !important;
+    max-height: 80dvh !important;
+    padding: 12px !important;
+  }
+
+  .landscape-cinema-modal h2.anime-title {
+    font-size: 1.4rem !important;
+    line-height: 1.1 !important;
+  }
+
+  .landscape-cinema-modal p {
+    font-size: 11px !important;
+    line-height: 1.4 !important;
   }
 }

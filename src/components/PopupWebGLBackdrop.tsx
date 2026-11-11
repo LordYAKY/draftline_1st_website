@@ -75,7 +75,10 @@ const FRAG_SHADER = `
 
   void main() {
     vec2 uv = gl_FragCoord.xy / uResolution.xy;
-    vec2 p = (uv - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
+    float aspect = uResolution.x / max(uResolution.y, 1.0);
+    vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+    vec2 screenP = (uv - 0.5) * 2.0;
+    float rScreen = length(screenP * vec2(0.85, 1.0));
     float r = length(p);
     vec2 dir = p / (r + 0.0001);
 
@@ -107,14 +110,14 @@ const FRAG_SHADER = `
     float fil1 = pow(1.0 - abs(snoise(p1 * 1.8 + q * 1.8)), 4.5);
     float filaments = mix(fil0, fil1, flowBlend);
 
-    // 3. Radial framing: punchy around the popup center, dark obsidian toward monitor edges:
-    float radialFrame = smoothstep(1.25 * uReveal, 0.12, r);
-    float innerRim = exp(-pow(max(r - 0.22, 0.0) * 2.6, 2.0)) * uReveal;
+    // 3. Widescreen radial framing: covers 100% of widescreen area edge-to-edge
+    float radialFrame = smoothstep(1.45 * uReveal, 0.10, rScreen);
+    float innerRim = exp(-pow(max(rScreen - 0.20, 0.0) * 1.6, 2.0)) * uReveal;
 
     // 4. Two layers of crisp, visible Flow Particles riding the smoke streams (bounded loop):
     float pLayer1 = flowParticles(p, q, 0.45, 7.5, 0.55);  // Larger foreground embers
     float pLayer2 = flowParticles(p + 3.1, q, 0.28, 13.0, 0.62) * 0.75; // Finer mid-depth sparks
-    float particles = (pLayer1 + pLayer2) * smoothstep(1.15, 0.15, r) * uReveal;
+    float particles = (pLayer1 + pLayer2) * smoothstep(1.40, 0.10, rScreen) * uReveal;
 
     // 5. High-contrast color composition over Deep Obsidian (#050508):
     vec3 obsidianBase = vec3(0.02, 0.02, 0.035);
@@ -210,6 +213,7 @@ export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
     };
     resize();
     window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', resize);
 
     let animId: number;
     const startTime = performance.now();
@@ -234,6 +238,7 @@ export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
     return () => {
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('orientationchange', resize);
       if (buf) gl.deleteBuffer(buf);
       if (program) gl.deleteProgram(program);
       if (vert) gl.deleteShader(vert);

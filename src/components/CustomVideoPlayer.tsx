@@ -429,10 +429,10 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
             e.stopPropagation();
             onClose();
           }}
-          className="pointer-events-auto w-10 h-10 rounded-full bg-black/40 backdrop-blur-md hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
+          className="pointer-events-auto w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/40 backdrop-blur-md hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
           title="Close"
         >
-          <X className="w-5 h-5" />
+          <X className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
       </div>
 

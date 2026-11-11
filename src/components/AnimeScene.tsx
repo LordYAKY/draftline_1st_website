@@ -267,8 +267,8 @@ function FlatMangaBackground({
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
   const currentWallColor = useRef(new THREE.Color('#FFFFFF'));
 
-  const PLANE_W = 42;
-  const PLANE_H = 28;
+  const PLANE_W = 48;
+  const PLANE_H = 32;
   const repeatX = 2.65;
   const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
 
@@ -410,8 +410,8 @@ function FlatMangaBackground({
     const lerpAlpha = 1.0 - Math.exp(-6.0 * dt); // Mathematically bounded between 0.0 and 0.18 — NEVER overshoots!
 
     if (meshRef.current) {
-      meshRef.current.position.x = state.camera.position.x * 0.65;
-      meshRef.current.position.y = state.camera.position.y * 0.65;
+      meshRef.current.position.x = state.camera.position.x;
+      meshRef.current.position.y = state.camera.position.y;
     }
 
     const activeTexture = textureRef.current;
@@ -441,7 +441,7 @@ function FlatMangaBackground({
       rotation={[0, 0, 0]}
       receiveShadow
     >
-      <planeGeometry args={[42, 28]} />
+      <planeGeometry args={[48, 32]} />
       <meshStandardMaterial
         ref={materialRef}
         map={initialTexture}

@@ -120,7 +120,7 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl bg-[#09090F] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.95)] flex flex-col pointer-events-auto"
+        className="relative z-10 landscape-cinema-modal w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl bg-[#09090F] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.95)] flex flex-col pointer-events-auto"
         style={{
           boxShadow: `0 0 70px ${themeColors.primaryAccent}22, 0 35px 90px rgba(0,0,0,0.95)`,
         }}

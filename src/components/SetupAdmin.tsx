@@ -79,6 +79,11 @@ async function uploadImageFile(
 }
 
 export const SetupAdmin: React.FC = () => {
+  const isLocalhost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1');
+
   const {
     data,
     isSetupOpen,
@@ -92,6 +97,8 @@ export const SetupAdmin: React.FC = () => {
     loadBackups,
     restoreBackup,
   } = useSiteData();
+
+  if (!isLocalhost || !isSetupOpen) return null;
 
   const [activeTab, setActiveTab] = useState<'brand' | 'sections' | 'wheel' | 'streaming' | 'panels'>('brand');
   const [saveStatus, setSaveStatus] = useState<{ message: string; isError?: boolean } | null>(null);
