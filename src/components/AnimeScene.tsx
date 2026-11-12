@@ -205,12 +205,27 @@ function FlatMangaBackground({
   const materialRef = useRef<THREE.MeshBasicMaterial | THREE.MeshStandardMaterial>(null);
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
   const currentWallColor = useRef(new THREE.Color('#FFFFFF'));
+  const pointerRef = useRef({ x: 0, y: 0 });
 
-  // Balanced quad bounds: 90 wide x 65 high
-  const PLANE_W = 90;
-  const PLANE_H = 65;
-  const repeatX = 4.6;
+  // Large wall plane: 120 wide x 90 high
+  const PLANE_W = 120;
+  const PLANE_H = 90;
+  const WALL_DIST = 10.5;
+
+  const fovRad = THREE.MathUtils.degToRad(45);
+  const visibleH = 2 * WALL_DIST * Math.tan(fovRad / 2);
+  const referenceVisibleW = visibleH * 1.778; // 16:9 reference width so PC & landscape phone match proportions
+  const repeatX = PLANE_W / (referenceVisibleW / 1.32);
   const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
+
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      pointerRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerRef.current.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    };
+    window.addEventListener('mousemove', onMove, { passive: true });
+    return () => window.removeEventListener('mousemove', onMove);
+  }, []);
 
   const isLowEndOrMobile = profile.isMobile || profile.isLowEndOrIntelHD;
   const S = isLowEndOrMobile ? 1024 : 2048;
@@ -224,7 +239,9 @@ function FlatMangaBackground({
     ctx.fillStyle = '#050508';
     ctx.fillRect(0, 0, S, S);
 
-    const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvas.height / canvas.width);
+    const canvasWidth = canvas.width;
+    const totalLogicalHeight = canvas.height;
+    const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvasWidth / Math.max(totalLogicalHeight, 1));
     repeatYRef.current = repeatY;
 
     const tex = new THREE.CanvasTexture(canvas);
@@ -242,7 +259,7 @@ function FlatMangaBackground({
       (window as any).__FBX_READY = true;
     }
     return tex;
-  }, [isLowEndOrMobile, S]);
+  }, [isLowEndOrMobile, S, repeatX]);
 
   // Load images and paint the Power-of-Two Bento Canvas Texture
   useEffect(() => {
@@ -304,7 +321,9 @@ function FlatMangaBackground({
         drawSlotWithEffects(ctx, slot.img, slot, sIdx, panelUrls, scale);
       });
 
-      const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvas.height / canvas.width);
+      const canvasWidth = canvas.width;
+      const totalLogicalHeight = canvas.height;
+      const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvasWidth / Math.max(totalLogicalHeight, 1));
       repeatYRef.current = repeatY;
 
       const newTexture = new THREE.CanvasTexture(canvas);
@@ -348,20 +367,31 @@ function FlatMangaBackground({
       }
       initialTexture.dispose();
     };
-  }, [gl, isLowEndOrMobile, S]);
+  }, [gl, isLowEndOrMobile, S, repeatX]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.033);
     const lerpAlpha = 1.0 - Math.exp(-6.0 * dt);
 
-    // Keep flat to the camera frustum at z - 5.5 with 0 tilt so bottom never lifts or floats away
     if (meshRef.current) {
+      // Keep wall centered directly in front of the camera at WALL_DIST = 10.5:
       meshRef.current.position.set(
         state.camera.position.x,
         state.camera.position.y,
-        state.camera.position.z - 5.5
+        state.camera.position.z - 10.5
       );
-      meshRef.current.rotation.set(0, 0, 0);
+
+      // Slight, cinematic 3D tilt (clamped gently so the 120x90 plane edges NEVER appear on screen):
+      const pointerX = pointerRef.current.x;
+      const pointerY = pointerRef.current.y;
+      const targetTiltX = THREE.MathUtils.clamp(-scrollProgress * 0.08 + 0.04 - pointerY * 0.035, -0.085, 0.085);
+      const targetTiltY = THREE.MathUtils.clamp(Math.sin(scrollProgress * Math.PI) * 0.07 + pointerX * 0.045, -0.095, 0.095);
+      const targetTiltZ = -0.025; // Very slight dynamic cant
+
+      const tiltLerp = 1.0 - Math.exp(-4.5 * dt);
+      meshRef.current.rotation.x = THREE.MathUtils.lerp(meshRef.current.rotation.x, targetTiltX, tiltLerp);
+      meshRef.current.rotation.y = THREE.MathUtils.lerp(meshRef.current.rotation.y, targetTiltY, tiltLerp);
+      meshRef.current.rotation.z = THREE.MathUtils.lerp(meshRef.current.rotation.z, targetTiltZ, tiltLerp);
     }
 
     // Scroll offset on GPU texture coordinates (0.0% CPU usage)
@@ -384,10 +414,10 @@ function FlatMangaBackground({
   return (
     <mesh
       ref={meshRef}
-      position={[0, 0, -5.5]}
-      rotation={[0, 0, 0]}
+      position={[0, 0, -10.5]}
+      rotation={[0, 0, -0.025]}
     >
-      <planeGeometry args={[90, 65]} />
+      <planeGeometry args={[120, 90]} />
       {profile.isLowEndOrIntelHD ? (
         <meshBasicMaterial
           ref={materialRef as any}
