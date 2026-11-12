@@ -258,7 +258,7 @@ function FlatMangaBackground({
 
   const PLANE_W = 130;
   const PLANE_H = 95;
-  const repeatX = 3.65;
+  const repeatX = 11.5;
   const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
 
   // Initial Placeholder Texture (Frame 0: 1:1 square painted instantly so preloader never stalls)
@@ -419,7 +419,7 @@ function FlatMangaBackground({
       meshRef.current.position.set(
         state.camera.position.x,
         state.camera.position.y,
-        state.camera.position.z - 7.5
+        state.camera.position.z - 11.0
       );
       meshRef.current.rotation.set(
         THREE.MathUtils.clamp(state.camera.rotation.x * 0.35, -0.18, 0.18),
