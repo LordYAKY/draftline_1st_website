@@ -27,6 +27,16 @@ export function detectHardwareProfile(): GpuQualityProfile {
     }
   } catch {}
 
+  // Brave Browser blocks UNMASKED_RENDERER_WEBGL to prevent fingerprinting.
+  // Check deviceMemory (<= 4GB RAM) and hardwareConcurrency (<= 4 CPU cores) to catch low-end laptops in Brave!
+  if (typeof navigator !== 'undefined') {
+    const ramGB = (navigator as any).deviceMemory || 8;
+    const cpuCores = navigator.hardwareConcurrency || 8;
+    if (ramGB <= 4 || cpuCores <= 4) {
+      isLowEndGPU = true;
+    }
+  }
+
   if (isMobile) {
     return {
       isLowEndOrIntelHD: isLowEndGPU,
@@ -87,9 +97,11 @@ export function useGpuProfile(): GpuQualityProfile {
   return profile;
 }
 
+export const useAdaptiveGpuProfile = useGpuProfile;
+
 // -----------------------------------------------------------------------------
 // Live FPS Fallback Listener:
-// If average FPS < 42 over any 1.5-second window after the Preloader finishes,
+// If average FPS < 42 over any 40-frame window while scrolling or viewing the 3D Wheel,
 // automatically switch the profile into isLowEndOrIntelHD = true mode dynamically!
 // -----------------------------------------------------------------------------
 let isFpsMonitoringActive = false;
@@ -119,11 +131,11 @@ export function startLiveFpsMonitoring(): void {
     }
 
     frameCount++;
-    const elapsed = now - windowStartTime;
 
-    // Check every 1.5-second window (1500ms)
-    if (elapsed >= 1500) {
-      const fps = (frameCount * 1000) / elapsed;
+    // Measure real frame times over a 40-frame window
+    if (frameCount >= 40) {
+      const elapsed = now - windowStartTime;
+      const fps = (frameCount * 1000) / Math.max(elapsed, 1);
 
       // Tab was hidden or lagging heavily
       if (!document.hidden && fps < 42) {
@@ -131,8 +143,8 @@ export function startLiveFpsMonitoring(): void {
         currentProfile = {
           ...currentProfile,
           isLowEndOrIntelHD: true,
-          canvasDpr: currentProfile.isMobile ? [0.65, 0.8] : [0.6, 0.75],
-          shaderScale: currentProfile.isMobile ? 0.45 : 0.4,
+          canvasDpr: currentProfile.isMobile ? [0.65, 0.75] : [0.65, 0.75],
+          shaderScale: 0.38,
           enablePostProcessing: false,
         };
         notifyListeners();

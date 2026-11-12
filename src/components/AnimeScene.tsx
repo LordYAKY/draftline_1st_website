@@ -1,7 +1,4 @@
-import React, { useRef, useMemo, useEffect } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
-import * as THREE from 'three';
+import React, { useRef, useState, useEffect } from 'react';
 import { GLOBAL_TEXTURE_CACHE } from '../utils/assetCache';
 import { getResolvedBackgroundPanels, CUSTOM_PANEL_URLS, IMAGE_TINY_PREVIEWS } from '../config/siteConfig';
 import { useGpuProfile } from '../utils/gpuTier';
@@ -9,58 +6,10 @@ import { useIsAnyPopupOpen } from './PopupWebGLBackdrop';
 
 declare const __PUBLIC_PANEL_IMAGES__: string[];
 
-// ---------------------------------------------------------------------------
-// Customizable Panel Media Config Array
-// Drop between 8 and 50 custom .jpg / .png / .mp4 files from /panels/ here:
-// ---------------------------------------------------------------------------
-export const PANEL_MEDIA_SOURCES: string[] = [
-  // Examples:
-  // '/panels/panel_01.jpg',
-  // '/panels/panel_02.png',
-  // '/panels/action_clip.mp4',
-];
+export const PANEL_MEDIA_SOURCES: string[] = [];
 
 // ---------------------------------------------------------------------------
-// 1. Procedural 4-Tone Stepped Cel Gradient Texture (AAA Toon Shading)
-// ---------------------------------------------------------------------------
-function useCelGradient(isMangaMode: boolean = false) {
-  return useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 4;
-    canvas.height = 1;
-    const ctx = canvas.getContext('2d')!;
-
-    if (isMangaMode) {
-      // High-contrast black & white comic ink steps
-      ctx.fillStyle = '#08080C';
-      ctx.fillRect(0, 0, 1, 1);
-      ctx.fillStyle = '#444450';
-      ctx.fillRect(1, 0, 1, 1);
-      ctx.fillStyle = '#9999AA';
-      ctx.fillRect(2, 0, 1, 1);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(3, 0, 1, 1);
-    } else {
-      // Warm AAA anime cel steps: deep vermilion-indigo shadow -> warm peach -> ivory highlight
-      ctx.fillStyle = '#180E1C';
-      ctx.fillRect(0, 0, 1, 1);
-      ctx.fillStyle = '#6E2C3D';
-      ctx.fillRect(1, 0, 1, 1);
-      ctx.fillStyle = '#D67D6F';
-      ctx.fillRect(2, 0, 1, 1);
-      ctx.fillStyle = '#FFF5E8';
-      ctx.fillRect(3, 0, 1, 1);
-    }
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.minFilter = THREE.NearestFilter;
-    texture.magFilter = THREE.NearestFilter;
-    return texture;
-  }, []);
-}
-
-// ---------------------------------------------------------------------------
-// 2. Uniform 18px Bento Grid (4 Rows, Strict 1:1 Aspect Protection, 18px Gaps)
+// 1. Uniform Bento Grid Layout Generator
 // ---------------------------------------------------------------------------
 export interface LoadedPanelItem {
   img: HTMLImageElement;
@@ -120,7 +69,6 @@ export function buildUniformBentoGrid(
   return { slots };
 }
 
-// Strict drawImageCover() helper: 0% distortion & 28% top-bias so character faces stay in frame!
 function drawImageCover(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
@@ -148,7 +96,6 @@ function drawImageCover(
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
-// Helper: draw single slot with sharp 0px corners, 3-step Crimson Manga Duotone filter, and 2px inner border
 function drawSlotWithEffects(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
@@ -182,7 +129,6 @@ function drawSlotWithEffects(
         drawImageCover(ctx, pImg, sx, sy, sw, sh);
       }
     } else {
-      // Charcoal / obsidian placeholder gradient
       const pGrad = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh);
       pGrad.addColorStop(0, '#0E0E16');
       pGrad.addColorStop(0.5, '#151522');
@@ -198,7 +144,7 @@ function drawSlotWithEffects(
   ctx.fillStyle = '#B81224';
   ctx.fillRect(sx, sy, sw, sh);
 
-  // Step 3: Subtle dark obsidian atmospheric wash so it stays moody and easy on the eyes:
+  // Step 3: Subtle dark obsidian atmospheric wash
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = 'rgba(5, 5, 8, 0.48)';
   ctx.fillRect(sx, sy, sw, sh);
@@ -228,9 +174,9 @@ function drawSlotWithEffects(
   ctx.fillStyle = vigGrad;
   ctx.fillRect(sx, sy, sw, sh);
 
-  ctx.restore(); // restores clip
+  ctx.restore();
 
-  // Step 4: Subtle 2px inner border (rgba(230, 30, 50, 0.18))
+  // Step 4: Subtle 2px inner border
   ctx.save();
   ctx.strokeStyle = 'rgba(230, 30, 50, 0.18)';
   ctx.lineWidth = Math.max(1.5, 2 * scale);
@@ -239,63 +185,52 @@ function drawSlotWithEffects(
 }
 
 // ---------------------------------------------------------------------------
-// 3. Single Flat Full-Screen Endless Scrolling Background Plane
+// 2. Hardware CSS 3D Perspective Manga Bento Wall (0% WebGL Overhead!)
 // ---------------------------------------------------------------------------
-interface FlatMangaBackgroundProps {
+interface AnimeSceneProps {
   scrollProgress: number;
-  tintColor: string;
-  isMobile?: boolean;
+  tintColor?: string;
+  rimColor?: string;
+  isExploded?: boolean;
 }
 
-function FlatMangaBackground({
+export const AnimeScene: React.FC<AnimeSceneProps> = ({
   scrollProgress,
   tintColor = '#8A0814',
-  isMobile = false,
-}: FlatMangaBackgroundProps) {
+  rimColor: _rimColor = '#E61E32',
+  isExploded: _isExploded,
+}) => {
   const profile = useGpuProfile();
-  const { gl } = useThree();
-  const meshRef = useRef<THREE.Mesh>(null);
-  const materialRef = useRef<THREE.MeshStandardMaterial | THREE.MeshBasicMaterial>(null);
-  const textureRef = useRef<THREE.CanvasTexture | null>(null);
-  const currentWallColor = useRef(new THREE.Color('#FFFFFF'));
+  const isPopupOpen = useIsAnyPopupOpen();
+  const [bentoUrl, setBentoUrl] = useState<string>('');
+  const planeRef = useRef<HTMLDivElement>(null);
+  const animIdRef = useRef<number>(0);
 
-  const PLANE_W = 130;
-  const PLANE_H = 95;
-  const repeatX = 11.5;
-  const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
+  // Mouse Parallax coordinates (-1 to 1)
+  const mouseRef = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 });
+  const scrollRef = useRef(scrollProgress);
+  scrollRef.current = scrollProgress;
 
-  const isLowEndOrMobile = profile.isMobile || profile.isLowEndOrIntelHD;
-  const S = isLowEndOrMobile ? 1024 : 2048;
+  const isPopupOpenRef = useRef(isPopupOpen);
+  isPopupOpenRef.current = isPopupOpen;
 
-  // Initial Placeholder Texture (Frame 0: Strict Power-of-Two 1:1 square painted instantly so preloader never stalls)
-  const initialTexture = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = S;
-    canvas.height = S;
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#050508';
-    ctx.fillRect(0, 0, S, S);
+  const isMobile =
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
 
-    const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvas.height / canvas.width);
-    repeatYRef.current = repeatY;
+  const S = profile.isLowEndOrIntelHD || profile.isMobile ? 1024 : 2048;
 
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(repeatX, repeatY);
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.anisotropy = isLowEndOrMobile ? 2 : 8;
-    textureRef.current = tex;
+  // Track pointer movements for smooth hardware 3D tilt
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      mouseRef.current.targetX = (e.clientX / window.innerWidth - 0.5) * 2;
+      mouseRef.current.targetY = (e.clientY / window.innerHeight - 0.5) * 2;
+    };
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    return () => window.removeEventListener('mousemove', handleMouseMove);
+  }, []);
 
-    if (typeof window !== 'undefined') {
-      (window as any).__WALL_PAINTED = true;
-    }
-    return tex;
-  }, [gl, isLowEndOrMobile, S]);
-
-  // Load all images and build uniform bento grid in strict Power-of-Two square canvas
+  // Generate Bento Tile once in 2D Canvas & convert to cached Data URL
   useEffect(() => {
     let isCancelled = false;
     const panelUrls =
@@ -303,11 +238,10 @@ function FlatMangaBackground({
         ? __PUBLIC_PANEL_IMAGES__
         : (CUSTOM_PANEL_URLS.length > 0 ? CUSTOM_PANEL_URLS : getResolvedBackgroundPanels());
 
-    const gutter = isLowEndOrMobile ? 10 : 18;
+    const gutter = profile.isLowEndOrIntelHD || profile.isMobile ? 10 : 18;
     const scale = S / 2048;
 
-    const loadImages = async () => {
-      // 1. Wait until all panel images have resolved actual dimensions
+    const generateBento = async () => {
       const items: LoadedPanelItem[] = await Promise.all(
         panelUrls.map((url) => {
           return new Promise<LoadedPanelItem>((resolve) => {
@@ -321,11 +255,7 @@ function FlatMangaBackground({
               const cImg = cached.image as HTMLImageElement;
               const raw = cImg.naturalWidth / Math.max(cImg.naturalHeight, 1);
               const cappedRatio = raw > 1.15 ? 1.38 : raw < 0.88 ? 0.75 : 1.0;
-              resolve({
-                img: cImg,
-                ratio: raw,
-                cappedRatio,
-              });
+              resolve({ img: cImg, ratio: raw, cappedRatio });
               return;
             }
 
@@ -335,11 +265,7 @@ function FlatMangaBackground({
             img.onload = () => {
               const raw = img.naturalWidth / Math.max(img.naturalHeight, 1);
               const cappedRatio = raw > 1.15 ? 1.38 : raw < 0.88 ? 0.75 : 1.0;
-              resolve({
-                img,
-                ratio: raw,
-                cappedRatio,
-              });
+              resolve({ img, ratio: raw, cappedRatio });
             };
             img.onerror = () => {
               resolve({ img, ratio: 1.0, cappedRatio: 1.0 });
@@ -350,10 +276,8 @@ function FlatMangaBackground({
 
       if (isCancelled) return;
 
-      // 2. Call buildUniformBentoGrid with strictly uniform gutters
       const { slots } = buildUniformBentoGrid(items, S, gutter);
 
-      // 3. Size 1:1 Power-of-Two square canvas and fill deep dark obsidian (#050508)
       const canvas = document.createElement('canvas');
       canvas.width = S;
       canvas.height = S;
@@ -362,409 +286,112 @@ function FlatMangaBackground({
       ctx.fillStyle = '#050508';
       ctx.fillRect(0, 0, S, S);
 
-      // Draw all Bento cards with Crimson Duotone filter
       slots.forEach((slot, sIdx) => {
         drawSlotWithEffects(ctx, slot.img, slot, sIdx, panelUrls, scale);
       });
 
-      // 4. Create new 1:1 Power-of-Two texture with hardware mipmapping and anisotropic filtering
-      const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvas.height / canvas.width);
-      repeatYRef.current = repeatY;
-
-      const newTexture = new THREE.CanvasTexture(canvas);
-      newTexture.wrapS = THREE.RepeatWrapping;
-      newTexture.wrapT = THREE.RepeatWrapping;
-      newTexture.repeat.set(repeatX, repeatY);
-      newTexture.generateMipmaps = true;
-      newTexture.minFilter = THREE.LinearMipmapLinearFilter;
-      newTexture.magFilter = THREE.LinearFilter;
-      newTexture.anisotropy = isLowEndOrMobile ? 2 : 8;
-
-      if (textureRef.current) {
-        newTexture.offset.copy(textureRef.current.offset);
-        textureRef.current.dispose();
-      }
-      newTexture.needsUpdate = true;
-      textureRef.current = newTexture;
-
-      if (materialRef.current) {
-        materialRef.current.map = newTexture;
-        materialRef.current.needsUpdate = true;
-      }
-      if (gl) {
-        try {
-          gl.initTexture(newTexture);
-        } catch (e) {}
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      if (!isCancelled) {
+        setBentoUrl(dataUrl);
+        if (typeof window !== 'undefined') {
+          (window as any).__WALL_PAINTED = true;
+          (window as any).__FBX_READY = true;
+        }
       }
     };
 
-    loadImages();
+    generateBento();
 
     return () => {
       isCancelled = true;
-      if (textureRef.current) {
-        textureRef.current.dispose();
-      }
-      initialTexture.dispose();
     };
-  }, [gl, isLowEndOrMobile, S]);
+  }, [S, profile.isLowEndOrIntelHD, profile.isMobile]);
 
-  useFrame((state, delta) => {
-    const dt = Math.min(delta, 0.033); // NEVER allow delta > 33ms when returning from a minimized browser!
-    const lerpAlpha = 1.0 - Math.exp(-6.0 * dt); // Mathematically bounded between 0.0 and 0.18 — NEVER overshoots!
-
-    if (meshRef.current) {
-      meshRef.current.position.set(
-        state.camera.position.x,
-        state.camera.position.y,
-        state.camera.position.z - 11.0
-      );
-      meshRef.current.rotation.set(
-        THREE.MathUtils.clamp(state.camera.rotation.x * 0.35, -0.18, 0.18),
-        THREE.MathUtils.clamp(state.camera.rotation.y * 0.35, -0.18, 0.18),
-        0
-      );
-    }
-
-    const activeTexture = textureRef.current;
-    if (activeTexture) {
-      const scrollBoost = scrollProgress * 0.04;
-      activeTexture.offset.x += dt * (0.018 + scrollBoost);
-      activeTexture.offset.y += dt * (0.012 + scrollBoost * 0.65) * (repeatYRef.current / repeatX);
-    }
-
-    // Atmospheric hover mood color lerping strictly in 3D (never resets background scroll position!)
-    const baseColor = new THREE.Color(tintColor || '#8A0814');
-    const target = new THREE.Color(1, 1, 1).lerp(baseColor, 0.22);
-    currentWallColor.current.lerp(target, lerpAlpha);
-    if (materialRef.current) {
-      materialRef.current.color.copy(currentWallColor.current);
-    }
-  });
-
-  return (
-    <mesh
-      ref={meshRef}
-      position={[0, 0.4, -2.3]}
-      rotation={[0, 0, 0]}
-    >
-      <planeGeometry args={[130, 95]} />
-      {profile.isLowEndOrIntelHD ? (
-        <meshBasicMaterial
-          ref={materialRef as any}
-          map={initialTexture}
-          color="#FFFFFF"
-        />
-      ) : (
-        <meshStandardMaterial
-          ref={materialRef as any}
-          map={initialTexture}
-          color="#FFFFFF"
-          roughness={0.7}
-          metalness={0.05}
-        />
-      )}
-    </mesh>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 4. Subtle Atmospheric Dust & Ember Motes (22 tiny motes, size: 0.07)
-// ---------------------------------------------------------------------------
-function createTinyMoteTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 32;
-  canvas.height = 32;
-  const ctx = canvas.getContext('2d')!;
-  const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-  grad.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
-  grad.addColorStop(0.3, 'rgba(255, 200, 160, 0.7)');
-  grad.addColorStop(0.7, 'rgba(230, 40, 50, 0.2)');
-  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 32, 32);
-  const texture = new THREE.CanvasTexture(canvas);
-  return texture;
-}
-
-interface SubtleMotesProps {
-  scrollProgress: number;
-}
-
-function SubtleAtmosphericMotes({ scrollProgress }: SubtleMotesProps) {
-  const pointsRef = useRef<THREE.Points>(null);
-  const materialRef = useRef<THREE.PointsMaterial>(null);
-  const moteTexture = useMemo(() => createTinyMoteTexture(), []);
-
-  const lastScrollProgressRef = useRef(scrollProgress);
-  const scrollVelocityRef = useRef(0);
-
-  // Exactly 22 ultra-subtle atmospheric ember/dust motes
-  const count = 22;
-  const [positions, driftSpeeds, baseOffsets] = useMemo(() => {
-    const pos = new Float32Array(count * 3);
-    const speeds = new Float32Array(count);
-    const offsets = new Float32Array(count);
-
-    for (let i = 0; i < count; i++) {
-      // Scattered across different Z-depths (z = -2 to z = 3)
-      pos[i * 3] = (Math.random() - 0.5) * 8.0;
-      pos[i * 3 + 1] = (Math.random() - 0.5) * 6.0;
-      pos[i * 3 + 2] = -2.0 + Math.random() * 5.0;
-
-      speeds[i] = 0.2 + Math.random() * 0.35;
-      offsets[i] = Math.random() * Math.PI * 2;
-    }
-
-    return [pos, speeds, offsets];
-  }, []);
-
-  useFrame((state, delta) => {
-    const dt = Math.min(delta, 0.033);
-    const lerpAlpha = 1.0 - Math.exp(-6.0 * dt);
-
-    if (!pointsRef.current) return;
-    const posAttr = pointsRef.current.geometry.attributes.position as THREE.BufferAttribute;
-    const arr = posAttr.array as Float32Array;
-    const t = state.clock.getElapsedTime();
-
-    // Track scroll velocity for natural atmospheric drift
-    const scrollDelta = scrollProgress - lastScrollProgressRef.current;
-    lastScrollProgressRef.current = scrollProgress;
-    scrollVelocityRef.current = THREE.MathUtils.damp(
-      scrollVelocityRef.current,
-      scrollDelta * 22.0,
-      3.5,
-      dt
-    );
-
-    // Update positions: gentle organic float + scroll-velocity coupling
-    for (let i = 0; i < count; i++) {
-      const spd = driftSpeeds[i];
-      const off = baseOffsets[i];
-
-      // Gentle horizontal sway
-      arr[i * 3] += Math.sin(t * 0.6 + off) * 0.003;
-
-      // Vertical drift coupled to scroll velocity
-      const scrollDrift = scrollVelocityRef.current * 0.6;
-      arr[i * 3 + 1] += (Math.sin(t * spd + off) * 0.004 - scrollDrift) * (dt * 60);
-
-      // Z depth slow breathing
-      arr[i * 3 + 2] += Math.cos(t * 0.4 + off) * 0.002;
-
-      // Wrap-around bounds so motes stay in view
-      if (arr[i * 3 + 1] > 3.8) arr[i * 3 + 1] = -3.2;
-      if (arr[i * 3 + 1] < -3.2) arr[i * 3 + 1] = 3.8;
-      if (arr[i * 3] > 4.5) arr[i * 3] = -4.5;
-      if (arr[i * 3] < -4.5) arr[i * 3] = 4.5;
-    }
-
-    posAttr.needsUpdate = true;
-
-    // Soft opacity pulsing slowly between 0.0 and 0.4
-    if (materialRef.current) {
-      materialRef.current.opacity = 0.2 + 0.18 * Math.sin(t * 0.85);
-    }
-  });
-
-  return (
-    <points ref={pointsRef}>
-      <bufferGeometry>
-        <bufferAttribute
-          attach="attributes-position"
-          count={count}
-          array={positions}
-          itemSize={3}
-        />
-      </bufferGeometry>
-      <pointsMaterial
-        ref={materialRef}
-        map={moteTexture}
-        size={0.07}
-        color="#FFF2E8"
-        transparent
-        opacity={0.3}
-        depthWrite={false}
-        blending={THREE.AdditiveBlending}
-      />
-    </points>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 6. Camera Director (Clean Mid-to-Upper Body Framing, y around 0.5 - 1.0)
-// ---------------------------------------------------------------------------
-interface CameraDirectorProps {
-  scrollProgress: number;
-}
-
-function CameraDirector({ scrollProgress }: CameraDirectorProps) {
-  const { camera, pointer } = useThree();
-  const currentTarget = useRef(new THREE.Vector3(0.5, 0.45, 0));
-
-  // Framed clean on character's mid-to-upper body (y: 0.65 to 0.82)
-  const waypoints = useMemo(
-    () => [
-      // Section 1: Hero angle on character's mid-to-upper body
-      { pos: new THREE.Vector3(-0.6, 0.72, 4.6), target: new THREE.Vector3(0.5, 0.45, 0) },
-      // Section 2: Close-up 3D angle on upper body & face
-      { pos: new THREE.Vector3(1.6, 0.82, 3.4), target: new THREE.Vector3(0.4, 0.5, 0) },
-      // Section 3: Dynamic medium shot framed on torso & face
-      { pos: new THREE.Vector3(-1.0, 0.68, 4.2), target: new THREE.Vector3(0.3, 0.45, 0) },
-      // Section 4: Cinematic perspective
-      { pos: new THREE.Vector3(1.0, 0.75, 4.4), target: new THREE.Vector3(0.2, 0.42, 0) },
-    ],
-    []
-  );
-
-  useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.033);
-    const lerpAlpha = 1.0 - Math.exp(-6.0 * dt);
-
-    const clamped = THREE.MathUtils.clamp(scrollProgress, 0, 1);
-    const totalSegments = waypoints.length - 1;
-    const segment = clamped * totalSegments;
-    const idx = Math.min(Math.floor(segment), totalSegments - 1);
-    const t = segment - idx;
-    const smoothT = t * t * (3 - 2 * t);
-
-    const wA = waypoints[idx];
-    const wB = waypoints[idx + 1];
-
-    const desiredPos = new THREE.Vector3().lerpVectors(wA.pos, wB.pos, smoothT);
-    const desiredTarget = new THREE.Vector3().lerpVectors(wA.target, wB.target, smoothT);
-
-    // Subtle pointer parallax
-    desiredPos.x += pointer.x * 0.2;
-    desiredPos.y += pointer.y * 0.12;
-
-    camera.position.lerp(desiredPos, lerpAlpha);
-    currentTarget.current.lerp(desiredTarget, lerpAlpha);
-    camera.lookAt(currentTarget.current);
-  });
-
-  return null;
-}
-
-// Global visibility listener component to discard accumulated background/tab pause time
-function SceneVisibilityWatcher() {
-  const { clock } = useThree();
+  // Seamless OS hardware compositor animation loop (0 WebGL drawcalls, locked 60fps)
   useEffect(() => {
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        clock.getDelta();
+    let lastTime = performance.now();
+    let currentOffsetX = 0;
+    let currentOffsetY = 0;
+    const tileSize = isMobile ? 420 : 680;
+
+    const loop = (now: number) => {
+      if (isPopupOpenRef.current || document.hidden) {
+        animIdRef.current = requestAnimationFrame(loop);
+        lastTime = now;
+        return;
+      }
+
+      const dt = Math.min((now - lastTime) * 0.001, 0.033);
+      lastTime = now;
+
+      // Smooth mouse lerp
+      mouseRef.current.x += (mouseRef.current.targetX - mouseRef.current.x) * (6.0 * dt);
+      mouseRef.current.y += (mouseRef.current.targetY - mouseRef.current.y) * (6.0 * dt);
+
+      // Continuous endless drifting translation boosted smoothly by user scroll
+      const scrollBoost = scrollRef.current * 80;
+      currentOffsetX = (currentOffsetX + (16 + scrollBoost) * dt) % tileSize;
+      currentOffsetY = (currentOffsetY + (11 + scrollBoost * 0.65) * dt) % tileSize;
+
+      // 3D Perspective Tilt based on scroll progress and mouse parallax
+      const tiltX = (mouseRef.current.y * -3.5 + Math.sin(scrollRef.current * Math.PI) * 2.2).toFixed(2);
+      const tiltY = (mouseRef.current.x * 4.5 + Math.cos(scrollRef.current * Math.PI) * 2.5).toFixed(2);
+
+      if (planeRef.current) {
+        planeRef.current.style.transform = `translate3d(${-currentOffsetX.toFixed(1)}px, ${-currentOffsetY.toFixed(1)}px, 0px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
+      }
+
+      animIdRef.current = requestAnimationFrame(loop);
+    };
+
+    animIdRef.current = requestAnimationFrame(loop);
+
+    return () => {
+      if (animIdRef.current) {
+        cancelAnimationFrame(animIdRef.current);
       }
     };
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, [clock]);
-
-  return null;
-}
-
-// ---------------------------------------------------------------------------
-// 7. Master 3D Canvas Scene
-// ---------------------------------------------------------------------------
-interface AnimeSceneProps {
-  scrollProgress: number;
-  tintColor?: string;
-  rimColor?: string;
-  isExploded: boolean;
-}
-
-export const AnimeScene: React.FC<AnimeSceneProps> = ({
-  scrollProgress,
-  tintColor = '#8A0814',
-  rimColor = '#E61E32',
-  isExploded: _isExploded,
-}) => {
-  const profile = useGpuProfile();
-  const isPopupOpen = useIsAnyPopupOpen();
-  const [isMobile, setIsMobile] = React.useState(
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
-  );
-
-  React.useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  }, [isMobile]);
 
   return (
     <div
-      className="fixed -top-[15lvh] -bottom-[15lvh] left-0 right-0 w-screen h-[130lvh] bg-[#050508] pointer-events-none z-[1]"
-      style={{ pointerEvents: 'none' }}
+      className="fixed -top-[15lvh] -bottom-[15lvh] left-0 right-0 w-screen h-[130lvh] bg-[#050508] pointer-events-none z-[1] overflow-hidden"
+      style={{
+        perspective: '1200px',
+        perspectiveOrigin: '50% 50%',
+      }}
     >
-      <Canvas
-        frameloop={isPopupOpen ? 'never' : 'always'}
-        shadows={false}
-        dpr={profile.canvasDpr}
-        performance={{ min: 0.5 }}
-        style={{ pointerEvents: 'none', touchAction: 'pan-y' }}
-        gl={{
-          antialias: !profile.isLowEndOrIntelHD && !profile.isMobile,
-          powerPreference: 'high-performance',
-          stencil: false,
-          alpha: true,
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.15,
+      {/* Hardware-Accelerated 3D Tilted Plane */}
+      <div
+        ref={planeRef}
+        className="absolute -left-[30vw] -top-[30vh] w-[160vw] h-[160vh] pointer-events-none will-change-transform"
+        style={{
+          backgroundImage: bentoUrl ? `url(${bentoUrl})` : undefined,
+          backgroundRepeat: 'repeat',
+          backgroundPosition: '0 0',
+          backgroundSize: isMobile ? '420px auto' : '680px auto',
+          transformStyle: 'preserve-3d',
+          filter: 'brightness(0.92) contrast(1.05)',
         }}
-        onCreated={({ gl }) => {
-          const canvasEl = gl.domElement;
-          canvasEl.style.pointerEvents = 'none';
-          canvasEl.style.touchAction = 'pan-y';
-          const handleContextLost = (e: Event) => {
-            e.preventDefault();
-          };
-          const handleContextRestored = () => {
-            gl.setSize(canvasEl.clientWidth, canvasEl.clientHeight);
-          };
-          canvasEl.addEventListener('webglcontextlost', handleContextLost, false);
-          canvasEl.addEventListener('webglcontextrestored', handleContextRestored, false);
+      />
+
+      {/* Atmospheric dynamic tint overlay */}
+      <div
+        className="absolute inset-0 pointer-events-none transition-colors duration-700"
+        style={{
+          backgroundColor: tintColor || '#8A0814',
+          mixBlendMode: 'multiply',
+          opacity: 0.24,
         }}
-        camera={{ position: [0, 0.4, 5.2], fov: 45, near: 0.1, far: 250 }}
-      >
-        <SceneVisibilityWatcher />
-        {/* Soft Depth Fog */}
-        <fog
-          attach="fog"
-          args={['#0B0B10', 8, 25]}
-        />
+      />
 
-        {/* Strong Front & Dynamic Lighting so character is NEVER a black silhouette */}
-        <ambientLight intensity={2.2} />
-        <directionalLight position={[2, 5, 8]} intensity={3.8} color="#fff5eb" />
-        <directionalLight position={[-4, 3, -4]} intensity={3.0} color={rimColor} />
-        <pointLight position={[0, 2, 4]} intensity={2.5} color="#ffffff" />
-
-        {/* Single Flat Full-Screen 24-Panel Showcase Background (Zero Seams, Zero Floor) */}
-        <FlatMangaBackground
-          scrollProgress={scrollProgress}
-          tintColor={tintColor}
-          isMobile={isMobile}
-        />
-
-        {/* Subtle Atmospheric Dust & Ember Motes (22 tiny motes, z = -2 to 3) */}
-        <SubtleAtmosphericMotes scrollProgress={scrollProgress} />
-
-        {/* Camera Director with smooth framing */}
-        <CameraDirector scrollProgress={scrollProgress} />
-
-        {/* Filmic Post-Processing (multisampling={0} for locked 60+ FPS, disabled on Intel HD / mobile) */}
-        {profile.enablePostProcessing && (
-          <EffectComposer multisampling={0} enableNormalPass={false}>
-            <Bloom
-              luminanceThreshold={1.0}
-              mipmapBlur
-              intensity={0.65}
-            />
-            <Vignette darkness={0.5} offset={0.3} />
-          </EffectComposer>
-        )}
-      </Canvas>
+      {/* Deep cinematic vignette */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: 'radial-gradient(circle at center, transparent 35%, rgba(5,5,8,0.72) 100%)',
+        }}
+      />
     </div>
   );
 };
