@@ -71,8 +71,33 @@ function AppContent() {
 
   const lenisRef = useRef<Lenis | null>(null);
 
-  // Initialize Lenis Smooth Scroll
+  // Check touch device
+  const isTouchDevice =
+    typeof window !== 'undefined' &&
+    ('ontouchstart' in window ||
+      navigator.maxTouchPoints > 0 ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+
+  // Initialize Lenis Smooth Scroll ONLY on non-touch devices (Desktop PC)
   useEffect(() => {
+    if (isTouchDevice) {
+      // Mobile phones & touch devices use 100% native OS touch scrolling
+      (window as any).__lenis = null;
+      lenisRef.current = null;
+
+      const handleScroll = () => {
+        const totalScroll = document.documentElement.scrollHeight - window.innerHeight;
+        if (totalScroll <= 0) return;
+        setScrollProgress(window.scrollY / totalScroll);
+        ScrollTrigger.update();
+      };
+
+      window.addEventListener('scroll', handleScroll, { passive: true });
+      return () => {
+        window.removeEventListener('scroll', handleScroll);
+      };
+    }
+
     const lenis = new Lenis({
       duration: 1.7,
       lerp: 0.045,
@@ -107,7 +132,7 @@ function AppContent() {
       gsap.ticker.remove(updateLenis);
       lenis.destroy();
     };
-  }, []);
+  }, [isTouchDevice]);
 
   // Freeze background page & 3D scroll camera whenever ANY popup/modal is open
   useEffect(() => {
@@ -120,10 +145,12 @@ function AppContent() {
         lenisRef.current.stop();
       }
     } else {
+      document.documentElement.style.overflow = '';
       document.documentElement.style.overflowX = 'hidden';
       document.documentElement.style.overflowY = 'auto';
       document.documentElement.style.touchAction = 'pan-y';
       document.documentElement.style.height = 'auto';
+      document.body.style.overflow = '';
       document.body.style.overflowX = 'hidden';
       document.body.style.overflowY = 'auto';
       document.body.style.touchAction = 'pan-y';

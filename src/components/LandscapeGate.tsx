@@ -26,6 +26,13 @@ export const LandscapeGate: React.FC = () => {
     };
   }, []);
 
+  useEffect(() => {
+    if (!isPortraitTouch) {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    }
+  }, [isPortraitTouch]);
+
   if (!isPortraitTouch) return null;
 
   return (

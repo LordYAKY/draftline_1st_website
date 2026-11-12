@@ -256,7 +256,10 @@ function FlatMangaBackground({
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
   const currentWallColor = useRef(new THREE.Color('#FFFFFF'));
 
-  const REPEAT = 2.2;
+  const PLANE_W = 105;
+  const PLANE_H = 75;
+  const repeatX = 3.65;
+  const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
 
   // Initial Placeholder Texture (Frame 0: 1:1 square painted instantly so preloader never stalls)
   const initialTexture = useMemo(() => {
@@ -268,10 +271,13 @@ function FlatMangaBackground({
     ctx.fillStyle = '#050508';
     ctx.fillRect(0, 0, S, S);
 
+    const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvas.width / Math.max(canvas.height, 1));
+    repeatYRef.current = repeatY;
+
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(REPEAT, REPEAT);
+    tex.repeat.set(repeatX, repeatY);
     tex.minFilter = THREE.LinearFilter;
     tex.magFilter = THREE.LinearFilter;
     if (gl) {
@@ -360,11 +366,14 @@ function FlatMangaBackground({
         drawSlotWithEffects(ctx, slot.img, slot, sIdx, panelUrls, scale);
       });
 
-      // 4. Create new 1:1 texture with equal 2.2 repeat and maximum sharpness anisotropy
+      // 4. Create new 1:1 texture with wide repeat and maximum sharpness anisotropy
+      const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvas.width / Math.max(canvas.height, 1));
+      repeatYRef.current = repeatY;
+
       const newTexture = new THREE.CanvasTexture(canvas);
       newTexture.wrapS = THREE.RepeatWrapping;
       newTexture.wrapT = THREE.RepeatWrapping;
-      newTexture.repeat.set(REPEAT, REPEAT);
+      newTexture.repeat.set(repeatX, repeatY);
       newTexture.minFilter = THREE.LinearFilter;
       newTexture.magFilter = THREE.LinearFilter;
       if (gl) {
@@ -407,7 +416,7 @@ function FlatMangaBackground({
     const lerpAlpha = 1.0 - Math.exp(-6.0 * dt); // Mathematically bounded between 0.0 and 0.18 — NEVER overshoots!
 
     if (meshRef.current) {
-      meshRef.current.position.set(0, 0.6, -3.5);
+      meshRef.current.position.set(0, 0.6, -5.8);
       meshRef.current.rotation.set(0, 0, 0);
     }
 
@@ -415,7 +424,7 @@ function FlatMangaBackground({
     if (activeTexture) {
       const scrollBoost = scrollProgress * 0.04;
       activeTexture.offset.x += dt * (0.018 + scrollBoost);
-      activeTexture.offset.y += dt * (0.012 + scrollBoost * 0.65);
+      activeTexture.offset.y += dt * (0.012 + scrollBoost * 0.65) * (repeatYRef.current / repeatX);
     }
 
     // Atmospheric hover mood color lerping strictly in 3D (never resets background scroll position!)
@@ -430,11 +439,11 @@ function FlatMangaBackground({
   return (
     <mesh
       ref={meshRef}
-      position={[0, 0, -3.5]}
+      position={[0, 0, -5.8]}
       rotation={[0, 0, 0]}
       receiveShadow
     >
-      <planeGeometry args={[60, 60]} />
+      <planeGeometry args={[105, 75]} />
       <meshStandardMaterial
         ref={materialRef}
         map={initialTexture}
@@ -678,7 +687,7 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
         shadows
         dpr={isMobile ? 1 : [1, 1.5]}
         performance={{ min: 0.5 }}
-        style={{ pointerEvents: 'none' }}
+        style={{ pointerEvents: 'none', touchAction: 'pan-y' }}
         gl={{
           antialias: true,
           alpha: true,

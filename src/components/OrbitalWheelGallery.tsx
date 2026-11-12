@@ -665,9 +665,11 @@ function SingleWheelScene({
 
   // Touch-Swipe Support on 3D Wheel for mobile phones
   useEffect(() => {
+    let lastTouchX = 0;
     let lastTouchY = 0;
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length > 0) {
+        lastTouchX = e.touches[0].clientX;
         lastTouchY = e.touches[0].clientY;
         touchStartPosRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         wasTouchDraggedRef.current = false;
@@ -681,16 +683,21 @@ function SingleWheelScene({
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length > 0 && !isLightboxOpen) {
         const touch = e.touches[0];
-        const dist = Math.hypot(
-          touch.clientX - touchStartPosRef.current.x,
-          touch.clientY - touchStartPosRef.current.y
-        );
+        const totalDeltaX = touch.clientX - touchStartPosRef.current.x;
+        const totalDeltaY = touch.clientY - touchStartPosRef.current.y;
+        const dist = Math.hypot(totalDeltaX, totalDeltaY);
         if (dist > 7) {
           wasTouchDraggedRef.current = true;
         }
-        const deltaTouchY = lastTouchY - touch.clientY;
+        const deltaX = touch.clientX - lastTouchX;
+        lastTouchX = touch.clientX;
         lastTouchY = touch.clientY;
-        targetScrollOffset.current += deltaTouchY * 0.004;
+
+        // If user swipes horizontally (Math.abs(deltaX) > Math.abs(deltaY)), spin the 3D Wheel:
+        // If user swipes vertically (Math.abs(deltaY) > Math.abs(deltaX)), let browser scroll up & down 100% natively!
+        if (Math.abs(totalDeltaX) > Math.abs(totalDeltaY)) {
+          targetScrollOffset.current += deltaX * -0.005;
+        }
       }
     };
     const onTouchEnd = () => {
@@ -1099,9 +1106,10 @@ export const OrbitalWheelGallery: React.FC = () => {
           camera={{ position: [0, 0, 5.8], fov: 42 }}
           gl={{ antialias: true, powerPreference: 'high-performance', alpha: true }}
           dpr={isMobile ? 1 : [1.2, 1.6]}
-          style={{ width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'auto' }}
+          style={{ width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'auto', touchAction: 'pan-y' }}
           onCreated={({ gl }) => {
             const canvasEl = gl.domElement;
+            canvasEl.style.touchAction = 'pan-y';
             const handleContextLost = (e: Event) => {
               e.preventDefault();
             };
