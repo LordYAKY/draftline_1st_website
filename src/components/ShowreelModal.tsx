@@ -76,10 +76,14 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
     };
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
+      document.documentElement.classList.add('modal-lock');
+      document.body.classList.add('modal-lock');
       document.body.style.overflow = 'hidden';
     }
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      document.documentElement.classList.remove('modal-lock');
+      document.body.classList.remove('modal-lock');
       document.body.style.overflow = '';
     };
   }, [isOpen, handleClose]);
@@ -90,7 +94,9 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
     <div
       data-lenis-prevent="true"
       onWheel={(e) => e.stopPropagation()}
-      onTouchMove={(e) => e.stopPropagation()}
+      onTouchMove={(e) => {
+        if (e.target === e.currentTarget) e.preventDefault();
+      }}
       className="fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-6 select-none"
     >
       {/* Live Volumetric WebGL Corona */}
@@ -104,7 +110,7 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 showreel-modal-container max-lg:w-[76vw] max-lg:max-w-[660px] w-[94vw] max-w-5xl max-h-[85vh] overflow-y-auto bg-[#07070D] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.95)] rounded-2xl overflow-hidden group select-none will-change-transform"
+        className="relative z-10 showreel-modal-container aspect-video max-lg:h-[68dvh] max-lg:w-auto max-lg:max-w-[70vw] lg:w-full lg:max-w-4xl bg-[#07070D] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.95)] rounded-xl lg:rounded-2xl overflow-hidden group select-none will-change-transform"
       >
         <CustomVideoPlayer
           youtubeUrl={data.navbar.showreelYoutubeUrl}

@@ -132,8 +132,10 @@ const FRAG_SHADER = `
     // Add bright, unmistakable flow particles on top of the dark valleys:
     col += mix(punchyAccent, hotCore, 0.65) * particles * 1.65;
 
-    float finalAlpha = clamp(0.92 * uReveal, 0.0, 0.94);
-    gl_FragColor = vec4(col, finalAlpha);
+    // Solid 100% opaque obsidian base (#040407) modulated by uReveal during open/close transition
+    vec3 solidBase = vec3(0.016, 0.016, 0.027);
+    vec3 finalCol = mix(solidBase, col, clamp(uReveal, 0.0, 1.0));
+    gl_FragColor = vec4(finalCol, 1.0);
   }
 `;
 
@@ -357,7 +359,11 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
   return (
     <div
       onClick={backdrop.onClose}
-      className={`fixed inset-0 z-[250] bg-[#040407]/88 max-lg:backdrop-blur-none backdrop-blur-xl overflow-hidden select-none transition-opacity duration-300 ${
+      onWheel={(e) => e.stopPropagation()}
+      onTouchMove={(e) => {
+        if (e.target === e.currentTarget) e.preventDefault();
+      }}
+      className={`fixed inset-0 z-[250] bg-[#040407] overflow-hidden select-none transition-opacity duration-300 ${
         isVisible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
       }`}
       style={{

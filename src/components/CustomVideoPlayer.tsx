@@ -394,6 +394,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           <div onClick={handleTogglePlay} className="relative w-full h-full bg-black cursor-pointer">
             <video
               ref={videoRef}
+              preload="auto"
               muted={isMuted}
               loop
               playsInline
@@ -409,32 +410,40 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           </div>
         )}
 
-        {/* 2. Pause / Initial Thumbnail Shield (100% hides unplayed/paused state) */}
-        {(!isPlaying || isBuffering) && (
+        {/* 2. Pause / Initial Thumbnail Shield (100% hides unplayed/paused state, pre-mounted for instant playback) */}
+        <div
+          onClick={handleTogglePlay}
+          className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center transition-opacity duration-300 z-10 cursor-pointer"
+          style={{
+            opacity: !isPlaying || isBuffering ? 1 : 0,
+            pointerEvents: !isPlaying || isBuffering ? 'auto' : 'none',
+          }}
+        >
+          {posterUrl && (
+            <img
+              src={posterUrl}
+              alt={title || 'Poster'}
+              className="absolute inset-0 w-full h-full object-cover pointer-events-none transition-opacity duration-300"
+              style={{ opacity: currentSec > 0 ? 0.35 : 0.95 }}
+            />
+          )}
           <div
-            onClick={handleTogglePlay}
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center transition-opacity z-10 cursor-pointer"
+            className="video-player-center-play relative z-10 w-12 h-12 lg:w-20 lg:h-20 rounded-full flex items-center justify-center text-white shadow-[0_0_35px_rgba(230,30,50,0.8)] transform hover:scale-110 active:scale-95 transition-transform cursor-pointer"
+            style={{ backgroundColor: accentColor }}
           >
-            {posterUrl && (
-              <img
-                src={posterUrl}
-                alt={title || 'Poster'}
-                className="absolute inset-0 w-full h-full object-cover pointer-events-none transition-opacity duration-300"
-                style={{ opacity: currentSec > 0 ? 0.35 : 0.95 }}
-              />
-            )}
-            <div
-              className="video-player-center-play relative z-10 w-12 h-12 lg:w-20 lg:h-20 rounded-full flex items-center justify-center text-white shadow-[0_0_35px_rgba(230,30,50,0.8)] transform hover:scale-110 active:scale-95 transition-transform cursor-pointer"
-              style={{ backgroundColor: accentColor }}
-            >
-              <Play className="w-6 h-6 lg:w-8 lg:h-8 fill-current translate-x-0.5" />
-            </div>
+            <Play className="w-6 h-6 lg:w-8 lg:h-8 fill-current translate-x-0.5" />
           </div>
-        )}
+        </div>
+
+        {/* Middle Click/Tap-to-Play/Pause Transparent Overlay */}
+        <div
+          className="absolute inset-x-0 top-0 bottom-12 lg:bottom-16 z-20 cursor-pointer"
+          onClick={handleTogglePlay}
+        />
       </div>
 
       {/* 3. Floating Top Bar with Studio Title & Circular Close Button */}
-      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-2.5 lg:p-6 bg-gradient-to-b from-black/85 via-black/35 to-transparent pointer-events-none">
+      <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between p-2.5 lg:p-6 bg-gradient-to-b from-black/85 via-black/35 to-transparent pointer-events-none">
         {topHeaderContent ? (
           <div className="pointer-events-auto">{topHeaderContent}</div>
         ) : (

@@ -34,6 +34,11 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
+html.modal-lock, body.modal-lock {
+  overflow: hidden !important;
+  touch-action: none !important;
+}
+
 canvas {
   touch-action: pan-y !important;
 }

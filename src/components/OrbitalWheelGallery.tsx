@@ -220,12 +220,12 @@ const VORTEX_VERTEX_SHADER = `
     float baseR;
     float effR;
     if (isCoreWave > 0.5) {
-      float coreSeed = (radialSeed - 0.55) / 0.45;
+      float coreSeed = max((radialSeed - 0.55) / 0.45, 0.0001);
       baseR = 0.02 + 0.34 * pow(coreSeed, 0.65);
       float waveOutR = 0.18 + 0.82 * pow(coreSeed, 0.75);
       effR = mix(baseR, waveOutR, smoothstep(0.0, 1.0, uWaveSpread));
     } else {
-      float discSeed = radialSeed / 0.55;
+      float discSeed = max(radialSeed / 0.55, 0.0001);
       baseR = 0.16 + 0.84 * pow(discSeed, 0.78);
       effR = baseR; // 100% steady — NO sin(uTime) back-and-forth wave!
     }
@@ -362,7 +362,14 @@ function InkEmberVortex({
       const mat = matRef.current;
       mat.uniforms.uTime.value = state.clock.elapsedTime;
 
-      const speed = wheelVelocityRef.current;
+      // Strict Number.isFinite guards prevent NaN poisoning
+      if (!Number.isFinite(orbSpinRef.current)) orbSpinRef.current = 0;
+      if (!Number.isFinite(waveSpreadRef.current)) waveSpreadRef.current = 0;
+      if (!Number.isFinite(cardHoverRef.current)) cardHoverRef.current = 0;
+      if (!Number.isFinite(hoveredThetaRef.current)) hoveredThetaRef.current = 0;
+
+      const rawSpeed = wheelVelocityRef.current;
+      const speed = Number.isFinite(rawSpeed) ? rawSpeed : 0;
       // Slower, calmer rotation speed & much gentler scroll spin coupling:
       orbSpinRef.current += dt * 0.10 + speed * 0.24;
 
@@ -451,6 +458,7 @@ function SingleWheelSlot({
   isMobile?: boolean;
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
+  const hitProxyRef = useRef<THREE.Mesh>(null);
   const matRef = useRef<THREE.ShaderMaterial>(null);
   const currentPos = useRef(new THREE.Vector3(0, 0, 0));
   const currentScale = useRef(1.0);
@@ -483,10 +491,13 @@ function SingleWheelSlot({
   }
   const card = wheelItems[itemIndex] || wheelItems[0];
 
-  // Register mesh and shader material refs for central raycasting and hover driving
+  // Register hit-proxy mesh and shader material refs for ultra-fast raycasting & hover driving
   useEffect(() => {
-    cardMeshesRef.current[slotIdx] = meshRef.current;
+    cardMeshesRef.current[slotIdx] = hitProxyRef.current;
     shaderMatRefs.current[slotIdx] = matRef.current;
+    if (hitProxyRef.current) {
+      hitProxyRef.current.userData = { slotIndex: slotIdx, itemIndex, card };
+    }
     if (meshRef.current) {
       meshRef.current.userData = { slotIndex: slotIdx, itemIndex, card };
     }
@@ -501,6 +512,7 @@ function SingleWheelSlot({
     if (!card.image) return;
     if (GLOBAL_TEXTURE_CACHE.has(card.image)) {
       const tex = GLOBAL_TEXTURE_CACHE.get(card.image)!;
+      tex.anisotropy = 16;
       if (matRef.current) {
         matRef.current.uniforms.uTex.value = tex;
         matRef.current.uniformsNeedUpdate = true;
@@ -515,6 +527,7 @@ function SingleWheelSlot({
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.minFilter = THREE.LinearFilter;
       tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = 16;
       tex.needsUpdate = true;
       GLOBAL_TEXTURE_CACHE.set(card.image, tex);
       if (matRef.current) {
@@ -584,6 +597,16 @@ function SingleWheelSlot({
     // Update world matrix so central raycaster always has exact, up-to-date matrix:
     meshRef.current.updateMatrixWorld();
 
+    // Keep lightweight hit-proxy mesh perfectly synchronized for fast 2-triangle CPU raycasting
+    if (hitProxyRef.current) {
+      hitProxyRef.current.position.copy(meshRef.current.position);
+      hitProxyRef.current.scale.copy(meshRef.current.scale);
+      hitProxyRef.current.rotation.copy(meshRef.current.rotation);
+      hitProxyRef.current.renderOrder = meshRef.current.renderOrder;
+      hitProxyRef.current.userData = meshRef.current.userData;
+      hitProxyRef.current.updateMatrixWorld();
+    }
+
     // Update shader uniforms imperatively (ensuring real full-color pictures display immediately!)
     const activeTex = GLOBAL_TEXTURE_CACHE.get(card.image);
     if (activeTex && matRef.current.uniforms.uTex.value !== activeTex) {
@@ -598,26 +621,40 @@ function SingleWheelSlot({
   });
 
   return (
-    <mesh
-      ref={meshRef}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect(card);
-      }}
-    >
-      {/* Subdivided plane mesh: 12x12 for 85% lower CPU raycast overhead */}
-      <planeGeometry args={[0.64 * sizeFactor, 0.40 * sizeFactor, 12, 12]} />
-      <shaderMaterial
-        ref={matRef}
-        vertexShader={CARD_VERTEX_SHADER}
-        fragmentShader={CARD_FRAGMENT_SHADER}
-        uniforms={uniforms}
-        transparent={true}
-        depthTest={false}
-        depthWrite={false}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
+    <>
+      {/* 2-triangle lightweight proxy mesh for fast CPU raycasting (42 triangles total!) */}
+      <mesh
+        ref={hitProxyRef}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelect(card);
+        }}
+      >
+        <planeGeometry args={[0.64 * sizeFactor, 0.40 * sizeFactor, 1, 1]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} depthTest={false} />
+      </mesh>
+
+      {/* Razor-sharp 20x20 subdivided visual card mesh with custom shader */}
+      <mesh
+        ref={meshRef}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelect(card);
+        }}
+      >
+        <planeGeometry args={[0.64 * sizeFactor, 0.40 * sizeFactor, 20, 20]} />
+        <shaderMaterial
+          ref={matRef}
+          vertexShader={CARD_VERTEX_SHADER}
+          fragmentShader={CARD_FRAGMENT_SHADER}
+          uniforms={uniforms}
+          transparent={true}
+          depthTest={false}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+    </>
   );
 }
 
@@ -806,6 +843,14 @@ function SingleWheelScene({
     if (!isVisible) return;
     const dt = Math.min(delta, 0.033);
 
+    // Strict Number.isFinite guards prevent NaN poisoning
+    if (!Number.isFinite(autoAngle.current)) autoAngle.current = 0;
+    if (!Number.isFinite(currentScrollOffset.current)) currentScrollOffset.current = 0;
+    if (!Number.isFinite(targetScrollOffset.current)) targetScrollOffset.current = 0;
+    if (!Number.isFinite(prevAngle.current)) prevAngle.current = 0;
+    if (!Number.isFinite(velocityRef.current)) velocityRef.current = 0;
+    if (!Number.isFinite(currentAngleRef.current)) currentAngleRef.current = 0;
+
     // Calm auto-rotation when not hovered or looking at lightbox
     if (hoveredCardIndexRef.current === null && !isLightboxOpen) {
       autoAngle.current += dt * 0.06;
@@ -975,13 +1020,23 @@ function WheelImageLightbox({
         { scale: 1, y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.68, ease: 'expo.out' }
       );
     }
+
+    // Modal background scroll lock
+    document.documentElement.classList.add('modal-lock');
+    document.body.classList.add('modal-lock');
+    return () => {
+      document.documentElement.classList.remove('modal-lock');
+      document.body.classList.remove('modal-lock');
+    };
   }, []);
 
   return (
     <div
       data-lenis-prevent="true"
       onWheel={(e) => e.stopPropagation()}
-      onTouchMove={(e) => e.stopPropagation()}
+      onTouchMove={(e) => {
+        if (e.target === e.currentTarget) e.preventDefault();
+      }}
       className="fixed inset-0 z-[300] flex items-center justify-center p-4 sm:p-8 select-none"
     >
       {/* Live Volumetric WebGL Corona & Swirling FBM Smoke Aura Backdrop */}
@@ -1104,15 +1159,10 @@ export const OrbitalWheelGallery: React.FC = () => {
       <SafeCanvasBoundary>
         {/* Camera Framing: full-screen [0, 0, 5.8], fov 42 */}
         <Canvas
-          frameloop={isSection2Visible ? 'always' : 'never'}
+          frameloop="always"
           camera={{ position: [0, 0, 5.8], fov: 42 }}
           gl={{ antialias: true, powerPreference: 'high-performance', alpha: true }}
-          dpr={
-            typeof window !== 'undefined' &&
-            (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent))
-              ? [1, 1.15]
-              : [1, 1.5]
-          }
+          dpr={[1.25, 2]}
           style={{ width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'auto', touchAction: 'pan-y' }}
           onCreated={({ gl }) => {
             const canvasEl = gl.domElement;

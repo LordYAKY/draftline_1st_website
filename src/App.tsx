@@ -140,17 +140,25 @@ function AppContent() {
   useEffect(() => {
     const isAnyModalOpen = isShowreelOpen || selectedSeries !== null || isContactOpen || isAboutOpen;
     if (isAnyModalOpen) {
+      document.documentElement.classList.add('modal-lock');
+      document.body.classList.add('modal-lock');
       document.body.style.overflow = 'hidden';
       if (lenisRef.current) {
         lenisRef.current.stop();
       }
     } else {
+      document.documentElement.classList.remove('modal-lock');
+      document.body.classList.remove('modal-lock');
       document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
       if (lenisRef.current) {
         lenisRef.current.start();
       }
     }
+    return () => {
+      document.documentElement.classList.remove('modal-lock');
+      document.body.classList.remove('modal-lock');
+    };
   }, [isShowreelOpen, selectedSeries, isContactOpen, isAboutOpen]);
 
   return (

@@ -71,10 +71,9 @@ const FRAGMENT_SHADER = `
     return 130.0 * dot(m, g);
   }
 
-  float symmetricEmbers(vec2 uv, float aspect, float phase, float densityScale) {
-    // Mirror-symmetric outward drift from the center (0.5) toward both left (0.0) and right (1.0) edges:
-    float distFromCenter = abs(uv.x - 0.5);
-    vec2 metricP = vec2(distFromCenter * aspect * 0.32 * densityScale - phase * densityScale, (uv.y - 0.5) * densityScale * 0.85);
+  float continuousEmbers(vec2 uv, float aspect, float phase, float densityScale) {
+    // Continuous left-to-right flow across the entire divider (zero mirror fold at center!)
+    vec2 metricP = vec2(uv.x * aspect * 0.32 * densityScale - phase * densityScale, (uv.y - 0.5) * densityScale * 0.85);
     metricP.y += sin(metricP.x * 0.9 + uTime * 1.6) * 0.08;
 
     vec2 id = floor(metricP);
@@ -95,29 +94,26 @@ const FRAGMENT_SHADER = `
     vec2 uv = gl_FragCoord.xy / uResolution.xy;
     float aspect = uResolution.x / max(uResolution.y, 1.0);
 
-    // Activates at 1% scroll (0.005 -> 0.025) and blooms symmetrically from the center outward:
+    // Activates at 1% scroll (0.005 -> 0.025):
     float startGate = smoothstep(0.005, 0.025, uProgress);
     float span = mix(0.25, 0.92, smoothstep(0.01, 0.55, uProgress));
 
-    // 100% SYMMETRIC DISTANCE FROM CENTER (0.0 at center, 1.0 at both left and right edges):
-    float dx = abs(uv.x - 0.5) * 2.0;
+    // Continuous unbroken line: symmetric distance ONLY for outer edge taper
+    float edgeTaper = smoothstep(0.0, 0.22, uv.x) * smoothstep(1.0, 0.78, uv.x) * exp(-pow((uv.x - 0.5) * 1.8 / max(span, 0.01), 2.0)) * startGate;
 
-    // Identical smooth Gaussian body in the center + long graceful trails fading out at both outer edges:
-    float symBody = exp(-pow(dx / max(span * 0.72, 0.001), 2.0)) * smoothstep(1.0, 0.02, dx) * startGate;
-
-    // Symmetric plasma wave flowing outward toward both edges:
-    float wave = snoise(vec2(dx * 6.5 - uFlowPhase * 2.2, uTime * 1.2)) * 0.026 * symBody;
+    // Continuous left-to-right plasma wave across the seam (no mirrored fold!)
+    float wave = snoise(vec2(uv.x * 8.5 - uFlowPhase * 2.2, uTime * 1.2)) * 0.026 * edgeTaper;
     float dy = abs(uv.y - 0.5 + wave);
     float verticalBounds = smoothstep(0.48, 0.05, abs(uv.y - 0.5));
 
-    float hotCore = exp(-dy * 14.0) * symBody;
-    float plasmaAura = exp(-dy * 4.2) * symBody * (0.72 + 0.28 * snoise(vec2(dx * 8.0 - uFlowPhase * 2.8, uv.y * 3.5)));
-    float seamTrack = exp(-abs(uv.y - 0.5) * 32.0) * symBody * 0.50;
+    float hotCore = exp(-dy * 14.0) * edgeTaper;
+    float plasmaAura = exp(-dy * 4.2) * edgeTaper * (0.72 + 0.28 * snoise(vec2(uv.x * 10.0 - uFlowPhase * 2.8, uv.y * 3.5)));
+    float seamTrack = exp(-abs(uv.y - 0.5) * 32.0) * edgeTaper * 0.50;
 
-    // Embers trailing symmetrically on both left and right sides:
-    float emberMask = symBody * verticalBounds * exp(-dy * 3.0);
-    float e1 = symmetricEmbers(uv, aspect, uFlowPhase, 5.5);
-    float e2 = symmetricEmbers(uv + vec2(0.19, 0.11), aspect, uFlowPhase * 1.2, 8.5) * 0.75;
+    // Embers trailing continuously left-to-right, masked smoothly at edges:
+    float emberMask = edgeTaper * verticalBounds * exp(-dy * 3.0);
+    float e1 = continuousEmbers(uv, aspect, uFlowPhase, 5.5);
+    float e2 = continuousEmbers(uv + vec2(0.19, 0.11), aspect, uFlowPhase * 1.2, 8.5) * 0.75;
     float embers = (e1 + e2) * emberMask * 2.4;
 
     vec3 deepAura = uDividerColor * 0.72;
