@@ -47,7 +47,7 @@ const SeriesTitleButton: React.FC<SeriesTitleButtonProps> = ({
       }}
     >
       <span
-        className="font-shoulders text-4xl sm:text-6xl xl:text-7xl font-extrabold tracking-wide uppercase inline-block transition-all duration-300 select-none pr-8 py-1"
+        className="font-shoulders text-[3.5vw] leading-[1.05] lg:text-6xl lg:leading-[1.0] font-extrabold tracking-wide uppercase inline-block transition-all duration-300 select-none pr-8 py-1"
         style={{
           color: isActive ? '#FFFFFF' : 'rgba(255, 255, 255, 0.88)',
           backgroundImage: isActive
@@ -128,13 +128,16 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
   };
 
   return (
-    <div className="relative z-10 w-full pointer-events-auto text-[#F5F0E6]">
+    <main className="relative z-10 w-full pointer-events-auto text-[#F5F0E6]">
+      {/* Continuous Full-Page Dark Atmospheric Backdrop (Never cuts out at section seams) */}
+      <div className="fixed -top-[20lvh] -bottom-[20lvh] left-0 right-0 w-screen h-[140lvh] pointer-events-none bg-gradient-to-b from-[#050508]/30 via-[#050508]/15 to-[#050508]/40 z-0" />
+
       {/* ========================================================================= */}
       {/* SECTION 1: HERO -> Dead-Center Framing (Watch Showreel Modal)             */}
       {/* ========================================================================= */}
       <section
         id="section-01"
-        className="relative min-h-screen pt-24 pb-14 flex flex-col items-center justify-center px-[6vw] py-14 pointer-events-auto"
+        className="relative min-h-screen my-0 pt-24 pb-14 flex flex-col items-center justify-center px-[6vw] py-14 pointer-events-auto"
       >
         {/* Soft Centered Radial Dark Vignette Behind Typography */}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(5,5,8,0.75)_0%,transparent_70%)] pointer-events-none" />
@@ -174,10 +177,10 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       {/* ========================================================================= */}
       <section
         id="section-02"
-        className="relative min-h-screen py-24 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-hidden"
+        className="relative min-h-screen my-0 py-24 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-hidden"
       >
-        {/* Full-height dark atmospheric shadow gradient behind Section 2 left text */}
-        <div className="absolute inset-y-0 left-0 w-full md:w-[52vw] bg-gradient-to-r from-[#050508] via-[#050508]/85 to-transparent pointer-events-none z-[15]" />
+        {/* Full-height dark atmospheric shadow gradient behind Section 2 left text with soft vertical edge blending */}
+        <div className="absolute inset-y-0 left-0 w-full md:w-[52vw] bg-gradient-to-r from-[#050508] via-[#050508]/85 to-transparent pointer-events-none z-[15] [mask-image:linear-gradient(to_bottom,transparent_0%,black_72px,black_calc(100%-72px),transparent_100%)]" />
 
         {/* 100% Full-Section 3D Wheel Canvas (absolute inset-0 w-full h-full z-10) — Zero Clipping! */}
         <div className="absolute inset-0 w-full h-full z-10 pointer-events-auto">
@@ -214,10 +217,10 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       {/* ========================================================================= */}
       <section
         id="section-03"
-        className="relative min-h-screen py-28 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-hidden"
+        className="relative min-h-screen my-0 py-28 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-hidden"
       >
-        {/* Soft full-section dark gradient backdrop on the right column behind Now Streaming */}
-        <div className="absolute inset-y-0 right-0 w-full md:w-4/5 lg:w-3/5 bg-gradient-to-l from-[#050508]/95 via-[#050508]/80 to-transparent pointer-events-none" />
+        {/* Soft full-section dark gradient backdrop on the right column behind Now Streaming with soft vertical edge blending */}
+        <div className="absolute inset-y-0 right-0 w-full md:w-4/5 lg:w-3/5 bg-gradient-to-l from-[#050508]/95 via-[#050508]/80 to-transparent pointer-events-none [mask-image:linear-gradient(to_bottom,transparent_0%,black_72px,black_calc(100%-72px),transparent_100%)]" />
 
         <div className="relative z-10 w-full flex flex-row items-center justify-between gap-[5vw]">
           {/* LEFT SIDE: Clean 120FPS Hardware-Accelerated 16:9 Preview Showcase Card */}
@@ -353,7 +356,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       {/* ========================================================================= */}
       <section
         id="section-04"
-        className="relative min-h-screen pt-28 pb-20 flex flex-col items-center justify-center px-[6vw] py-14 pointer-events-auto"
+        className="relative min-h-screen my-0 pt-28 pb-20 flex flex-col items-center justify-center px-[6vw] py-14 pointer-events-auto"
       >
         {/* Bottom-Up Dark Atmospheric Gradient Rising From the Bottom Upward */}
         <div className="absolute inset-0 bg-gradient-to-t from-[#050508] via-[#050508]/88 to-transparent pointer-events-none" />
@@ -384,7 +387,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
           </p>
         </div>
       </section>
-    </div>
+    </main>
   );
 };
 

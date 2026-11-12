@@ -261,9 +261,13 @@ function FlatMangaBackground({
   const repeatX = 11.5;
   const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
 
-  // Initial Placeholder Texture (Frame 0: 1:1 square painted instantly so preloader never stalls)
+  const isMobileGPU =
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
+  const S = isMobileGPU ? 1024 : 2048;
+
+  // Initial Placeholder Texture (Frame 0: Strict Power-of-Two 1:1 square painted instantly so preloader never stalls)
   const initialTexture = useMemo(() => {
-    const S = isMobile ? 1024 : 3072;
     const canvas = document.createElement('canvas');
     canvas.width = S;
     canvas.height = S;
@@ -271,29 +275,26 @@ function FlatMangaBackground({
     ctx.fillStyle = '#050508';
     ctx.fillRect(0, 0, S, S);
 
-    const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvas.width / Math.max(canvas.height, 1));
+    const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvas.height / canvas.width);
     repeatYRef.current = repeatY;
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
-    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
-    if (gl) {
-      try {
-        tex.anisotropy = gl.capabilities.getMaxAnisotropy();
-      } catch (e) {}
-    }
+    tex.anisotropy = isMobileGPU ? 2 : 8;
     textureRef.current = tex;
 
     if (typeof window !== 'undefined') {
       (window as any).__WALL_PAINTED = true;
     }
     return tex;
-  }, [gl, isMobile]);
+  }, [gl, isMobileGPU, S]);
 
-  // Load all images and build uniform 18px bento grid in 1:1 square canvas
+  // Load all images and build uniform bento grid in strict Power-of-Two square canvas
   useEffect(() => {
     let isCancelled = false;
     const panelUrls =
@@ -301,9 +302,8 @@ function FlatMangaBackground({
         ? __PUBLIC_PANEL_IMAGES__
         : (CUSTOM_PANEL_URLS.length > 0 ? CUSTOM_PANEL_URLS : getResolvedBackgroundPanels());
 
-    const S = isMobile ? 1024 : 3072;
-    const gutter = 18;
-    const scale = S / 3072;
+    const gutter = isMobileGPU ? 10 : 18;
+    const scale = S / 2048;
 
     const loadImages = async () => {
       // 1. Wait until all panel images have resolved actual dimensions
@@ -349,10 +349,10 @@ function FlatMangaBackground({
 
       if (isCancelled) return;
 
-      // 2. Call buildUniformBentoGrid with strictly uniform 18px gutters
+      // 2. Call buildUniformBentoGrid with strictly uniform gutters
       const { slots } = buildUniformBentoGrid(items, S, gutter);
 
-      // 3. Size 1:1 square canvas and fill deep dark obsidian (#050508)
+      // 3. Size 1:1 Power-of-Two square canvas and fill deep dark obsidian (#050508)
       const canvas = document.createElement('canvas');
       canvas.width = S;
       canvas.height = S;
@@ -366,21 +366,18 @@ function FlatMangaBackground({
         drawSlotWithEffects(ctx, slot.img, slot, sIdx, panelUrls, scale);
       });
 
-      // 4. Create new 1:1 texture with wide repeat and maximum sharpness anisotropy
-      const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvas.width / Math.max(canvas.height, 1));
+      // 4. Create new 1:1 Power-of-Two texture with hardware mipmapping and anisotropic filtering
+      const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvas.height / canvas.width);
       repeatYRef.current = repeatY;
 
       const newTexture = new THREE.CanvasTexture(canvas);
       newTexture.wrapS = THREE.RepeatWrapping;
       newTexture.wrapT = THREE.RepeatWrapping;
       newTexture.repeat.set(repeatX, repeatY);
-      newTexture.minFilter = THREE.LinearFilter;
+      newTexture.generateMipmaps = true;
+      newTexture.minFilter = THREE.LinearMipmapLinearFilter;
       newTexture.magFilter = THREE.LinearFilter;
-      if (gl) {
-        try {
-          newTexture.anisotropy = gl.capabilities.getMaxAnisotropy();
-        } catch (e) {}
-      }
+      newTexture.anisotropy = isMobileGPU ? 2 : 8;
 
       if (textureRef.current) {
         newTexture.offset.copy(textureRef.current.offset);
@@ -409,7 +406,7 @@ function FlatMangaBackground({
       }
       initialTexture.dispose();
     };
-  }, [gl, isMobile]);
+  }, [gl, isMobileGPU, S]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.033); // NEVER allow delta > 33ms when returning from a minimized browser!
@@ -679,6 +676,9 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
   const [isMobile, setIsMobile] = React.useState(
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
+  const isMobileGPU =
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
 
   React.useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
@@ -693,7 +693,7 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
     >
       <Canvas
         shadows
-        dpr={isMobile ? 1 : [1, 1.5]}
+        dpr={isMobileGPU ? [1, 1.15] : [1, 1.5]}
         performance={{ min: 0.5 }}
         style={{ pointerEvents: 'none', touchAction: 'pan-y' }}
         gl={{

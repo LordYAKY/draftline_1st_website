@@ -605,8 +605,8 @@ function SingleWheelSlot({
         onSelect(card);
       }}
     >
-      {/* Subdivided plane mesh dynamically scaled by slot density (16x16 on mobile, 32x32 on desktop) */}
-      <planeGeometry args={[0.64 * sizeFactor, 0.40 * sizeFactor, isMobile ? 16 : 32, isMobile ? 16 : 32]} />
+      {/* Subdivided plane mesh: 12x12 for 85% lower CPU raycast overhead */}
+      <planeGeometry args={[0.64 * sizeFactor, 0.40 * sizeFactor, 12, 12]} />
       <shaderMaterial
         ref={matRef}
         vertexShader={CARD_VERTEX_SHADER}
@@ -829,7 +829,15 @@ function SingleWheelScene({
 
     // Continuous Raycasting & Hover Driving directly inside useFrame:
     let hitSlot: number | null = null;
-    if (isPointerInBoundsRef.current && !isLightboxOpen) {
+    const isMobileGPU =
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
+    const shouldRaycast =
+      (!isMobileGPU || Math.abs(velocityRef.current) > 0.0005) &&
+      isPointerInBoundsRef.current &&
+      !isLightboxOpen;
+
+    if (shouldRaycast) {
       state.raycaster.setFromCamera(mouseNDC.current, state.camera);
       const activeMeshes = cardMeshesRef.current.filter(Boolean) as THREE.Mesh[];
       const hits = state.raycaster.intersectObjects(activeMeshes, false);
@@ -986,44 +994,38 @@ function WheelImageLightbox({
         onMouseLeave={handleMouseLeave}
         onClick={(e) => e.stopPropagation()}
         style={tiltStyle}
-        className="relative z-10 wheel-modal-container max-lg:w-[74vw] max-lg:max-w-[640px] max-lg:max-h-[85dvh] w-[94vw] max-w-4xl max-h-[85vh] overflow-y-auto bg-[#07070D] border border-white/10 shadow-[0_25px_90px_rgba(0,0,0,0.95)] rounded-2xl overflow-hidden group select-none will-change-transform"
+        className="relative aspect-video max-lg:h-[78dvh] max-lg:w-auto max-lg:max-w-[84vw] lg:w-full lg:max-w-4xl overflow-hidden rounded-xl bg-[#09090f] border border-white/15 shadow-2xl group select-none will-change-transform z-10"
       >
         {/* Soft Diagonal Glass Sheen Sweeping Across Surface */}
         <div
-          className="absolute inset-0 pointer-events-none z-30 transition-opacity duration-300 opacity-60 group-hover:opacity-100 rounded-2xl"
+          className="absolute inset-0 pointer-events-none z-30 transition-opacity duration-300 opacity-60 group-hover:opacity-100 rounded-xl"
           style={sheenStyle}
         />
 
         {/* Floating Circular Glass Close Button */}
         <button
           onClick={handleClose}
-          className="absolute top-4 right-4 z-40 w-10 h-10 rounded-full bg-black/50 backdrop-blur-md hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
+          className="absolute top-3 right-3 lg:top-4 lg:right-4 z-40 w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-black/60 backdrop-blur-md hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
           title="Close"
         >
-          <X className="w-5 h-5" />
+          <X className="w-4 h-4 lg:w-5 lg:h-5" />
         </button>
 
-        {/* 100% Full-Bleed Edge-to-Edge Artwork (No outer padding or wireframe box!) */}
-        <div className="relative aspect-video w-full bg-black overflow-hidden select-none">
-          <img
-            src={card.image}
-            alt={card.title}
-            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
-          />
+        {/* 100% Full-Bleed Edge-to-Edge Artwork (Zero clipping) */}
+        <img
+          src={card.image}
+          alt={card.title}
+          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
+        />
 
-          {/* Smooth Dark Gradient Fade Over Bottom of Artwork */}
-          <div className="wheel-popup-text-overlay absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/70 to-transparent pt-28 pb-6 px-6 sm:px-8 flex flex-col justify-end">
-            <div className="flex flex-wrap items-baseline gap-3">
-              <h3 className="wheel-popup-title font-shoulders font-black text-2xl sm:text-4xl text-white tracking-wider uppercase drop-shadow-lg">
-                {card.title}
-              </h3>
-            </div>
-
-            {/* Normal, Human 1-Sentence Studio Note */}
-            <p className="wheel-popup-desc text-sm sm:text-base text-white/85 font-outfit leading-relaxed mt-2 max-w-2xl drop-shadow-md">
-              {card.description}
-            </p>
-          </div>
+        {/* Anchored Clean Bottom Overlay */}
+        <div className="wheel-popup-text-overlay absolute bottom-0 inset-x-0 z-20 bg-gradient-to-t from-black/95 via-black/75 to-transparent p-3.5 lg:p-7 flex flex-col justify-end">
+          <h3 className="wheel-popup-title font-shoulders font-bold text-base lg:text-3xl text-white tracking-wider uppercase drop-shadow-lg leading-tight">
+            {card.title}
+          </h3>
+          <p className="wheel-popup-desc text-xs lg:text-sm text-white/85 font-outfit mt-1 leading-snug max-w-2xl drop-shadow-md">
+            {card.description}
+          </p>
         </div>
       </div>
     </div>
@@ -1105,7 +1107,12 @@ export const OrbitalWheelGallery: React.FC = () => {
           frameloop={isSection2Visible ? 'always' : 'never'}
           camera={{ position: [0, 0, 5.8], fov: 42 }}
           gl={{ antialias: true, powerPreference: 'high-performance', alpha: true }}
-          dpr={isMobile ? 1 : [1.2, 1.6]}
+          dpr={
+            typeof window !== 'undefined' &&
+            (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent))
+              ? [1, 1.15]
+              : [1, 1.5]
+          }
           style={{ width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'auto', touchAction: 'pan-y' }}
           onCreated={({ gl }) => {
             const canvasEl = gl.domElement;

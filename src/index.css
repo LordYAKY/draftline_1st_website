@@ -193,25 +193,25 @@ html.lenis, html.lenis body {
 
   /* 3. Section Headlines on Phone ONLY */
   #section-01 .anime-title {
-    font-size: 5.6vw !important;
+    font-size: 6.1vw !important;
     line-height: 0.92 !important;
     max-width: 14ch !important;
   }
 
   #section-02 .anime-title {
-    font-size: 5.2vw !important;
+    font-size: 6.1vw !important;
     line-height: 0.92 !important;
     max-width: 8.5ch !important;
     word-break: break-word !important;
   }
 
   #section-03 .anime-title {
-    font-size: 5.0vw !important;
+    font-size: 6.1vw !important;
     line-height: 0.92 !important;
   }
 
   #section-04 .anime-title {
-    font-size: 5.4vw !important;
+    font-size: 6.1vw !important;
     line-height: 0.92 !important;
     max-width: 12ch !important;
   }
@@ -261,8 +261,8 @@ html.lenis, html.lenis body {
   }
 
   #section-03 .series-title-btn span {
-    font-size: 2.6vw !important;
-    line-height: 1.2 !important;
+    font-size: 3.5vw !important;
+    line-height: 1.05 !important;
     padding-top: 0.125rem !important;
     padding-bottom: 0.125rem !important;
   }

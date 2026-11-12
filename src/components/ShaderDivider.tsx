@@ -284,7 +284,10 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     const resize = () => {
       const width = canvas.offsetWidth || 1200;
       const height = canvas.offsetHeight || 72;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const isMobileGPU =
+        typeof window !== 'undefined' &&
+        (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
+      const dpr = isMobileGPU ? 0.8 : Math.min(window.devicePixelRatio || 1, 1.25);
       const displayW = Math.floor(width * dpr);
       const displayH = Math.floor(height * dpr);
 
@@ -365,11 +368,11 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-0 z-20 pointer-events-none select-none overflow-visible bg-transparent"
+      className="relative w-full -my-[36px] h-[72px] z-30 pointer-events-none select-none overflow-visible bg-transparent"
     >
       <canvas
         ref={canvasRef}
-        className="absolute -top-[36px] left-0 right-0 w-full h-[72px] block pointer-events-none bg-transparent"
+        className="absolute inset-0 w-full h-full block pointer-events-none bg-transparent"
         style={{ background: 'transparent' }}
       />
     </div>
