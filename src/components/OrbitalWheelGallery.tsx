@@ -6,7 +6,7 @@ import { X } from 'lucide-react';
 import gsap from 'gsap';
 import { GLOBAL_TEXTURE_CACHE, createFallbackTexture, getTinyPreviewTexture } from '../utils/assetCache';
 import { getResolvedWheelItems, CUSTOM_WHEEL_URLS, GROUNDED_WHEEL_DESCRIPTIONS } from '../config/siteConfig';
-import { PopupWebGLBackdrop, usePopup3DTilt } from './PopupWebGLBackdrop';
+import { PopupWebGLBackdrop, usePopup3DTilt, useIsAnyPopupOpen } from './PopupWebGLBackdrop';
 import { useSiteData } from '../context/SiteDataContext';
 import { useGpuProfile } from '../utils/gpuTier';
 
@@ -154,6 +154,16 @@ const CARD_FRAGMENT_SHADER = `
       return;
     }
 
+    if (uHover < 0.01 && abs(uWheelVelocity) < 0.003) {
+      vec3 col = texture2D(uTex, vUv).rgb;
+      col = mix(vec3(0.08, 0.02, 0.04), col, smoothstep(0.0, 0.85, uDepthNorm * 0.75 + 0.25));
+      vec2 edgeDist = min(vUv, 1.0 - vUv);
+      float borderMask = smoothstep(0.022, 0.006, min(edgeDist.x, edgeDist.y * 0.6));
+      col = mix(col, uAccentColor, borderMask * 0.35);
+      gl_FragColor = vec4(col, 1.0);
+      return;
+    }
+
     // 1. 3D Interior Window Parallax (zooms 5% & shifts based on 3D view angle & cursor):
     vec2 parallaxOffset = (uMouseUv - 0.5) * uHover * 0.035;
     vec2 uv = (vUv - 0.5) * (1.0 - 0.06 * uHover) + 0.5 + parallaxOffset;
@@ -276,6 +286,7 @@ const VORTEX_VERTEX_SHADER = `
 const VORTEX_FRAGMENT_SHADER = `
   precision highp float;
   uniform float uWaveSpread;
+  uniform float uAlphaMultiplier;
   varying float vRadiusNorm;
   varying float vAlpha;
   varying float vDepthCue;
@@ -303,7 +314,7 @@ const VORTEX_FRAGMENT_SHADER = `
     float scrollAlphaBoost = 1.0 + uWaveSpread * 0.24;
     col *= scrollBrightness;
 
-    gl_FragColor = vec4(col, (halo * 0.72 + core * 0.52) * vAlpha * scrollAlphaBoost * mix(0.65, 1.0, vDepthCue));
+    gl_FragColor = vec4(col, (halo * 0.72 + core * 0.52) * vAlpha * scrollAlphaBoost * mix(0.65, 1.0, vDepthCue) * uAlphaMultiplier);
   }
 `;
 
@@ -318,6 +329,7 @@ function InkEmberVortex({
   hoveredCardIndexRef?: React.MutableRefObject<number | null>;
   isMobile?: boolean;
 }) {
+  const profile = useGpuProfile();
   const pointsRef = useRef<THREE.Points>(null);
   const matRef = useRef<THREE.ShaderMaterial>(null);
 
@@ -326,7 +338,7 @@ function InkEmberVortex({
   const cardHoverRef = useRef(0.0);
   const hoveredThetaRef = useRef(0.0);
 
-  const count = isMobile ? 1500 : 4200;
+  const count = profile.isLowEndOrIntelHD ? 1500 : (isMobile ? 1800 : 4200);
 
   const [positions, params] = useMemo(() => {
     const pos = new Float32Array(count * 3);
@@ -352,9 +364,10 @@ function InkEmberVortex({
       uWaveSpread: { value: 0 },
       uCardHover: { value: 0 },
       uHoveredTheta: { value: 0 },
+      uAlphaMultiplier: { value: profile.isLowEndOrIntelHD ? 1.35 : 1.0 },
       uPixelRatio: { value: typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1 },
     }),
-    []
+    [profile.isLowEndOrIntelHD]
   );
 
   useFrame((state, delta) => {
@@ -1114,6 +1127,7 @@ export const OrbitalWheelGallery: React.FC = () => {
   const [isSection2Visible, setIsSection2Visible] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
   const profile = useGpuProfile();
+  const isPopupOpen = useIsAnyPopupOpen();
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -1158,9 +1172,14 @@ export const OrbitalWheelGallery: React.FC = () => {
       <SafeCanvasBoundary>
         {/* Camera Framing: full-screen [0, 0, 5.8], fov 42 */}
         <Canvas
-          frameloop="always"
+          frameloop={isPopupOpen ? 'never' : 'always'}
           camera={{ position: [0, 0, 5.8], fov: 42 }}
-          gl={{ antialias: true, powerPreference: 'high-performance', alpha: true }}
+          gl={{
+            antialias: !profile.isLowEndOrIntelHD && !profile.isMobile,
+            powerPreference: 'high-performance',
+            stencil: false,
+            alpha: true,
+          }}
           dpr={profile.canvasDpr}
           style={{ width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'auto', touchAction: 'pan-y' }}
           onCreated={({ gl }) => {

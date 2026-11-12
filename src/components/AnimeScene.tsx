@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLOBAL_TEXTURE_CACHE } from '../utils/assetCache';
 import { getResolvedBackgroundPanels, CUSTOM_PANEL_URLS, IMAGE_TINY_PREVIEWS } from '../config/siteConfig';
 import { useGpuProfile } from '../utils/gpuTier';
+import { useIsAnyPopupOpen } from './PopupWebGLBackdrop';
 
 declare const __PUBLIC_PANEL_IMAGES__: string[];
 
@@ -254,7 +255,7 @@ function FlatMangaBackground({
   const profile = useGpuProfile();
   const { gl } = useThree();
   const meshRef = useRef<THREE.Mesh>(null);
-  const materialRef = useRef<THREE.MeshStandardMaterial>(null);
+  const materialRef = useRef<THREE.MeshStandardMaterial | THREE.MeshBasicMaterial>(null);
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
   const currentWallColor = useRef(new THREE.Color('#FFFFFF'));
 
@@ -446,16 +447,23 @@ function FlatMangaBackground({
       ref={meshRef}
       position={[0, 0.4, -2.3]}
       rotation={[0, 0, 0]}
-      receiveShadow
     >
       <planeGeometry args={[130, 95]} />
-      <meshStandardMaterial
-        ref={materialRef}
-        map={initialTexture}
-        color="#FFFFFF"
-        roughness={0.7}
-        metalness={0.05}
-      />
+      {profile.isLowEndOrIntelHD ? (
+        <meshBasicMaterial
+          ref={materialRef as any}
+          map={initialTexture}
+          color="#FFFFFF"
+        />
+      ) : (
+        <meshStandardMaterial
+          ref={materialRef as any}
+          map={initialTexture}
+          color="#FFFFFF"
+          roughness={0.7}
+          metalness={0.05}
+        />
+      )}
     </mesh>
   );
 }
@@ -674,6 +682,7 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
   isExploded: _isExploded,
 }) => {
   const profile = useGpuProfile();
+  const isPopupOpen = useIsAnyPopupOpen();
   const [isMobile, setIsMobile] = React.useState(
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
@@ -690,12 +699,15 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
       style={{ pointerEvents: 'none' }}
     >
       <Canvas
-        shadows
+        frameloop={isPopupOpen ? 'never' : 'always'}
+        shadows={false}
         dpr={profile.canvasDpr}
         performance={{ min: 0.5 }}
         style={{ pointerEvents: 'none', touchAction: 'pan-y' }}
         gl={{
-          antialias: true,
+          antialias: !profile.isLowEndOrIntelHD && !profile.isMobile,
+          powerPreference: 'high-performance',
+          stencil: false,
           alpha: true,
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.15,

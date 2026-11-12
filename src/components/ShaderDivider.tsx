@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useSiteData } from '../context/SiteDataContext';
 import { useGpuProfile } from '../utils/gpuTier';
+import { useIsAnyPopupOpen } from './PopupWebGLBackdrop';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -137,6 +138,9 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
   nextSectionId: _nextSectionId,
 }) => {
   const profile = useGpuProfile();
+  const isPopupOpen = useIsAnyPopupOpen();
+  const isPopupOpenRef = useRef(isPopupOpen);
+  isPopupOpenRef.current = isPopupOpen;
   const { themeColors } = useSiteData();
   const dividerHex = themeColors?.dividerColor || themeColors?.primaryAccent || '#E61E32';
 
@@ -151,6 +155,19 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
   const displayProgressRef = useRef(0);
   const flowPhaseRef = useRef(0);
   const lastTimeRef = useRef(performance.now());
+
+  // Sleep/wake RAF loop when popups open/close
+  useEffect(() => {
+    if (isPopupOpen) {
+      if (animIdRef.current) {
+        cancelAnimationFrame(animIdRef.current);
+        animIdRef.current = 0;
+      }
+    } else if (isVisibleRef.current && !document.hidden && !animIdRef.current && renderFnRef.current) {
+      lastTimeRef.current = performance.now();
+      animIdRef.current = requestAnimationFrame(renderFnRef.current);
+    }
+  }, [isPopupOpen]);
 
   // 1. IntersectionObserver to completely sleep/resume RAF loop when off-screen
   useEffect(() => {
@@ -305,7 +322,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     window.addEventListener('resize', resize);
 
     const render = (now: number) => {
-      if (!isVisibleRef.current || document.hidden) {
+      if (isPopupOpenRef.current || !isVisibleRef.current || document.hidden) {
         animIdRef.current = 0;
         return;
       }

@@ -174,6 +174,22 @@ export function setSharedBackdrop(update: Partial<SharedBackdropData>) {
   listeners.forEach((l) => l(activeBackdrop));
 }
 
+export function useIsAnyPopupOpen(): boolean {
+  const [isOpen, setIsOpen] = useState(activeBackdrop.isOpen);
+  useEffect(() => {
+    const l = (d: SharedBackdropData) => setIsOpen(d.isOpen);
+    listeners.add(l);
+    return () => {
+      listeners.delete(l);
+    };
+  }, []);
+  return isOpen;
+}
+
+export function isAnyPopupOpenNow(): boolean {
+  return activeBackdrop.isOpen;
+}
+
 // Lightweight proxy mounted inside individual modals to register their presence
 export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
   accentColor = '#E61E32',
