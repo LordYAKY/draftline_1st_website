@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, Suspense } from 'react';
+import * as THREE from 'three';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -78,23 +79,97 @@ function AppContent() {
       navigator.maxTouchPoints > 0 ||
       (window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
 
-  // Initialize Lenis Smooth Scroll ONLY on non-touch devices (Desktop PC)
+  // Initialize Lenis Smooth Scroll on Desktop PC vs Smooth Capped Touch Scroller on Mobile Phones
   useEffect(() => {
     if (isTouchDevice) {
-      // Mobile phones & touch devices use 100% native OS touch scrolling
       (window as any).__lenis = null;
       lenisRef.current = null;
 
-      const handleScroll = () => {
-        const totalScroll = document.documentElement.scrollHeight - window.innerHeight;
-        if (totalScroll <= 0) return;
-        setScrollProgress(window.scrollY / totalScroll);
-        ScrollTrigger.update();
+      let targetScrollY = window.scrollY;
+      let currentScrollY = window.scrollY;
+      let lastTouchY = 0;
+      let touchVelocity = 0;
+      let isTouching = false;
+      let animId = 0;
+      let lastTime = performance.now();
+
+      const getMaxScroll = () =>
+        Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+      const onTouchStart = (e: TouchEvent) => {
+        if (e.touches.length === 0) return;
+        lastTouchY = e.touches[0].clientY;
+        targetScrollY = window.scrollY;
+        currentScrollY = window.scrollY;
+        touchVelocity = 0;
+        isTouching = true;
       };
 
-      window.addEventListener('scroll', handleScroll, { passive: true });
+      const onTouchMove = (e: TouchEvent) => {
+        if (!isTouching || e.touches.length === 0) return;
+        const isAnyModalOpen =
+          isShowreelOpen || selectedSeries !== null || isContactOpen || isAboutOpen;
+        if (isAnyModalOpen) return;
+
+        const clientY = e.touches[0].clientY;
+        const rawDeltaY = lastTouchY - clientY;
+        lastTouchY = clientY;
+
+        // Clamp touchmove delta to [-32, +32] pixels per event
+        const clampedDeltaY = THREE.MathUtils.clamp(rawDeltaY, -32, 32);
+        targetScrollY = THREE.MathUtils.clamp(targetScrollY + clampedDeltaY, 0, getMaxScroll());
+        touchVelocity = clampedDeltaY;
+
+        if (e.cancelable) {
+          e.preventDefault();
+        }
+      };
+
+      const onTouchEnd = () => {
+        isTouching = false;
+        // Smoothly extend flick with clamped momentum (max 180px)
+        const momentum = THREE.MathUtils.clamp(touchVelocity * 5.0, -180, 180);
+        targetScrollY = THREE.MathUtils.clamp(targetScrollY + momentum, 0, getMaxScroll());
+      };
+
+      const updateScroll = (now: number) => {
+        animId = requestAnimationFrame(updateScroll);
+        const isAnyModalOpen =
+          isShowreelOpen || selectedSeries !== null || isContactOpen || isAboutOpen;
+        if (isAnyModalOpen) return;
+
+        const dt = Math.min((now - lastTime) * 0.001, 0.033);
+        lastTime = now;
+
+        const max = getMaxScroll();
+        targetScrollY = THREE.MathUtils.clamp(targetScrollY, 0, max);
+
+        const diff = targetScrollY - currentScrollY;
+        if (Math.abs(diff) > 0.4) {
+          // Strictly clamped to 36px per frame max on mobile:
+          const maxStep = 36;
+          const lerpStep = diff * (1.0 - Math.exp(-14.0 * dt));
+          const step = THREE.MathUtils.clamp(lerpStep, -maxStep, maxStep);
+          currentScrollY += step;
+          window.scrollTo(0, currentScrollY);
+
+          if (max > 0) {
+            setScrollProgress(currentScrollY / max);
+            ScrollTrigger.update();
+          }
+        }
+      };
+
+      window.addEventListener('touchstart', onTouchStart, { passive: true });
+      window.addEventListener('touchmove', onTouchMove, { passive: false });
+      window.addEventListener('touchend', onTouchEnd, { passive: true });
+      animId = requestAnimationFrame(updateScroll);
+
       return () => {
-        window.removeEventListener('scroll', handleScroll);
+        window.removeEventListener('touchstart', onTouchStart);
+        window.removeEventListener('touchmove', onTouchMove);
+        window.removeEventListener('touchend', onTouchEnd);
+        cancelAnimationFrame(animId);
       };
     }
 
@@ -132,7 +207,7 @@ function AppContent() {
       gsap.ticker.remove(updateLenis);
       lenis.destroy();
     };
-  }, [isTouchDevice]);
+  }, [isTouchDevice, isShowreelOpen, selectedSeries, isContactOpen, isAboutOpen]);
 
   // Freeze background page & 3D scroll camera whenever ANY popup/modal is open
   useEffect(() => {

@@ -256,8 +256,8 @@ function FlatMangaBackground({
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
   const currentWallColor = useRef(new THREE.Color('#FFFFFF'));
 
-  const PLANE_W = 105;
-  const PLANE_H = 75;
+  const PLANE_W = 130;
+  const PLANE_H = 95;
   const repeatX = 3.65;
   const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
 
@@ -416,8 +416,16 @@ function FlatMangaBackground({
     const lerpAlpha = 1.0 - Math.exp(-6.0 * dt); // Mathematically bounded between 0.0 and 0.18 — NEVER overshoots!
 
     if (meshRef.current) {
-      meshRef.current.position.set(0, 0.6, -5.8);
-      meshRef.current.rotation.set(0, 0, 0);
+      meshRef.current.position.set(
+        state.camera.position.x,
+        state.camera.position.y,
+        state.camera.position.z - 7.5
+      );
+      meshRef.current.rotation.set(
+        THREE.MathUtils.clamp(state.camera.rotation.x * 0.35, -0.18, 0.18),
+        THREE.MathUtils.clamp(state.camera.rotation.y * 0.35, -0.18, 0.18),
+        0
+      );
     }
 
     const activeTexture = textureRef.current;
@@ -439,11 +447,11 @@ function FlatMangaBackground({
   return (
     <mesh
       ref={meshRef}
-      position={[0, 0, -5.8]}
+      position={[0, 0.4, -2.3]}
       rotation={[0, 0, 0]}
       receiveShadow
     >
-      <planeGeometry args={[105, 75]} />
+      <planeGeometry args={[130, 95]} />
       <meshStandardMaterial
         ref={materialRef}
         map={initialTexture}
@@ -707,7 +715,7 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
           canvasEl.addEventListener('webglcontextlost', handleContextLost, false);
           canvasEl.addEventListener('webglcontextrestored', handleContextRestored, false);
         }}
-        camera={{ position: [-0.6, 0.72, 4.6], fov: 42 }}
+        camera={{ position: [0, 0.4, 5.2], fov: 45, near: 0.1, far: 250 }}
       >
         <SceneVisibilityWatcher />
         {/* Soft Depth Fog */}

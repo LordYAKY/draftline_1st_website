@@ -150,7 +150,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isVisible, setIsVisible] = useState(false);
+  const isVisibleRef = useRef(false);
 
   // Slower, capped divider glide progress
   const targetProgressRef = useRef(0);
@@ -164,14 +164,14 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
   const flowPhaseRef = useRef(0);
   const lastTimeRef = useRef(performance.now());
 
-  // 1. IntersectionObserver with rootMargin: '150px' to mount/unmount canvas
+  // 1. IntersectionObserver with rootMargin: '150px' to pause/resume RAF loop (NEVER unmount canvas!)
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        setIsVisible(entry.isIntersecting);
+        isVisibleRef.current = entry.isIntersecting;
       },
       { rootMargin: '150px' }
     );
@@ -202,10 +202,8 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     };
   }, []);
 
-  // 3. WebGL Lifecycle: Mounted ONLY when isVisible === true
+  // 3. WebGL Lifecycle: Compiled ONCE on mount, kept mounted permanently to prevent GPU stalls
   useEffect(() => {
-    if (!isVisible) return;
-
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -300,7 +298,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     window.addEventListener('resize', resize);
 
     const render = (now: number) => {
-      if (document.hidden) {
+      if (!isVisibleRef.current || document.hidden) {
         lastTimeRef.current = now;
         animId = requestAnimationFrame(render);
         return;
@@ -362,20 +360,18 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       if (vertShader) gl.deleteShader(vertShader);
       if (fragShader) gl.deleteShader(fragShader);
     };
-  }, [isVisible, directionNum, dividerHex]);
+  }, [directionNum, dividerHex]);
 
   return (
     <div
       ref={containerRef}
       className="relative w-full h-0 z-20 pointer-events-none select-none overflow-visible bg-transparent"
     >
-      {isVisible && (
-        <canvas
-          ref={canvasRef}
-          className="absolute -top-[36px] left-0 right-0 w-full h-[72px] block pointer-events-none bg-transparent"
-          style={{ background: 'transparent' }}
-        />
-      )}
+      <canvas
+        ref={canvasRef}
+        className="absolute -top-[36px] left-0 right-0 w-full h-[72px] block pointer-events-none bg-transparent"
+        style={{ background: 'transparent' }}
+      />
     </div>
   );
 };
