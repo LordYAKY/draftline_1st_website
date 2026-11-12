@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { useGpuProfile } from '../utils/gpuTier';
 
 interface PopupWebGLBackdropProps {
   accentColor?: string;
@@ -208,6 +209,7 @@ export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
 
 // Permanent shared instance mounted in App.tsx (compiled once at startup, 0ms popup freeze)
 export const SharedPopupWebGLBackdrop: React.FC = () => {
+  const profile = useGpuProfile();
   const [backdrop, setBackdrop] = useState<SharedBackdropData>(activeBackdrop);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animIdRef = useRef<number>(0);
@@ -226,10 +228,6 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const isMobileGPU =
-      typeof window !== 'undefined' &&
-      (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
-
     const gl = (canvas.getContext('webgl', {
       alpha: true,
       antialias: false,
@@ -244,7 +242,7 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
     gl.shaderSource(vert, VERT_SHADER);
     gl.compileShader(vert);
 
-    const octaves = isMobileGPU ? 3 : 5;
+    const octaves = (profile.isLowEndOrIntelHD || profile.isMobile) ? 3 : 5;
     const finalFragSrc = `#define FBM_OCTAVES ${octaves}\n` + FRAG_SHADER;
     const frag = gl.createShader(gl.FRAGMENT_SHADER)!;
     gl.shaderSource(frag, finalFragSrc);
@@ -277,9 +275,9 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
     const uRevealLoc = gl.getUniformLocation(program, 'uReveal');
 
     const resize = () => {
-      const dpr = isMobileGPU ? 0.65 : 1.0;
-      canvas.width = Math.floor(window.innerWidth * dpr);
-      canvas.height = Math.floor(window.innerHeight * dpr);
+      const scale = profile.shaderScale;
+      canvas.width = Math.max(128, Math.floor(window.innerWidth * scale));
+      canvas.height = Math.max(128, Math.floor(window.innerHeight * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
     resize();
@@ -352,7 +350,7 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
       if (vert) gl.deleteShader(vert);
       if (frag) gl.deleteShader(frag);
     };
-  }, []);
+  }, [profile.shaderScale, profile.isLowEndOrIntelHD]);
 
   const isVisible = backdrop.isOpen && backdrop.reveal > 0.001;
 

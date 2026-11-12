@@ -1,4 +1,5 @@
 import React, { useRef, useEffect } from 'react';
+import { useGpuProfile } from '../utils/gpuTier';
 
 interface PreviewLinkShaderProps {
   color?: string;
@@ -84,6 +85,7 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
   triggerKey,
   className = '',
 }) => {
+  const profile = useGpuProfile();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targetColorRef = useRef<[number, number, number]>(hexToRgb(color));
   const currentColorRef = useRef<[number, number, number]>(hexToRgb(color));
@@ -168,9 +170,9 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
     const startTime = performance.now();
 
     const resize = () => {
-      const dpr = isMobileGPU ? 0.65 : 1.0;
-      const w = Math.floor((canvas.clientWidth || 300) * dpr);
-      const h = Math.floor((canvas.clientHeight || 120) * dpr);
+      const scale = profile.shaderScale;
+      const w = Math.floor((canvas.clientWidth || 300) * scale);
+      const h = Math.floor((canvas.clientHeight || 120) * scale);
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -247,7 +249,7 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
       if (vs) gl.deleteShader(vs);
       if (fs) gl.deleteShader(fs);
     };
-  }, []);
+  }, [profile.shaderScale]);
 
   return (
     <canvas

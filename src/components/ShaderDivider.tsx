@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useSiteData } from '../context/SiteDataContext';
+import { useGpuProfile } from '../utils/gpuTier';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -135,6 +136,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
   prevSectionId: _prevSectionId,
   nextSectionId: _nextSectionId,
 }) => {
+  const profile = useGpuProfile();
   const { themeColors } = useSiteData();
   const dividerHex = themeColors?.dividerColor || themeColors?.primaryAccent || '#E61E32';
 
@@ -289,12 +291,9 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     const resize = () => {
       const width = canvas.offsetWidth || 1200;
       const height = canvas.offsetHeight || 72;
-      const isMobileGPU =
-        typeof window !== 'undefined' &&
-        (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
-      const dpr = isMobileGPU ? 0.65 : 1.0;
-      const displayW = Math.floor(width * dpr);
-      const displayH = Math.floor(height * dpr);
+      const scale = profile.shaderScale;
+      const displayW = Math.max(64, Math.floor(width * scale));
+      const displayH = Math.max(16, Math.floor(height * scale));
 
       if (canvas.width !== displayW || canvas.height !== displayH) {
         canvas.width = displayW;
@@ -354,7 +353,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       if (vertShader) gl.deleteShader(vertShader);
       if (fragShader) gl.deleteShader(fragShader);
     };
-  }, [dividerHex]);
+  }, [dividerHex, profile.shaderScale]);
 
   return (
     <div

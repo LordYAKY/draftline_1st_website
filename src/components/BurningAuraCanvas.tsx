@@ -1,4 +1,5 @@
 import React, { useRef, useEffect } from 'react';
+import { useGpuProfile } from '../utils/gpuTier';
 
 const VERT_SRC = `
   attribute vec2 position;
@@ -81,6 +82,7 @@ const FRAG_SRC = `
 `;
 
 export const BurningAuraCanvas: React.FC = () => {
+  const profile = useGpuProfile();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isVisibleRef = useRef(false);
   const animIdRef = useRef(0);
@@ -89,10 +91,6 @@ export const BurningAuraCanvas: React.FC = () => {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
-    const isMobileGPU =
-      typeof window !== 'undefined' &&
-      (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
 
     const gl = (canvas.getContext('webgl', {
       alpha: true,
@@ -108,7 +106,7 @@ export const BurningAuraCanvas: React.FC = () => {
     gl.shaderSource(vert, VERT_SRC);
     gl.compileShader(vert);
 
-    const octaves = isMobileGPU ? 3 : 4;
+    const octaves = (profile.isLowEndOrIntelHD || profile.isMobile) ? 3 : 4;
     const finalFragSrc = `#define FBM_OCTAVES ${octaves}\n` + FRAG_SRC;
     const frag = gl.createShader(gl.FRAGMENT_SHADER)!;
     gl.shaderSource(frag, finalFragSrc);
@@ -139,11 +137,11 @@ export const BurningAuraCanvas: React.FC = () => {
     const uTimeLoc = gl.getUniformLocation(prog, 'uTime');
 
     const updateSize = () => {
-      const dpr = isMobileGPU ? 0.65 : 1.0;
+      const scale = profile.shaderScale;
       const w = canvas.clientWidth || 220;
       const h = canvas.clientHeight || 64;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
+      canvas.width = Math.max(32, Math.floor(w * scale));
+      canvas.height = Math.max(16, Math.floor(h * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
     updateSize();
@@ -202,7 +200,7 @@ export const BurningAuraCanvas: React.FC = () => {
       if (vert) gl.deleteShader(vert);
       if (frag) gl.deleteShader(frag);
     };
-  }, []);
+  }, [profile.shaderScale, profile.isLowEndOrIntelHD]);
 
   return (
     <canvas

@@ -4,6 +4,7 @@ import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { GLOBAL_TEXTURE_CACHE } from '../utils/assetCache';
 import { getResolvedBackgroundPanels, CUSTOM_PANEL_URLS, IMAGE_TINY_PREVIEWS } from '../config/siteConfig';
+import { useGpuProfile } from '../utils/gpuTier';
 
 declare const __PUBLIC_PANEL_IMAGES__: string[];
 
@@ -250,6 +251,7 @@ function FlatMangaBackground({
   tintColor = '#8A0814',
   isMobile = false,
 }: FlatMangaBackgroundProps) {
+  const profile = useGpuProfile();
   const { gl } = useThree();
   const meshRef = useRef<THREE.Mesh>(null);
   const materialRef = useRef<THREE.MeshStandardMaterial>(null);
@@ -261,10 +263,8 @@ function FlatMangaBackground({
   const repeatX = 11.5;
   const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
 
-  const isMobileGPU =
-    typeof window !== 'undefined' &&
-    (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
-  const S = isMobileGPU ? 1024 : 2048;
+  const isLowEndOrMobile = profile.isMobile || profile.isLowEndOrIntelHD;
+  const S = isLowEndOrMobile ? 1024 : 2048;
 
   // Initial Placeholder Texture (Frame 0: Strict Power-of-Two 1:1 square painted instantly so preloader never stalls)
   const initialTexture = useMemo(() => {
@@ -285,14 +285,14 @@ function FlatMangaBackground({
     tex.generateMipmaps = true;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
-    tex.anisotropy = isMobileGPU ? 2 : 8;
+    tex.anisotropy = isLowEndOrMobile ? 2 : 8;
     textureRef.current = tex;
 
     if (typeof window !== 'undefined') {
       (window as any).__WALL_PAINTED = true;
     }
     return tex;
-  }, [gl, isMobileGPU, S]);
+  }, [gl, isLowEndOrMobile, S]);
 
   // Load all images and build uniform bento grid in strict Power-of-Two square canvas
   useEffect(() => {
@@ -302,7 +302,7 @@ function FlatMangaBackground({
         ? __PUBLIC_PANEL_IMAGES__
         : (CUSTOM_PANEL_URLS.length > 0 ? CUSTOM_PANEL_URLS : getResolvedBackgroundPanels());
 
-    const gutter = isMobileGPU ? 10 : 18;
+    const gutter = isLowEndOrMobile ? 10 : 18;
     const scale = S / 2048;
 
     const loadImages = async () => {
@@ -377,7 +377,7 @@ function FlatMangaBackground({
       newTexture.generateMipmaps = true;
       newTexture.minFilter = THREE.LinearMipmapLinearFilter;
       newTexture.magFilter = THREE.LinearFilter;
-      newTexture.anisotropy = isMobileGPU ? 2 : 8;
+      newTexture.anisotropy = isLowEndOrMobile ? 2 : 8;
 
       if (textureRef.current) {
         newTexture.offset.copy(textureRef.current.offset);
@@ -406,7 +406,7 @@ function FlatMangaBackground({
       }
       initialTexture.dispose();
     };
-  }, [gl, isMobileGPU, S]);
+  }, [gl, isLowEndOrMobile, S]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.033); // NEVER allow delta > 33ms when returning from a minimized browser!
@@ -673,12 +673,10 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
   rimColor = '#E61E32',
   isExploded: _isExploded,
 }) => {
+  const profile = useGpuProfile();
   const [isMobile, setIsMobile] = React.useState(
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
-  const isMobileGPU =
-    typeof window !== 'undefined' &&
-    (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
 
   React.useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
@@ -693,7 +691,7 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
     >
       <Canvas
         shadows
-        dpr={isMobileGPU ? [1, 1.15] : [1, 1.5]}
+        dpr={profile.canvasDpr}
         performance={{ min: 0.5 }}
         style={{ pointerEvents: 'none', touchAction: 'pan-y' }}
         gl={{
@@ -743,8 +741,8 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
         {/* Camera Director with smooth framing */}
         <CameraDirector scrollProgress={scrollProgress} />
 
-        {/* Filmic Post-Processing (multisampling={0} for locked 60+ FPS) */}
-        {!isMobile && (
+        {/* Filmic Post-Processing (multisampling={0} for locked 60+ FPS, disabled on Intel HD / mobile) */}
+        {profile.enablePostProcessing && (
           <EffectComposer multisampling={0} enableNormalPass={false}>
             <Bloom
               luminanceThreshold={1.0}

@@ -16,6 +16,7 @@ import { SharedPopupWebGLBackdrop } from './components/PopupWebGLBackdrop';
 import { LandscapeGate } from './components/LandscapeGate';
 import { SiteDataProvider, useSiteData } from './context/SiteDataContext';
 import { SetupAdmin } from './components/SetupAdmin';
+import { notifyPreloaderFinished } from './utils/gpuTier';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -42,7 +43,10 @@ function AppContent() {
   const [tintColor, setTintColor] = useState(themeColors.wallTint || '#8A0814');
 
   const handleBurnStart = useCallback(() => setIsBurnStarted(true), []);
-  const handlePreloaderComplete = useCallback(() => setIsExploded(true), []);
+  const handlePreloaderComplete = useCallback(() => {
+    setIsExploded(true);
+    notifyPreloaderFinished();
+  }, []);
 
   // Update tintColor when themeColors change
   useEffect(() => {

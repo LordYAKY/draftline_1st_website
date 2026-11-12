@@ -8,6 +8,7 @@ import { GLOBAL_TEXTURE_CACHE, createFallbackTexture, getTinyPreviewTexture } fr
 import { getResolvedWheelItems, CUSTOM_WHEEL_URLS, GROUNDED_WHEEL_DESCRIPTIONS } from '../config/siteConfig';
 import { PopupWebGLBackdrop, usePopup3DTilt } from './PopupWebGLBackdrop';
 import { useSiteData } from '../context/SiteDataContext';
+import { useGpuProfile } from '../utils/gpuTier';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -1112,6 +1113,7 @@ export const OrbitalWheelGallery: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isSection2Visible, setIsSection2Visible] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
+  const profile = useGpuProfile();
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -1159,7 +1161,7 @@ export const OrbitalWheelGallery: React.FC = () => {
           frameloop="always"
           camera={{ position: [0, 0, 5.8], fov: 42 }}
           gl={{ antialias: true, powerPreference: 'high-performance', alpha: true }}
-          dpr={[1.25, 2]}
+          dpr={profile.canvasDpr}
           style={{ width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'auto', touchAction: 'pan-y' }}
           onCreated={({ gl }) => {
             const canvasEl = gl.domElement;
