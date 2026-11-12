@@ -38,6 +38,19 @@ canvas {
   touch-action: pan-y !important;
 }
 
+/* Eliminate expensive framebuffer readback & blur passes over WebGL during mobile scrolling */
+@media (max-width: 1023px) {
+  .landscape-cinema-content,
+  #section-01,
+  #section-02,
+  #section-03,
+  #section-04,
+  header {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
 /* High-Impact Anime Display Headline */
 .anime-title {
   font-family: 'Big Shoulders Display', 'Clash Display', sans-serif;

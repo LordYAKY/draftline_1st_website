@@ -88,6 +88,9 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
   const targetColorRef = useRef<[number, number, number]>(hexToRgb(color));
   const currentColorRef = useRef<[number, number, number]>(hexToRgb(color));
   const pulseRef = useRef(1.0);
+  const isVisibleRef = useRef(false);
+  const animIdRef = useRef(0);
+  const renderFnRef = useRef<((now: number) => void) | null>(null);
 
   // Update target color on prop change
   useEffect(() => {
@@ -103,10 +106,17 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    const isMobileGPU =
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
+
     const gl = (canvas.getContext('webgl', {
       alpha: true,
       antialias: false,
-      premultipliedAlpha: true,
+      depth: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false,
     }) || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
     if (!gl || gl.isContextLost()) return;
 
@@ -155,11 +165,10 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-    let animId = 0;
     const startTime = performance.now();
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = isMobileGPU ? 0.65 : 1.0;
       const w = Math.floor((canvas.clientWidth || 300) * dpr);
       const h = Math.floor((canvas.clientHeight || 120) * dpr);
       if (canvas.width !== w || canvas.height !== h) {
@@ -172,11 +181,11 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
     window.addEventListener('resize', resize);
 
     const render = (now: number) => {
-      if (document.hidden) {
-        animId = requestAnimationFrame(render);
+      if (!isVisibleRef.current || document.hidden) {
+        animIdRef.current = 0;
         return;
       }
-      animId = requestAnimationFrame(render);
+      animIdRef.current = requestAnimationFrame(render);
       const elapsed = (now - startTime) * 0.001;
 
       // Smooth color lerp
@@ -200,10 +209,38 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
 
-    animId = requestAnimationFrame(render);
+    renderFnRef.current = render;
+
+    // Strict IntersectionObserver to completely halt RAF when scrolled out
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isVisibleRef.current = entry.isIntersecting;
+        if (entry.isIntersecting && !document.hidden && !animIdRef.current && renderFnRef.current) {
+          animIdRef.current = requestAnimationFrame(renderFnRef.current);
+        } else if (!entry.isIntersecting && animIdRef.current) {
+          cancelAnimationFrame(animIdRef.current);
+          animIdRef.current = 0;
+        }
+      },
+      { rootMargin: '100px' }
+    );
+    observer.observe(canvas);
+
+    const handleVisibility = () => {
+      if (document.hidden && animIdRef.current) {
+        cancelAnimationFrame(animIdRef.current);
+        animIdRef.current = 0;
+      } else if (!document.hidden && isVisibleRef.current && !animIdRef.current && renderFnRef.current) {
+        animIdRef.current = requestAnimationFrame(renderFnRef.current);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
-      cancelAnimationFrame(animId);
+      renderFnRef.current = null;
+      if (animIdRef.current) cancelAnimationFrame(animIdRef.current);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('resize', resize);
       if (quadBuffer) gl.deleteBuffer(quadBuffer);
       if (program) gl.deleteProgram(program);

@@ -170,7 +170,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
       data-lenis-prevent="true"
       onWheel={(e) => e.stopPropagation()}
       onTouchMove={(e) => e.stopPropagation()}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 select-none"
+      className="fixed inset-0 z-[300] flex items-center justify-center p-4 sm:p-6 select-none"
     >
       {/* Live Volumetric WebGL Corona & Swirling FBM Smoke Aura Backdrop */}
       <PopupWebGLBackdrop accentColor="#FFB800" reveal={revealVal} onClose={handleClose} />
@@ -179,7 +179,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 contact-modal-container max-lg:w-[86vw] max-lg:max-w-[720px] max-lg:max-h-[84dvh] max-lg:p-4 w-[94vw] lg:max-w-xl lg:max-h-[85vh] overflow-y-auto overscroll-contain rounded-2xl p-6 sm:p-8 md:p-10 bg-gradient-to-b from-[#1a130b]/80 via-[#0c0a0e]/88 to-[#140d08]/92 backdrop-blur-2xl border border-amber-400/20 shadow-[0_25px_90px_rgba(0,0,0,0.85),0_0_70px_-10px_rgba(245,158,11,0.22),inset_0_1px_24px_rgba(255,190,90,0.08)] select-none will-change-transform"
+        className="relative z-10 contact-modal-container max-lg:w-[86vw] max-lg:max-w-[720px] max-lg:max-h-[84dvh] max-lg:p-4 w-[94vw] lg:max-w-xl lg:max-h-[85vh] overflow-y-auto overscroll-contain rounded-2xl p-6 sm:p-8 md:p-10 bg-gradient-to-b from-[#1a130b]/80 via-[#0c0a0e]/88 to-[#140d08]/92 backdrop-blur-2xl max-lg:backdrop-blur-none border border-amber-400/20 shadow-[0_25px_90px_rgba(0,0,0,0.85),0_0_70px_-10px_rgba(245,158,11,0.22),inset_0_1px_24px_rgba(255,190,90,0.08)] select-none will-change-transform"
       >
         {/* Floating Close Button */}
         <button

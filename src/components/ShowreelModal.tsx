@@ -91,7 +91,7 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
       data-lenis-prevent="true"
       onWheel={(e) => e.stopPropagation()}
       onTouchMove={(e) => e.stopPropagation()}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 select-none"
+      className="fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-6 select-none"
     >
       {/* Live Volumetric WebGL Corona */}
       <PopupWebGLBackdrop

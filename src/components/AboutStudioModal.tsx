@@ -107,7 +107,7 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
       data-lenis-prevent="true"
       onWheel={(e) => e.stopPropagation()}
       onTouchMove={(e) => e.stopPropagation()}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 select-none"
+      className="fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-6 select-none"
     >
       {/* Dynamic Procedural WebGL Volumetric Mist & Ember Backdrop */}
       <PopupWebGLBackdrop
@@ -145,7 +145,7 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
         </div>
 
         {/* Right Side (w-[58%]): Studio Headline, Story, Location, & CTA */}
-        <div className="w-[58%] flex-1 relative max-lg:bg-[#08080c]/95 max-lg:backdrop-blur-xl max-lg:border max-lg:border-white/10 max-lg:rounded-xl p-4 lg:p-8 flex flex-col justify-center">
+        <div className="w-[58%] flex-1 relative max-lg:bg-[#08080c]/95 max-lg:backdrop-blur-none max-lg:border max-lg:border-white/10 max-lg:rounded-xl p-4 lg:p-8 flex flex-col justify-center">
           {/* Close Button */}
           <button
             onClick={handleClose}

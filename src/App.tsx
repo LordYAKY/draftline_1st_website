@@ -12,6 +12,7 @@ import { ShowreelModal } from './components/ShowreelModal';
 import { SeriesModal, SeriesDetail } from './components/SeriesModal';
 import { ContactModal } from './components/ContactModal';
 import { AboutStudioModal } from './components/AboutStudioModal';
+import { SharedPopupWebGLBackdrop } from './components/PopupWebGLBackdrop';
 import { LandscapeGate } from './components/LandscapeGate';
 import { SiteDataProvider, useSiteData } from './context/SiteDataContext';
 import { SetupAdmin } from './components/SetupAdmin';
@@ -275,6 +276,9 @@ function AppContent() {
           onHoverSeries={(color) => setTintColor(color)}
         />
       </div>
+
+      {/* Shared Pre-Mounted WebGL Popup Backdrop (0ms Click Stutter) */}
+      <SharedPopupWebGLBackdrop />
 
       {/* ========================================================================= */}
       {/* 5. SECTION 1: CINEMA SHOWREEL MODAL (Real Video Player + Timer + Quality) */}

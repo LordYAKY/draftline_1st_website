@@ -32,7 +32,7 @@ const FRAG_SRC = `
   float fbm(vec2 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < FBM_OCTAVES; i++) {
       v += a * noise(p);
       p = p * 2.1 + vec2(1.4, -uTime * 0.45);
       a *= 0.5;
@@ -82,24 +82,36 @@ const FRAG_SRC = `
 
 export const BurningAuraCanvas: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const isVisibleRef = useRef(false);
+  const animIdRef = useRef(0);
+  const renderFnRef = useRef<((now: number) => void) | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const gl = canvas.getContext('webgl', {
+    const isMobileGPU =
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
+
+    const gl = (canvas.getContext('webgl', {
       alpha: true,
-      antialias: true,
+      antialias: false,
+      depth: false,
+      stencil: false,
       powerPreference: 'high-performance',
-    });
+      preserveDrawingBuffer: false,
+    }) || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
     if (!gl || gl.isContextLost()) return;
 
     const vert = gl.createShader(gl.VERTEX_SHADER)!;
     gl.shaderSource(vert, VERT_SRC);
     gl.compileShader(vert);
 
+    const octaves = isMobileGPU ? 3 : 4;
+    const finalFragSrc = `#define FBM_OCTAVES ${octaves}\n` + FRAG_SRC;
     const frag = gl.createShader(gl.FRAGMENT_SHADER)!;
-    gl.shaderSource(frag, FRAG_SRC);
+    gl.shaderSource(frag, finalFragSrc);
     gl.compileShader(frag);
 
     const prog = gl.createProgram()!;
@@ -127,7 +139,7 @@ export const BurningAuraCanvas: React.FC = () => {
     const uTimeLoc = gl.getUniformLocation(prog, 'uTime');
 
     const updateSize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = isMobileGPU ? 0.65 : 1.0;
       const w = canvas.clientWidth || 220;
       const h = canvas.clientHeight || 64;
       canvas.width = Math.floor(w * dpr);
@@ -135,16 +147,16 @@ export const BurningAuraCanvas: React.FC = () => {
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
     updateSize();
+    window.addEventListener('resize', updateSize);
 
-    let animId: number;
     const startTime = performance.now();
 
     const render = (now: number) => {
-      if (document.hidden) {
-        animId = requestAnimationFrame(render);
+      if (!isVisibleRef.current || document.hidden) {
+        animIdRef.current = 0;
         return;
       }
-      animId = requestAnimationFrame(render);
+      animIdRef.current = requestAnimationFrame(render);
       const elapsed = (now - startTime) * 0.001;
 
       gl.useProgram(prog);
@@ -153,10 +165,38 @@ export const BurningAuraCanvas: React.FC = () => {
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
 
-    animId = requestAnimationFrame(render);
+    renderFnRef.current = render;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isVisibleRef.current = entry.isIntersecting;
+        if (entry.isIntersecting && !document.hidden && !animIdRef.current && renderFnRef.current) {
+          animIdRef.current = requestAnimationFrame(renderFnRef.current);
+        } else if (!entry.isIntersecting && animIdRef.current) {
+          cancelAnimationFrame(animIdRef.current);
+          animIdRef.current = 0;
+        }
+      },
+      { rootMargin: '100px' }
+    );
+    observer.observe(canvas);
+
+    const handleVisibility = () => {
+      if (document.hidden && animIdRef.current) {
+        cancelAnimationFrame(animIdRef.current);
+        animIdRef.current = 0;
+      } else if (!document.hidden && isVisibleRef.current && !animIdRef.current && renderFnRef.current) {
+        animIdRef.current = requestAnimationFrame(renderFnRef.current);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
-      cancelAnimationFrame(animId);
+      renderFnRef.current = null;
+      if (animIdRef.current) cancelAnimationFrame(animIdRef.current);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('resize', updateSize);
       if (buf) gl.deleteBuffer(buf);
       if (prog) gl.deleteProgram(prog);
       if (vert) gl.deleteShader(vert);

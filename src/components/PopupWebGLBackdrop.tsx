@@ -49,7 +49,7 @@ const FRAG_SHADER = `
   float fbm(vec2 p) {
     float total = 0.0;
     float amp = 0.5;
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < FBM_OCTAVES; i++) {
       total += amp * (snoise(p) * 0.5 + 0.5);
       p = p * 2.05 + vec2(1.7, 4.3);
       amp *= 0.5;
@@ -151,32 +151,101 @@ function hexToRgb(hex: string): [number, number, number] {
   ];
 }
 
+interface SharedBackdropData {
+  isOpen: boolean;
+  accentColor: string;
+  reveal: number;
+  onClose?: () => void;
+}
+
+let activeBackdrop: SharedBackdropData = {
+  isOpen: false,
+  accentColor: '#E61E32',
+  reveal: 0,
+};
+
+const listeners = new Set<(data: SharedBackdropData) => void>();
+
+export function setSharedBackdrop(update: Partial<SharedBackdropData>) {
+  activeBackdrop = { ...activeBackdrop, ...update };
+  listeners.forEach((l) => l(activeBackdrop));
+}
+
+// Lightweight proxy mounted inside individual modals to register their presence
 export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
   accentColor = '#E61E32',
   reveal = 1.0,
   onClose,
 }) => {
+  useEffect(() => {
+    setSharedBackdrop({
+      isOpen: true,
+      accentColor,
+      reveal,
+      onClose,
+    });
+    return () => {
+      setSharedBackdrop({
+        isOpen: false,
+        reveal: 0,
+        onClose: undefined,
+      });
+    };
+  }, []);
+
+  useEffect(() => {
+    setSharedBackdrop({
+      accentColor,
+      reveal,
+      onClose,
+    });
+  }, [accentColor, reveal, onClose]);
+
+  return null;
+};
+
+// Permanent shared instance mounted in App.tsx (compiled once at startup, 0ms popup freeze)
+export const SharedPopupWebGLBackdrop: React.FC = () => {
+  const [backdrop, setBackdrop] = useState<SharedBackdropData>(activeBackdrop);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const revealRef = useRef(reveal);
-  revealRef.current = reveal;
+  const animIdRef = useRef<number>(0);
+  const isRunningRef = useRef<boolean>(false);
+  const backdropRef = useRef<SharedBackdropData>(backdrop);
+  backdropRef.current = backdrop;
+
+  useEffect(() => {
+    listeners.add(setBackdrop);
+    return () => {
+      listeners.delete(setBackdrop);
+    };
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const gl = canvas.getContext('webgl', {
+    const isMobileGPU =
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
+
+    const gl = (canvas.getContext('webgl', {
       alpha: true,
-      antialias: true,
+      antialias: false,
+      depth: false,
+      stencil: false,
       powerPreference: 'high-performance',
-    });
+      preserveDrawingBuffer: false,
+    }) || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
     if (!gl || gl.isContextLost()) return;
 
     const vert = gl.createShader(gl.VERTEX_SHADER)!;
     gl.shaderSource(vert, VERT_SHADER);
     gl.compileShader(vert);
 
+    const octaves = isMobileGPU ? 3 : 5;
+    const finalFragSrc = `#define FBM_OCTAVES ${octaves}\n` + FRAG_SHADER;
     const frag = gl.createShader(gl.FRAGMENT_SHADER)!;
-    gl.shaderSource(frag, FRAG_SHADER);
+    gl.shaderSource(frag, finalFragSrc);
     gl.compileShader(frag);
 
     const program = gl.createProgram()!;
@@ -206,7 +275,7 @@ export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
     const uRevealLoc = gl.getUniformLocation(program, 'uReveal');
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = isMobileGPU ? 0.65 : 1.0;
       canvas.width = Math.floor(window.innerWidth * dpr);
       canvas.height = Math.floor(window.innerHeight * dpr);
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -215,46 +284,87 @@ export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
     window.addEventListener('resize', resize);
     window.addEventListener('orientationchange', resize);
 
-    let animId: number;
     const startTime = performance.now();
 
     const render = (now: number) => {
-      if (document.hidden) {
-        animId = requestAnimationFrame(render);
+      if (document.hidden || !backdropRef.current.isOpen || backdropRef.current.reveal <= 0.001) {
+        isRunningRef.current = false;
+        animIdRef.current = 0;
         return;
       }
-      animId = requestAnimationFrame(render);
+      animIdRef.current = requestAnimationFrame(render);
       const elapsed = (now - startTime) * 0.001;
-      const [r, g, b] = hexToRgb(accentColor);
+      const [r, g, b] = hexToRgb(backdropRef.current.accentColor || '#E61E32');
 
       gl.useProgram(program);
       gl.uniform2f(uResLoc, canvas.width, canvas.height);
       gl.uniform1f(uTimeLoc, elapsed);
       gl.uniform3f(uAccentLoc, r, g, b);
-      // Instant synchronization with popup entry/exit
-      gl.uniform1f(uRevealLoc, revealRef.current);
+      gl.uniform1f(uRevealLoc, backdropRef.current.reveal);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
 
-    animId = requestAnimationFrame(render);
+    const checkRunLoop = () => {
+      const shouldRun = backdropRef.current.isOpen && backdropRef.current.reveal > 0.001 && !document.hidden;
+      if (shouldRun && !isRunningRef.current) {
+        isRunningRef.current = true;
+        animIdRef.current = requestAnimationFrame(render);
+      } else if (!shouldRun && isRunningRef.current) {
+        isRunningRef.current = false;
+        if (animIdRef.current) cancelAnimationFrame(animIdRef.current);
+        animIdRef.current = 0;
+      }
+    };
+
+    const handleVisibility = () => {
+      checkRunLoop();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    // Initial run check
+    checkRunLoop();
+
+    // Subscribe to state changes to wake/sleep RAF loop
+    const stateUnsub = (data: SharedBackdropData) => {
+      const shouldRun = data.isOpen && data.reveal > 0.001 && !document.hidden;
+      if (shouldRun && !isRunningRef.current) {
+        isRunningRef.current = true;
+        animIdRef.current = requestAnimationFrame(render);
+      } else if (!shouldRun && isRunningRef.current) {
+        isRunningRef.current = false;
+        if (animIdRef.current) cancelAnimationFrame(animIdRef.current);
+        animIdRef.current = 0;
+      }
+    };
+    listeners.add(stateUnsub);
 
     return () => {
-      cancelAnimationFrame(animId);
+      listeners.delete(stateUnsub);
+      document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('resize', resize);
       window.removeEventListener('orientationchange', resize);
+      if (animIdRef.current) cancelAnimationFrame(animIdRef.current);
       if (buf) gl.deleteBuffer(buf);
       if (program) gl.deleteProgram(program);
       if (vert) gl.deleteShader(vert);
       if (frag) gl.deleteShader(frag);
     };
-  }, [accentColor]);
+  }, []);
+
+  const isVisible = backdrop.isOpen && backdrop.reveal > 0.001;
 
   return (
     <div
-      onClick={onClose}
-      className="fixed inset-0 z-0 bg-[#040407]/85 backdrop-blur-xl overflow-hidden select-none pointer-events-auto"
-      style={{ opacity: Math.max(reveal, 0.001) }}
+      onClick={backdrop.onClose}
+      className={`fixed inset-0 z-[250] bg-[#040407]/88 max-lg:backdrop-blur-none backdrop-blur-xl overflow-hidden select-none transition-opacity duration-300 ${
+        isVisible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+      }`}
+      style={{
+        opacity: isVisible ? Math.max(backdrop.reveal, 0.001) : 0,
+        pointerEvents: isVisible ? 'auto' : 'none',
+        visibility: isVisible ? 'visible' : 'hidden',
+      }}
     >
       <canvas
         ref={canvasRef}

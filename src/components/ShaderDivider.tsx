@@ -41,11 +41,9 @@ const FRAGMENT_SHADER = `
 
   uniform float uTime;
   uniform float uProgress;
-  uniform float uHeadX;
-  uniform float uScreenDir; // +1.0 when divider is moving RIGHT, -1.0 when divider is moving LEFT
-  uniform float uFlowPhase; // Integrated phase moving in the exact same direction as the divider
-  uniform vec2 uResolution;
+  uniform float uFlowPhase;
   uniform vec3 uDividerColor;
+  uniform vec2 uResolution;
 
   vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
   vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -73,10 +71,10 @@ const FRAGMENT_SHADER = `
     return 130.0 * dot(m, g);
   }
 
-  float softEmbers(vec2 uv, float aspect, float phase, float densityScale) {
-    // 1. Use world screen uv.x (NOT uv.x - headX so particles never stick!)
-    // 2. SUBTRACT phase (- phase) so positive phase moves particles RIGHT (+X) and negative phase moves particles LEFT (-X)!
-    vec2 metricP = vec2(uv.x * aspect * 0.32 * densityScale - phase * densityScale, (uv.y - 0.5) * densityScale * 0.85);
+  float symmetricEmbers(vec2 uv, float aspect, float phase, float densityScale) {
+    // Mirror-symmetric outward drift from the center (0.5) toward both left (0.0) and right (1.0) edges:
+    float distFromCenter = abs(uv.x - 0.5);
+    vec2 metricP = vec2(distFromCenter * aspect * 0.32 * densityScale - phase * densityScale, (uv.y - 0.5) * densityScale * 0.85);
     metricP.y += sin(metricP.x * 0.9 + uTime * 1.6) * 0.08;
 
     vec2 id = floor(metricP);
@@ -84,7 +82,6 @@ const FRAGMENT_SHADER = `
     float seed = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453);
     if (seed < 0.56) return 0.0;
 
-    // Keep jitter <= 0.18 and radius <= 0.22 so (0.18 + 0.22 = 0.40 < 0.50) — NEVER touches cell walls or clips into rectangular blocks!
     vec2 jitter = (vec2(fract(seed * 17.3), fract(seed * 43.7)) - 0.5) * 0.34;
     vec2 p = local - jitter;
 
@@ -98,33 +95,29 @@ const FRAGMENT_SHADER = `
     vec2 uv = gl_FragCoord.xy / uResolution.xy;
     float aspect = uResolution.x / max(uResolution.y, 1.0);
 
-    float dx = uv.x - uHeadX;
-    // Smoothly shift the hot nose inside the plasma body toward the movement direction:
-    float noseOffset = uScreenDir * 0.065;
-    float dxFromNose = uv.x - (uHeadX + noseOffset);
+    // Activates at 1% scroll (0.005 -> 0.025) and blooms symmetrically from the center outward:
+    float startGate = smoothstep(0.005, 0.025, uProgress);
+    float span = mix(0.25, 0.92, smoothstep(0.01, 0.55, uProgress));
 
-    // Continuous asymmetric compression (compresses nose side, stretches tail side smoothly through 0.0):
-    float sideWarp = 1.0 - clamp(dx * uScreenDir * 2.1, -0.58, 0.58);
-    float gate = smoothstep(0.005, 0.025, uProgress) * smoothstep(1.0, 0.96, uProgress);
+    // 100% SYMMETRIC DISTANCE FROM CENTER (0.0 at center, 1.0 at both left and right edges):
+    float dx = abs(uv.x - 0.5) * 2.0;
 
-    float cometBody = exp(-pow(dx * 4.2 * sideWarp, 2.0)) * gate;
-    float hotNose = exp(-pow(dxFromNose * 10.5, 2.0)) * cometBody;
+    // Identical smooth Gaussian body in the center + long graceful trails fading out at both outer edges:
+    float symBody = exp(-pow(dx / max(span * 0.72, 0.001), 2.0)) * smoothstep(1.0, 0.02, dx) * startGate;
 
-    // Plasma wave moving in the exact same direction (- uFlowPhase):
-    float wave = snoise(vec2(uv.x * 7.0 - uFlowPhase * 2.4, uTime * 1.2)) * 0.028 * cometBody;
+    // Symmetric plasma wave flowing outward toward both edges:
+    float wave = snoise(vec2(dx * 6.5 - uFlowPhase * 2.2, uTime * 1.2)) * 0.026 * symBody;
     float dy = abs(uv.y - 0.5 + wave);
     float verticalBounds = smoothstep(0.48, 0.05, abs(uv.y - 0.5));
 
-    float hotCore = exp(-dy * 14.0) * (cometBody * 0.75 + hotNose * 0.65);
-    float plasmaAura = exp(-dy * 4.2) * cometBody * (0.72 + 0.28 * snoise(vec2(uv.x * 8.0 - uFlowPhase * 3.0, uv.y * 3.5)));
+    float hotCore = exp(-dy * 14.0) * symBody;
+    float plasmaAura = exp(-dy * 4.2) * symBody * (0.72 + 0.28 * snoise(vec2(dx * 8.0 - uFlowPhase * 2.8, uv.y * 3.5)));
+    float seamTrack = exp(-abs(uv.y - 0.5) * 32.0) * symBody * 0.50;
 
-    // Subtle base track that only lights up along the active comet body so it disappears cleanly when the tail exits the screen:
-    float seamTrack = exp(-abs(uv.y - 0.5) * 32.0) * cometBody * 0.45;
-
-    // Soft circular/oval embers moving in the exact same direction as the divider (zero rectangular blocks!):
-    float emberMask = cometBody * verticalBounds * exp(-dy * 3.0);
-    float e1 = softEmbers(uv, aspect, uFlowPhase, 5.5);
-    float e2 = softEmbers(uv + vec2(0.19, 0.11), aspect, uFlowPhase * 1.2, 8.5) * 0.75;
+    // Embers trailing symmetrically on both left and right sides:
+    float emberMask = symBody * verticalBounds * exp(-dy * 3.0);
+    float e1 = symmetricEmbers(uv, aspect, uFlowPhase, 5.5);
+    float e2 = symmetricEmbers(uv + vec2(0.19, 0.11), aspect, uFlowPhase * 1.2, 8.5) * 0.75;
     float embers = (e1 + e2) * emberMask * 2.4;
 
     vec3 deepAura = uDividerColor * 0.72;
@@ -141,7 +134,7 @@ const FRAGMENT_SHADER = `
 `;
 
 export const ShaderDivider: React.FC<ShaderDividerProps> = ({
-  direction = 'ltr',
+  direction: _direction,
   prevSectionId: _prevSectionId,
   nextSectionId: _nextSectionId,
 }) => {
@@ -151,20 +144,16 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isVisibleRef = useRef(false);
+  const animIdRef = useRef(0);
+  const renderFnRef = useRef<((now: number) => void) | null>(null);
 
-  // Slower, capped divider glide progress
+  // Smooth divider progress
   const targetProgressRef = useRef(0);
   const displayProgressRef = useRef(0);
-
-  const directionNum = direction === 'ltr' ? 1.0 : -1.0;
-  const initialHeadX = directionNum > 0 ? -0.12 : 1.12;
-  const prevHeadXRef = useRef(initialHeadX);
-  const targetScreenDirRef = useRef(directionNum > 0 ? 1.0 : -1.0);
-  const currentScreenDirRef = useRef(directionNum > 0 ? 1.0 : -1.0);
   const flowPhaseRef = useRef(0);
   const lastTimeRef = useRef(performance.now());
 
-  // 1. IntersectionObserver with rootMargin: '150px' to pause/resume RAF loop (NEVER unmount canvas!)
+  // 1. IntersectionObserver to completely sleep/resume RAF loop when off-screen
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -172,13 +161,32 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     const observer = new IntersectionObserver(
       ([entry]) => {
         isVisibleRef.current = entry.isIntersecting;
+        if (entry.isIntersecting && !document.hidden && !animIdRef.current && renderFnRef.current) {
+          lastTimeRef.current = performance.now();
+          animIdRef.current = requestAnimationFrame(renderFnRef.current);
+        } else if (!entry.isIntersecting && animIdRef.current) {
+          cancelAnimationFrame(animIdRef.current);
+          animIdRef.current = 0;
+        }
       },
-      { rootMargin: '150px' }
+      { rootMargin: '100px' }
     );
     observer.observe(el);
 
+    const handleVisibility = () => {
+      if (document.hidden && animIdRef.current) {
+        cancelAnimationFrame(animIdRef.current);
+        animIdRef.current = 0;
+      } else if (!document.hidden && isVisibleRef.current && !animIdRef.current && renderFnRef.current) {
+        lastTimeRef.current = performance.now();
+        animIdRef.current = requestAnimationFrame(renderFnRef.current);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     return () => {
       observer.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
 
@@ -210,7 +218,10 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     const gl = (canvas.getContext('webgl', {
       alpha: true,
       antialias: false,
-      premultipliedAlpha: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false,
     }) || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
     if (!gl || gl.isContextLost()) return;
 
@@ -263,8 +274,6 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
 
     const uTimeLoc = gl.getUniformLocation(program, 'uTime');
     const uProgressLoc = gl.getUniformLocation(program, 'uProgress');
-    const uHeadXLoc = gl.getUniformLocation(program, 'uHeadX');
-    const uScreenDirLoc = gl.getUniformLocation(program, 'uScreenDir');
     const uFlowPhaseLoc = gl.getUniformLocation(program, 'uFlowPhase');
     const uResolutionLoc = gl.getUniformLocation(program, 'uResolution');
     const uDividerColorLoc = gl.getUniformLocation(program, 'uDividerColor');
@@ -278,7 +287,6 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.clearColor(0.0, 0.0, 0.0, 0.0);
 
-    let animId = 0;
     lastTimeRef.current = performance.now();
 
     const resize = () => {
@@ -287,7 +295,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       const isMobileGPU =
         typeof window !== 'undefined' &&
         (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
-      const dpr = isMobileGPU ? 0.8 : Math.min(window.devicePixelRatio || 1, 1.25);
+      const dpr = isMobileGPU ? 0.65 : 1.0;
       const displayW = Math.floor(width * dpr);
       const displayH = Math.floor(height * dpr);
 
@@ -302,38 +310,22 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
 
     const render = (now: number) => {
       if (!isVisibleRef.current || document.hidden) {
-        lastTimeRef.current = now;
-        animId = requestAnimationFrame(render);
+        animIdRef.current = 0;
         return;
       }
 
-      animId = requestAnimationFrame(render);
+      animIdRef.current = requestAnimationFrame(render);
       const dt = Math.min((now - lastTimeRef.current) * 0.001, 0.033);
       lastTimeRef.current = now;
 
-      // Closer, faster tracking to scroll timing (less sliding lag):
+      // Symmetric progress lerp
       const diff = targetProgressRef.current - displayProgressRef.current;
       const maxStep = dt * 1.15;
       const step = Math.max(-maxStep, Math.min(maxStep, diff * 9.0 * dt));
       displayProgressRef.current += step;
 
-      // Active until almost completely inside far browser edge (-0.14 to +1.34)
-      const p = displayProgressRef.current;
-      const rawHead = -0.14 + p * 1.48; // -0.14 at p=0, +1.34 at p=1
-      const currentHeadX = directionNum > 0 ? rawHead : (1.0 - rawHead);
-
-      // Derive movement direction directly from how headX is moving on screen (+1 = Moving Right, -1 = Moving Left):
-      const deltaHeadX = currentHeadX - prevHeadXRef.current;
-      if (Math.abs(deltaHeadX) > 0.0002) {
-        targetScreenDirRef.current = deltaHeadX > 0 ? 1.0 : -1.0;
-      }
-      prevHeadXRef.current = currentHeadX;
-
-      // Smoothly lerp screenDir (+1 Right, -1 Left) - smooth ~0.4s morph:
-      currentScreenDirRef.current += (targetScreenDirRef.current - currentScreenDirRef.current) * (1.0 - Math.exp(-4.2 * dt));
-
-      // Integrate particle phase in the EXACT same direction as headX movement:
-      flowPhaseRef.current += dt * currentScreenDirRef.current * 0.85 + deltaHeadX * 0.65;
+      // Integrate outward particle phase
+      flowPhaseRef.current += dt * 0.85;
 
       gl.clearColor(0.0, 0.0, 0.0, 0.0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -343,8 +335,6 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       gl.useProgram(program);
       gl.uniform1f(uTimeLoc, now * 0.001);
       gl.uniform1f(uProgressLoc, displayProgressRef.current);
-      gl.uniform1f(uHeadXLoc, currentHeadX);
-      gl.uniform1f(uScreenDirLoc, currentScreenDirRef.current);
       gl.uniform1f(uFlowPhaseLoc, flowPhaseRef.current);
       gl.uniform2f(uResolutionLoc, canvas.width, canvas.height);
       gl.uniform3f(uDividerColorLoc, dr, dg, db);
@@ -352,10 +342,14 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
 
-    animId = requestAnimationFrame(render);
+    renderFnRef.current = render;
+    if (isVisibleRef.current && !document.hidden) {
+      animIdRef.current = requestAnimationFrame(render);
+    }
 
     return () => {
-      if (animId) cancelAnimationFrame(animId);
+      renderFnRef.current = null;
+      if (animIdRef.current) cancelAnimationFrame(animIdRef.current);
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('webglcontextlost', handleContextLost);
       if (quadBuffer) gl.deleteBuffer(quadBuffer);
@@ -363,7 +357,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       if (vertShader) gl.deleteShader(vertShader);
       if (fragShader) gl.deleteShader(fragShader);
     };
-  }, [directionNum, dividerHex]);
+  }, [dividerHex]);
 
   return (
     <div

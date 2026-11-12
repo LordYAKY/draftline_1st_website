@@ -276,7 +276,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
               {/* Dark Smoked-Glass Gradient Well */}
               <div
                 key={activeSeries.id}
-                className="relative z-10 bg-gradient-to-b from-[#050508]/95 via-[#050508]/82 to-transparent backdrop-blur-md px-5 py-4 pointer-events-none transition-all duration-300 animate-fadeIn rounded-b-xl"
+                className="relative z-10 bg-gradient-to-b from-[#050508]/95 via-[#050508]/82 to-transparent backdrop-blur-md max-lg:backdrop-blur-none px-5 py-4 pointer-events-none transition-all duration-300 animate-fadeIn rounded-b-xl"
               >
                 <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider mb-1 font-outfit">
                   <span style={{ color: activeSeries.color }}>
