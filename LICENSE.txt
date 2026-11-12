@@ -1,0 +1,31 @@
+===================================================================
+WEBSITE TEMPLATE & 3D ENGINE LICENSE AGREEMENT
+Creator / Studio: Yaki Fuyumi (Available on Contra)
+===================================================================
+
+Thank you for purchasing this 3D interactive website template.
+Your purchase grants you a license under one of the two tiers below
+depending on the option selected at checkout:
+
+-------------------------------------------------------------------
+1. STANDARD LICENSE (Single Project / Single Client Use)
+-------------------------------------------------------------------
+- You may use this template to create ONE (1) live website for either
+  yourself (your own studio/brand) OR one (1) single client.
+- You may freely customize all colors, text, images, 3D models, and
+  videos using the included Visual Setup tool or source files.
+- You may NOT resell, redistribute, share, or sub-license the source
+  code or template folder as a template or stock item on any marketplace.
+
+-------------------------------------------------------------------
+2. EXTENDED COMMERCIAL LICENSE (Unlimited Client Projects / Agency)
+-------------------------------------------------------------------
+- You may use this template engine to build and deploy multiple
+  websites for unlimited commercial clients.
+- You may charge your clients for customization, setup, and hosting.
+- You may NOT resell or redistribute the raw template package itself
+  as a competing template product on marketplaces.
+
+For custom 3D WebGL commissions, bespoke shaders, or support:
+Contact Yaki Fuyumi on Contra.
+===================================================================

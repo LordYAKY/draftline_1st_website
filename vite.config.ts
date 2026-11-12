@@ -65,48 +65,7 @@ function validateAndSanitizeSiteData(data: any): any {
 }
 
 // -----------------------------------------------------------------------------
-// 2. Rolling 5-Backup System (public/backups/backup-${timestamp}.json)
-// -----------------------------------------------------------------------------
-function saveRollingBackup(publicDir: string, siteDataPath: string): string | null {
-  if (!fs.existsSync(siteDataPath)) return null;
-
-  const backupDir = path.resolve(publicDir, 'backups');
-  if (!fs.existsSync(backupDir)) {
-    fs.mkdirSync(backupDir, { recursive: true });
-  }
-
-  const timestamp = Date.now();
-  const backupFileName = `backup-${timestamp}.json`;
-  const backupFilePath = path.resolve(backupDir, backupFileName);
-  fs.copyFileSync(siteDataPath, backupFilePath);
-
-  // Keep strictly the 5 most recent backups, prune any older files
-  try {
-    const files = fs
-      .readdirSync(backupDir)
-      .filter((f) => f.startsWith('backup-') && f.endsWith('.json'))
-      .map((f) => {
-        const fullPath = path.resolve(backupDir, f);
-        const stat = fs.statSync(fullPath);
-        return { name: f, fullPath, mtime: stat.mtimeMs };
-      })
-      .sort((a, b) => b.mtime - a.mtime);
-
-    if (files.length > 5) {
-      for (let i = 5; i < files.length; i++) {
-        fs.unlinkSync(files[i].fullPath);
-        console.log(`[Backup Guard] Pruned excess backup: ${files[i].name}`);
-      }
-    }
-  } catch (err) {
-    console.warn('[Backup Guard] Warning pruning backups:', err);
-  }
-
-  return backupFileName;
-}
-
-// -----------------------------------------------------------------------------
-// 3. Atomic Safe-Write (tmp file -> json parse verify -> rename)
+// 2. Atomic Safe-Write (tmp file -> json parse verify -> rename)
 // -----------------------------------------------------------------------------
 function atomicWriteJson(targetPath: string, data: any): void {
   const tmpPath = `${targetPath}.tmp`;
@@ -271,74 +230,7 @@ export default defineConfig(() => {
               return;
             }
 
-            // 2. GET /api/list-backups
-            if (req.method === 'GET' && req.url.startsWith('/api/list-backups')) {
-              try {
-                const backupDir = path.resolve(publicDir, 'backups');
-                if (!fs.existsSync(backupDir)) {
-                  res.writeHead(200);
-                  res.end(JSON.stringify({ backups: [] }));
-                  return;
-                }
-                const backups = fs
-                  .readdirSync(backupDir)
-                  .filter((f) => f.startsWith('backup-') && f.endsWith('.json'))
-                  .map((f) => {
-                    const fullPath = path.resolve(backupDir, f);
-                    const stat = fs.statSync(fullPath);
-                    const tsMatch = f.match(/backup-(\d+)\.json/);
-                    const timestamp = tsMatch ? parseInt(tsMatch[1], 10) : stat.mtimeMs;
-                    return {
-                      filename: f,
-                      timestamp,
-                      dateStr: new Date(timestamp).toLocaleString(),
-                    };
-                  })
-                  .sort((a, b) => b.timestamp - a.timestamp)
-                  .slice(0, 5);
-
-                res.writeHead(200);
-                res.end(JSON.stringify({ backups }));
-              } catch (err: any) {
-                res.writeHead(500);
-                res.end(JSON.stringify({ error: err?.message || 'Failed to list backups' }));
-              }
-              return;
-            }
-
-            // 3. POST /api/restore-backup
-            if (req.method === 'POST' && req.url === '/api/restore-backup') {
-              try {
-                const bodyStr = await getBody();
-                const { filename } = JSON.parse(bodyStr);
-                const safeName = path.basename(filename);
-                const backupFile = path.resolve(publicDir, 'backups', safeName);
-
-                if (!fs.existsSync(backupFile)) {
-                  res.writeHead(404);
-                  res.end(JSON.stringify({ success: false, error: 'Backup file not found' }));
-                  return;
-                }
-
-                const content = fs.readFileSync(backupFile, 'utf8');
-                const parsed = JSON.parse(content);
-                const targetPath = path.resolve(publicDir, 'site-data.json');
-
-                // Create a safety backup of current state before restoring
-                saveRollingBackup(publicDir, targetPath);
-                atomicWriteJson(targetPath, parsed);
-
-                console.log(`[Backup Guard] Restored ${safeName} to site-data.json`);
-                res.writeHead(200);
-                res.end(JSON.stringify({ success: true, data: parsed }));
-              } catch (err: any) {
-                res.writeHead(500);
-                res.end(JSON.stringify({ success: false, error: err?.message || 'Failed to restore backup' }));
-              }
-              return;
-            }
-
-            // 4. POST /api/save-site-data (Schema guarded + Atomic write + Rolling backup + Auto trash flush)
+            // 2. POST /api/save-site-data (Dual public/ and dist/ sync at the exact same millisecond!)
             if (req.method === 'POST' && req.url === '/api/save-site-data') {
               try {
                 const bodyStr = await getBody();
@@ -346,28 +238,42 @@ export default defineConfig(() => {
 
                 // 1. Schema Guard: Validate & sanitize
                 const validatedData = validateAndSanitizeSiteData(rawData);
-                const targetPath = path.resolve(publicDir, 'site-data.json');
+                const formattedJson = JSON.stringify(validatedData, null, 2);
 
-                // 2. Rolling 5-Backup: Back up current file before overwriting
-                const backupName = saveRollingBackup(publicDir, targetPath);
+                const publicFile = path.resolve(__dirname, 'public', 'site-data.json');
+                const distDir = path.resolve(__dirname, 'dist');
+                const distFile = path.resolve(distDir, 'site-data.json');
 
-                // 3. Atomic Safe-Write: Write to tmp and atomic rename
-                atomicWriteJson(targetPath, validatedData);
+                fs.writeFileSync(publicFile, formattedJson, 'utf-8');
 
-                // 4. Trash Image Flushing: Delete orphaned unreferenced images
+                if (!fs.existsSync(distDir)) {
+                  fs.mkdirSync(distDir, { recursive: true });
+                }
+                fs.writeFileSync(distFile, formattedJson, 'utf-8');
+
+                // Clean orphaned unreferenced images from public/
                 const activeUrls = extractActiveImageUrls(validatedData);
                 const flushResult = flushOrphanImages(publicDir, activeUrls);
 
+                // Sync all 4 media folders from public/ into dist/ so dist/ is always ready to upload to any web host:
+                for (const folder of ['panels', 'wheel', 'nowstreaming', 'about']) {
+                  const pubFolder = path.resolve(__dirname, 'public', folder);
+                  const dstFolder = path.resolve(distDir, folder);
+                  if (fs.existsSync(pubFolder)) {
+                    if (fs.existsSync(dstFolder)) fs.rmSync(dstFolder, { recursive: true, force: true });
+                    fs.cpSync(pubFolder, dstFolder, { recursive: true, force: true });
+                  }
+                }
+
                 console.log(
-                  `[Admin API] Saved site-data.json atomically (Backup: ${backupName || 'none'}, Flushed ${flushResult.deletedCount} orphaned files)`
+                  `[Admin API] Saved site-data.json synchronously to public/ and dist/ (Flushed ${flushResult.deletedCount} orphaned files)`
                 );
 
                 res.writeHead(200);
                 res.end(
                   JSON.stringify({
                     success: true,
-                    message: `Saved to disk safely! (${flushResult.deletedCount} unused trash files cleaned, backup created)`,
-                    backup: backupName,
+                    message: 'Saved',
                     flushedCount: flushResult.deletedCount,
                   })
                 );
@@ -379,7 +285,7 @@ export default defineConfig(() => {
               return;
             }
 
-            // 5. POST /api/flush-trash (Dedicated button to clean orphaned files anytime)
+            // 3. POST /api/flush-trash (Clean orphaned files)
             if (req.method === 'POST' && req.url === '/api/flush-trash') {
               try {
                 const bodyStr = await getBody();
@@ -387,7 +293,6 @@ export default defineConfig(() => {
 
                 let urls: string[] = Array.isArray(activeImages) ? activeImages : [];
                 if (urls.length === 0) {
-                  // Fall back to reading site-data.json from disk
                   const siteDataPath = path.resolve(publicDir, 'site-data.json');
                   if (fs.existsSync(siteDataPath)) {
                     const data = JSON.parse(fs.readFileSync(siteDataPath, 'utf8'));
@@ -396,6 +301,15 @@ export default defineConfig(() => {
                 }
 
                 const result = flushOrphanImages(publicDir, urls);
+                const distDir = path.resolve(__dirname, 'dist');
+                if (fs.existsSync(distDir)) {
+                  for (const rel of result.deletedFiles) {
+                    const dPath = path.resolve(distDir, rel.replace(/^\//, ''));
+                    if (fs.existsSync(dPath)) {
+                      try { fs.unlinkSync(dPath); } catch (e) {}
+                    }
+                  }
+                }
                 res.writeHead(200);
                 res.end(
                   JSON.stringify({
@@ -411,7 +325,7 @@ export default defineConfig(() => {
               return;
             }
 
-            // 6. POST /api/upload-image (Uploads image directly to public/<folder>/)
+            // 4. POST /api/upload-image (Uploads image directly to public/<folder>/ and dist/<folder>/)
             if (req.method === 'POST' && req.url === '/api/upload-image') {
               try {
                 const bodyStr = await getBody();
@@ -435,8 +349,16 @@ export default defineConfig(() => {
                 const buffer = Buffer.from(rawBase64, 'base64');
                 fs.writeFileSync(targetFile, buffer);
 
+                // Mirror file to dist/<folder>/
+                const distDir = path.resolve(__dirname, 'dist');
+                if (fs.existsSync(distDir)) {
+                  const distFolder = path.resolve(distDir, folder);
+                  if (!fs.existsSync(distFolder)) fs.mkdirSync(distFolder, { recursive: true });
+                  fs.writeFileSync(path.resolve(distFolder, safeName), buffer);
+                }
+
                 const webUrl = `/${folder}/${encodeURIComponent(safeName)}`;
-                console.log(`[Admin API] Uploaded ${webUrl} (${buffer.length} bytes)`);
+                console.log(`[Admin API] Uploaded ${webUrl} (${buffer.length} bytes) to public/ and dist/`);
 
                 res.writeHead(200);
                 res.end(JSON.stringify({ success: true, url: webUrl, filename: safeName }));
@@ -448,7 +370,7 @@ export default defineConfig(() => {
               return;
             }
 
-            // 7. POST /api/delete-image
+            // 5. POST /api/delete-image
             if (req.method === 'POST' && req.url === '/api/delete-image') {
               try {
                 const bodyStr = await getBody();
@@ -466,6 +388,14 @@ export default defineConfig(() => {
                 if (fs.existsSync(targetFile)) {
                   fs.unlinkSync(targetFile);
                   console.log(`[Admin API] Deleted image: ${targetFile}`);
+                }
+
+                // Mirror delete in dist/<folder>/
+                const distDir = path.resolve(__dirname, 'dist');
+                const distFile = path.resolve(distDir, folder, safeName);
+                if (fs.existsSync(distFile)) {
+                  fs.unlinkSync(distFile);
+                  console.log(`[Admin API] Deleted dist image: ${distFile}`);
                 }
 
                 res.writeHead(200);

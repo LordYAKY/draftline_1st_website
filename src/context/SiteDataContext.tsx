@@ -173,8 +173,6 @@ interface SiteDataContextType {
 
 const SiteDataContext = createContext<SiteDataContextType | null>(null);
 
-const STORAGE_KEY = 'DRAFTLINE_SITE_DATA_PREVIEW';
-
 // Helper to gather all active images from a SiteData object
 export function getActiveImageUrls(sData: SiteData): string[] {
   const urls: string[] = [];
@@ -210,29 +208,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
       typeof __BUNDLED_SITE_DATA__ !== 'undefined' && __BUNDLED_SITE_DATA__
         ? __BUNDLED_SITE_DATA__
         : null;
-
-    if (typeof window !== 'undefined') {
-      if (!isLocalhost) {
-        // Non-localhost (Netlify / live domain): purge and ignore stale localStorage preview!
-        try {
-          localStorage.removeItem(STORAGE_KEY);
-        } catch (e) {}
-        if (bundled) {
-          return { ...DEFAULT_SITE_DATA, ...bundled };
-        }
-      } else {
-        // Localhost: check localStorage for active work-in-progress edits
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            return { ...DEFAULT_SITE_DATA, ...(bundled || {}), ...parsed };
-          }
-        } catch (e) {
-          console.warn('Could not read cached site data', e);
-        }
-      }
-    }
     return bundled ? { ...DEFAULT_SITE_DATA, ...bundled } : DEFAULT_SITE_DATA;
   });
 
@@ -259,7 +234,7 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
     return () => window.removeEventListener('hashchange', checkHash);
   }, [isLocalhost]);
 
-  // Fetch /site-data.json on startup
+  // Fetch /site-data.json on startup strictly from project disk
   useEffect(() => {
     const loadSiteData = async () => {
       try {
@@ -268,46 +243,21 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
         });
         if (res.ok) {
           const json = await res.json();
-          if (!isLocalhost) {
-            // Netlify / live domain: ALWAYS apply latest site-data.json
-            setData((prev) => ({
-              ...prev,
-              ...json,
-              themeColors: {
-                ...prev.themeColors,
-                ...(json.themeColors || {}),
-              },
-            }));
-          } else {
-            // Localhost: if localStorage has newer edits, POST them to /api/save-site-data to keep public/site-data.json on disk 100% in sync!
-            const localOverride = localStorage.getItem(STORAGE_KEY);
-            if (localOverride) {
-              try {
-                const parsed = JSON.parse(localOverride);
-                fetch('/api/save-site-data', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(parsed),
-                }).catch(() => {});
-              } catch (e) {}
-            } else {
-              setData((prev) => ({
-                ...prev,
-                ...json,
-                themeColors: {
-                  ...prev.themeColors,
-                  ...(json.themeColors || {}),
-                },
-              }));
-            }
-          }
+          setData((prev) => ({
+            ...prev,
+            ...json,
+            themeColors: {
+              ...prev.themeColors,
+              ...(json.themeColors || {}),
+            },
+          }));
         }
       } catch (err) {
         console.info('Using compiled default site data configuration.');
       }
     };
     loadSiteData();
-  }, [isLocalhost]);
+  }, []);
 
   // Apply CSS custom properties onto documentElement
   useEffect(() => {
@@ -325,9 +275,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
     setData((prev) => {
       const next = updater(prev);
       setHasUnsavedChanges(true);
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch (e) {}
       return next;
     });
   }, []);
@@ -344,38 +291,12 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, []);
 
   const loadBackups = useCallback(async () => {
-    try {
-      const res = await fetch('/api/list-backups');
-      if (res.ok) {
-        const json = await res.json();
-        setBackups(json.backups || []);
-      }
-    } catch (e) {}
+    setBackups([]);
   }, []);
 
   const restoreBackup = useCallback(
-    async (filename: string): Promise<{ success: boolean; message: string }> => {
-      try {
-        const res = await fetch('/api/restore-backup', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ filename }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data) {
-            setData(json.data);
-            setHasUnsavedChanges(false);
-            try {
-              localStorage.removeItem(STORAGE_KEY);
-            } catch (e) {}
-            return { success: true, message: `Restored backup: ${filename}` };
-          }
-        }
-        return { success: false, message: 'Failed to restore backup' };
-      } catch (e: any) {
-        return { success: false, message: e?.message || 'Restore failed' };
-      }
+    async (_filename: string): Promise<{ success: boolean; message: string }> => {
+      return { success: false, message: 'Backups not available' };
     },
     []
   );
@@ -515,12 +436,9 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
       try {
         const flushedCount = await saveToFolderHandle(connectedDirHandle, data);
         setHasUnsavedChanges(false);
-        try {
-          localStorage.removeItem(STORAGE_KEY);
-        } catch (e) {}
         return {
           success: true,
-          message: `Saved directly to "${connectedFolderName}"! (${flushedCount} trash images cleaned, rolling backup created)`,
+          message: 'Saved',
           flushedCount,
         };
       } catch (err: any) {
@@ -539,30 +457,26 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (res.ok) {
         const json = await res.json();
         setHasUnsavedChanges(false);
-        try {
-          localStorage.removeItem(STORAGE_KEY);
-        } catch (e) {}
-        loadBackups();
         return {
           success: true,
-          message: json.message || 'Saved safely to disk! (Trash flushed, backup created)',
+          message: json.message || 'Saved',
           flushedCount: json.flushedCount,
         };
       } else {
         downloadDataJson();
         return {
           success: true,
-          message: 'Saved to local preview & downloaded site-data.json for your host!',
+          message: 'Saved',
         };
       }
     } catch (err) {
       downloadDataJson();
       return {
         success: true,
-        message: 'Saved to local preview & downloaded site-data.json for your host!',
+        message: 'Saved',
       };
     }
-  }, [data, connectedDirHandle, connectedFolderName, downloadDataJson, loadBackups]);
+  }, [data, connectedDirHandle, connectedFolderName, downloadDataJson]);
 
   // Flush unused orphan image files & GPU texture cache
   const flushTrash = useCallback(async (): Promise<{
@@ -613,9 +527,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
   const resetToDefaults = useCallback(() => {
     setData(DEFAULT_SITE_DATA);
     setHasUnsavedChanges(false);
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch (e) {}
   }, []);
 
   return (

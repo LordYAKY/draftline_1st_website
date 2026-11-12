@@ -1,74 +1,100 @@
 ===================================================================
-HOW TO EDIT & UPDATE YOUR WEBSITE (NO CODING NEEDED)
+WELCOME & THANK YOU FOR YOUR PURCHASE!
 ===================================================================
 
-Your website is divided into two simple parts:
-1. THE 3D ENGINE: Runs the 3D character, camera, and visual effects automatically. You never need to touch the code files.
-2. YOUR CONTENT & PICTURES: Controlled through a visual Setup Screen on your computer and 4 simple image folders.
+Thank you so much for grabbing this 3D website! Everything is set up
+so you can customize your colors, text, pictures, and videos visually
+on your computer without needing any coding knowledge.
+
+Below is the simple step-by-step guide, in exact order, from editing
+your site on your PC to putting it live on your domain and updating
+it in the future.
 
 
 -------------------------------------------------------------------
-STEP 1: HOW TO OPEN THE VISUAL SETUP SCREEN ON YOUR PC
+1. BEFORE YOU START (1-TIME CHECK ON A NEW PC)
 -------------------------------------------------------------------
-1. Open your website folder on your Windows PC.
-2. Double-click the file named:  OPEN-STUDIO-SETUP.bat
-3. Your web browser will open automatically to the Setup Screen (http://localhost:5173/#setup).
-   (Keep the small black command window open in the background while you are editing).
-
-
--------------------------------------------------------------------
-STEP 2: WHAT YOU CAN CHANGE IN THE VISUAL SETUP SCREEN
--------------------------------------------------------------------
-Inside the Setup Screen, you have 5 simple tabs on the left:
-
-- COLORS & BRAND:
-  Change the studio name, loading message, and the 4 main colors of the website (Buttons/Lasers, Highlights, Background, and Wall Tint). You can also turn the top-bar promo link on or off.
-
-- PAGE TEXT:
-  Change any headline, subtitle, or paragraph across all 4 sections of the site, the About Us popup, and the Contact form dropdown options.
-
-- WHEEL PICTURES (Section 2 - Rotating 3D Gallery):
-  Add, remove, or reorder pictures on the 3D Wheel, and type the title and short description that appear when someone clicks a picture.
-  * Note: The 3D Wheel automatically adjusts to however many pictures you add (from 8 up to 60+ pictures).
-
-- STREAMING WORKS (Section 3 - Featured Series/Projects):
-  Edit your featured projects, add new projects, change each project's glow color, swap its preview picture, and paste your YouTube trailer link.
-
-- BACKGROUND PANELS (Moving Manga/Art Wall):
-  Add, remove, or reorder the artwork panels on the moving background wall.
-  * Tip: To avoid seeing the same panel repeat, place 15 to 35+ different pictures here. The wall automatically expands its grid to fit all of your pictures.
-
-When you finish making changes, click the red "SAVE TO PROJECT FOLDER" button in the top-right corner.
-* Automatic Cleanup & Backups: Every time you click Save, the system automatically deletes old unused pictures so your folder stays small, and saves a backup in case you ever want to click "Restore Backup" to undo a change.
+To run the Visual Setup tool on your computer, make sure you have
+Node.js installed (it is free and takes 1 minute):
+- Download and install the "LTS" version from: https://nodejs.org
+(Once installed on your PC, you never need to install it again).
 
 
 -------------------------------------------------------------------
-STEP 3: HOW TO ADD MULTIPLE PICTURES FAST USING THE FOLDERS
+2. HOW TO EDIT YOUR SITE BEFORE LAUNCHING
 -------------------------------------------------------------------
-If you want to drop in 20 or 30 new pictures all at once, you can also place your .jpg or .png files directly into the 4 folders inside the "public" folder:
+Do your main customization on your PC first before uploading to your
+web host:
 
-- public/panels/        -> Pictures for the moving Background Wall
-- public/wheel/         -> Pictures for the rotating 3D Wheel
-- public/nowstreaming/  -> Preview pictures for your Featured Projects
-- public/about/         -> Top banner picture for the About Us popup
+1. Open this website folder on your PC.
+2. Double-click:  OPEN-STUDIO-SETUP.bat
+   - Note: The very first time you open it on a new PC, wait about
+     30-60 seconds while it prepares the engine files automatically.
+   - Your browser will open straight to the Visual Setup screen!
+   - (Keep the small black command window open in the background while
+     you edit; you can close it when you are finished).
 
-* Tip for Fast Loading on Slow Wi-Fi:
-  Use .jpg or .png images that are compressed (around 50KB to 200KB each). Portrait, landscape, and square pictures are all supported—the website automatically crops and fits them without stretching.
+3. Use the 5 tabs on the left to customize your site:
+   - Colors & Brand: Change your site colors, studio name, and tab title.
+   - Page Text: Edit the headlines and descriptions for each section.
+   - Wheel Pictures: Upload or remove pictures on the 3D rotating wheel,
+     and edit the title/note shown when a picture is clicked.
+   - Streaming Works: Edit your featured projects, upload preview images,
+     and paste your YouTube trailer links.
+   - Background Panels: Upload the artwork panels for the moving background
+     wall (15 to 35+ pictures is recommended so panels rarely repeat).
+
+   * Shortcut for Adding Many Pictures at Once:
+     You can also copy-paste compressed .jpg or .png images directly into
+     the 4 folders inside the "public" folder:
+     - public/panels/        (Moving background wall)
+     - public/wheel/         (Rotating 3D wheel)
+     - public/nowstreaming/  (Featured project previews)
+     - public/about/         (About Us popup banner)
+
+4. Click the red "SAVE CHANGES" button in the top-right corner!
+   - You will see "Saved" appear at the top.
+   - Every time you click "SAVE CHANGES", the system automatically
+     updates both your working folder ("public") AND your finished
+     website folder ("dist") at the same time!
+   - Click "Back to Live Website" in the top-left corner to preview
+     your customized 3D website in your browser.
 
 
 -------------------------------------------------------------------
-STEP 4: HOW TO UPDATE YOUR LIVE WEBSITE ON YOUR WEB HOST
+3. HOW TO LAUNCH YOUR WEBSITE ON A WEB HOST (CUSTOM DOMAIN)
 -------------------------------------------------------------------
-Once your website is already live on your domain (Hostinger, GoDaddy, cPanel, or Netlify), you DO NOT need to re-upload the entire website when you make an edit:
+Inside this project folder, you will see a folder named:  dist
+The "dist" folder contains your complete, finished HTML website.
 
-- IF YOU ONLY CHANGED TEXT, COLORS, OR YOUTUBE LINKS:
-  After clicking Save in the Setup Screen, upload ONLY the single file:
-  public/site-data.json
-  to your web host's main folder (replacing the old site-data.json). Your live website will update immediately.
+- FOR NORMAL WEB HOSTS (Hostinger, GoDaddy, Namecheap, Bluehost, cPanel):
+  1. Log into your web host and open the File Manager (public_html folder).
+  2. Open the "dist" folder on your PC and drag-and-drop everything
+     inside "dist" into your host's public_html folder.
+  3. Your 3D website is now live on your domain!
 
-- IF YOU ALSO ADDED NEW PICTURES:
-  Upload the updated "site-data.json" file AND upload the new .jpg/.png files into the matching folder (panels, wheel, nowstreaming, or about) on your web host.
+- FOR FREE CLOUD HOSTING (Netlify or Vercel):
+  1. Go to https://app.netlify.com/drop (free account).
+  2. Drag and drop the "dist" folder onto the page.
+  3. Click "Domain Management" -> "Add Custom Domain" to link your .com!
 
-- IF YOUR SITE IS CONNECTED TO GITHUB & NETLIFY:
-  Simply push/commit the updated folder to GitHub, and Netlify will update your live website automatically in 45 seconds.
+
+-------------------------------------------------------------------
+4. HOW TO UPDATE YOUR SITE AFTER IT IS ALREADY LIVE
+-------------------------------------------------------------------
+Once your website is already live on your domain, you DO NOT need to
+re-upload the entire website when you want to make changes later:
+
+1. Double-click OPEN-STUDIO-SETUP.bat on your PC, make your changes,
+   and click "SAVE CHANGES".
+2. Upload ONLY the changed files from your "dist" folder to your host:
+   - If you only changed text, colors, or YouTube links:
+     Upload ONLY the single file "dist/site-data.json" to your web host
+     (replacing the old site-data.json on your host).
+   - If you also added new pictures:
+     Upload "dist/site-data.json" AND upload the new picture files into
+     the matching folder (panels, wheel, nowstreaming, or about) on
+     your web host.
+
+Your live website will update immediately!
 ===================================================================

@@ -1,50 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useSiteData, ThemeColors, SiteData, BackupItem } from '../context/SiteDataContext';
+import { useSiteData, ThemeColors, SiteData } from '../context/SiteDataContext';
 import { WheelItemConfig, SeriesConfig } from '../config/siteConfig';
 import { evictTextureFromCache } from '../utils/assetCache';
-
-const COLOR_PRESETS: { name: string; colors: ThemeColors }[] = [
-  {
-    name: 'Crimson & Gold (Default)',
-    colors: {
-      primaryAccent: '#E61E32',
-      secondaryAccent: '#FFB800',
-      backgroundDark: '#050508',
-      wallTint: '#8A0814',
-      dividerColor: '#E61E32',
-    },
-  },
-  {
-    name: 'Cyber Blue & Silver',
-    colors: {
-      primaryAccent: '#00C8FF',
-      secondaryAccent: '#E2E8F0',
-      backgroundDark: '#040711',
-      wallTint: '#0B2942',
-      dividerColor: '#00C8FF',
-    },
-  },
-  {
-    name: 'Emerald & Jade',
-    colors: {
-      primaryAccent: '#00F59B',
-      secondaryAccent: '#A7F3D0',
-      backgroundDark: '#040d08',
-      wallTint: '#0a331c',
-      dividerColor: '#00F59B',
-    },
-  },
-  {
-    name: 'Royal Violet & Rose',
-    colors: {
-      primaryAccent: '#A855F7',
-      secondaryAccent: '#FB7185',
-      backgroundDark: '#08050e',
-      wallTint: '#2b0e45',
-      dividerColor: '#A855F7',
-    },
-  },
-];
 
 async function uploadImageFile(
   file: File,
@@ -96,10 +53,6 @@ export const SetupAdmin: React.FC = () => {
     saveToDisk,
     resetToDefaults,
     hasUnsavedChanges,
-    flushTrash,
-    backups,
-    loadBackups,
-    restoreBackup,
   } = useSiteData();
 
   if (!isLocalhost || !isSetupOpen) return null;
@@ -107,8 +60,6 @@ export const SetupAdmin: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'brand' | 'sections' | 'wheel' | 'streaming' | 'panels'>('brand');
   const [saveStatus, setSaveStatus] = useState<{ message: string; isError?: boolean } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [isFlushing, setIsFlushing] = useState(false);
-  const [isBackupMenuOpen, setIsBackupMenuOpen] = useState(false);
 
   const [availableImages, setAvailableImages] = useState<{
     panels: string[];
@@ -135,8 +86,7 @@ export const SetupAdmin: React.FC = () => {
   useEffect(() => {
     if (!isSetupOpen) return;
     refreshAvailableImages();
-    loadBackups();
-  }, [isSetupOpen, loadBackups]);
+  }, [isSetupOpen]);
 
   if (!isSetupOpen) return null;
 
@@ -144,31 +94,10 @@ export const SetupAdmin: React.FC = () => {
     setIsSaving(true);
     setSaveStatus(null);
     const res = await saveToDisk();
-    setSaveStatus({ message: res.message, isError: !res.success });
+    setSaveStatus({ message: res.success ? 'Saved' : (res.message || 'Error saving'), isError: !res.success });
     setIsSaving(false);
     refreshAvailableImages();
-    loadBackups();
-    setTimeout(() => setSaveStatus(null), 5000);
-  };
-
-  const handleFlushTrash = async () => {
-    setIsFlushing(true);
-    const res = await flushTrash();
-    setSaveStatus({ message: res.message, isError: !res.success });
-    setIsFlushing(false);
-    refreshAvailableImages();
-    setTimeout(() => setSaveStatus(null), 5000);
-  };
-
-  const handleRestore = async (backup: BackupItem) => {
-    setIsBackupMenuOpen(false);
-    if (!window.confirm(`Restore site to backup from ${backup.dateStr}? Uncommitted edits will be replaced.`)) {
-      return;
-    }
-    const res = await restoreBackup(backup.filename);
-    setSaveStatus({ message: res.message, isError: !res.success });
-    refreshAvailableImages();
-    setTimeout(() => setSaveStatus(null), 5000);
+    setTimeout(() => setSaveStatus(null), 4000);
   };
 
   return (
@@ -221,61 +150,6 @@ export const SetupAdmin: React.FC = () => {
               Previewing Live
             </span>
           )}
-
-          {/* Flush Unused Files Button (Zero icons) */}
-          <button
-            onClick={handleFlushTrash}
-            disabled={isFlushing}
-            className="px-3 py-1.5 rounded bg-white/5 hover:bg-amber-500/10 border border-white/10 hover:border-amber-500/30 text-xs font-bold uppercase tracking-wider text-white/75 hover:text-amber-300 transition-colors"
-            title="Clean all orphaned image files from public folders and evict from GPU cache"
-          >
-            {isFlushing ? 'Cleaning...' : 'Flush Unused Files'}
-          </button>
-
-          {/* Rolling 5-Backup Restore Dropdown (Zero icons) */}
-          <div className="relative">
-            <button
-              onClick={() => {
-                setIsBackupMenuOpen((prev) => !prev);
-                loadBackups();
-              }}
-              className="px-3 py-1.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold uppercase tracking-wider text-white/75 hover:text-white transition-colors"
-              title="Restore one of the last 5 saved states"
-            >
-              Backups ({backups.length})
-            </button>
-
-            {isBackupMenuOpen && (
-              <div className="absolute right-0 top-full mt-2 w-72 rounded-xl bg-[#0e0e16] border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.95)] p-2 z-50 animate-fadeIn">
-                <div className="px-2 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white/60 border-b border-white/10 mb-1">
-                  Rolling 5-Backup History
-                </div>
-                {backups.length === 0 ? (
-                  <div className="px-2 py-3 text-xs text-white/40 text-center">
-                    No backups yet. Backups are saved automatically on every save.
-                  </div>
-                ) : (
-                  <div className="space-y-1">
-                    {backups.map((b) => (
-                      <button
-                        key={b.filename}
-                        onClick={() => handleRestore(b)}
-                        className="w-full text-left p-2 rounded hover:bg-white/10 flex items-center justify-between text-xs transition-colors group"
-                      >
-                        <div className="truncate">
-                          <div className="text-white font-medium truncate">{b.dateStr}</div>
-                          <div className="text-[10px] text-white/40 font-mono">{b.filename}</div>
-                        </div>
-                        <span className="text-[10px] uppercase font-bold text-[#FFB800] opacity-0 group-hover:opacity-100 transition-opacity">
-                          Restore
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
 
           {/* Save to Project Folder (Zero icons) */}
           <button
@@ -445,47 +319,13 @@ const TabColorsAndBrand: React.FC<{
           Color Theme & Brand Identity
         </h2>
         <p className="text-xs text-white/60 mt-1 font-sans">
-          Pick your brand colors or apply a preset. Changes immediately re-color the site and 3D shaders.
+          Pick your brand colors. Changes immediately re-color the site and 3D shaders.
         </p>
       </div>
 
-      {/* ONE CLICK COLOR PRESETS (Zero Dots, Zero Emojis) */}
-      <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5">
-        <label className="block text-xs font-bold uppercase tracking-wider text-white/80 mb-3">
-          One-Click Color Presets
-        </label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {COLOR_PRESETS.map((preset) => {
-            const isSelected =
-              preset.colors.primaryAccent === colors.primaryAccent &&
-              preset.colors.secondaryAccent === colors.secondaryAccent;
-            return (
-              <button
-                key={preset.name}
-                onClick={() => {
-                  updateData((prev) => ({
-                    ...prev,
-                    themeColors: preset.colors,
-                  }));
-                }}
-                className={`p-3.5 rounded border text-left flex items-center justify-between transition-all ${
-                  isSelected
-                    ? 'border-[#E61E32] bg-[#E61E32]/10 ring-1 ring-[#E61E32]'
-                    : 'border-white/10 bg-white/5 hover:bg-white/10'
-                }`}
-              >
-                <div className="text-xs font-bold uppercase tracking-wider text-white">
-                  {preset.name}
-                </div>
-                {isSelected && (
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#E61E32]">
-                    Active
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+      {/* QUICK GUIDE HINT BOX */}
+      <div className="bg-white/[0.03] border border-white/10 rounded-xl p-5 mb-6 text-xs text-white/75 leading-relaxed">
+        Change your website's main colors, studio name, and browser tab title here. Primary Accent controls buttons and the section beam. Secondary Accent controls the brush subtitles. Manga Wall Tint controls the color filter over the moving background wall.
       </div>
 
       {/* INDIVIDUAL COLOR PICKERS (No duplicate floating #hex labels) */}
@@ -831,6 +671,11 @@ const TabPageSections: React.FC<{
         <p className="text-xs text-white/60 mt-1 font-sans">
           Customize headlines, descriptions, button labels, and contact fields.
         </p>
+      </div>
+
+      {/* QUICK GUIDE HINT BOX */}
+      <div className="bg-white/[0.03] border border-white/10 rounded-xl p-5 mb-6 text-xs text-white/75 leading-relaxed">
+        Edit the main headlines and short descriptions for each section of your page, your About popup story and location line, and the project types listed in your Contact form.
       </div>
 
       {/* SECTION 1: HERO */}
@@ -1362,6 +1207,11 @@ const TabWheelSlots: React.FC<{
         </div>
       </div>
 
+      {/* QUICK GUIDE HINT BOX */}
+      <div className="bg-white/[0.03] border border-white/10 rounded-xl p-5 mb-6 text-xs text-white/75 leading-relaxed">
+        These pictures appear on the rotating 3D Wheel in Section 2. You can upload new pictures, remove slots, or edit the title and short note shown when a visitor clicks a picture. The wheel automatically adjusts to fit however many pictures you have.
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {wheelItems.map((item, idx) => (
           <WheelSlotCard
@@ -1600,6 +1450,11 @@ const TabStreamingSeries: React.FC<{
         >
           + Add New Series
         </button>
+      </div>
+
+      {/* QUICK GUIDE HINT BOX */}
+      <div className="bg-white/[0.03] border border-white/10 rounded-xl p-5 mb-6 text-xs text-white/75 leading-relaxed">
+        These are your featured projects in Section 3. Hovering a title previews its image and summary on the left; clicking it opens the video player. You can paste a YouTube link or video path for each project.
       </div>
 
       <div className="space-y-4">
@@ -1927,6 +1782,11 @@ const TabMangaPanels: React.FC<{
             + Upload New Panel
           </button>
         </div>
+      </div>
+
+      {/* QUICK GUIDE HINT BOX */}
+      <div className="bg-white/[0.03] border border-white/10 rounded-xl p-5 mb-6 text-xs text-white/75 leading-relaxed">
+        These pictures form the moving background wall behind the whole site. You can upload portrait, landscape, or square images—the wall automatically shapes its grid around your pictures.
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
