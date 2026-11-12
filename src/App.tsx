@@ -138,23 +138,13 @@ function AppContent() {
   useEffect(() => {
     const isAnyModalOpen = isShowreelOpen || selectedSeries !== null || isContactOpen || isAboutOpen;
     if (isAnyModalOpen) {
-      document.documentElement.style.overflow = 'hidden';
       document.body.style.overflow = 'hidden';
-      document.body.style.touchAction = 'none';
       if (lenisRef.current) {
         lenisRef.current.stop();
       }
     } else {
       document.documentElement.style.overflow = '';
-      document.documentElement.style.overflowX = 'hidden';
-      document.documentElement.style.overflowY = 'auto';
-      document.documentElement.style.touchAction = 'pan-y';
-      document.documentElement.style.height = 'auto';
       document.body.style.overflow = '';
-      document.body.style.overflowX = 'hidden';
-      document.body.style.overflowY = 'auto';
-      document.body.style.touchAction = 'pan-y';
-      document.body.style.height = 'auto';
       if (lenisRef.current) {
         lenisRef.current.start();
       }
@@ -200,7 +190,7 @@ function AppContent() {
       {/* 3. FOREGROUND EDITORIAL CONTENT (Revealed cleanly during burn wave)       */}
       {/* ========================================================================= */}
       <div
-        className="transition-opacity duration-300 landscape-cinema-content relative z-10"
+        className="transition-opacity duration-300 landscape-cinema-content relative z-10 w-full pointer-events-auto"
         style={{
           opacity: isBurnStarted ? 1 : 0,
           pointerEvents: isExploded ? 'auto' : 'none',

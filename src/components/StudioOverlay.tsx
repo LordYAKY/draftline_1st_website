@@ -128,13 +128,13 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
   };
 
   return (
-    <div className="relative z-10 w-full pointer-events-none text-[#F5F0E6]">
+    <div className="relative z-10 w-full pointer-events-auto text-[#F5F0E6]">
       {/* ========================================================================= */}
       {/* SECTION 1: HERO -> Dead-Center Framing (Watch Showreel Modal)             */}
       {/* ========================================================================= */}
       <section
         id="section-01"
-        className="relative min-h-screen pt-24 pb-14 flex flex-col items-center justify-center px-[6vw] py-14 pointer-events-none"
+        className="relative min-h-screen pt-24 pb-14 flex flex-col items-center justify-center px-[6vw] py-14 pointer-events-auto"
       >
         {/* Soft Centered Radial Dark Vignette Behind Typography */}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(5,5,8,0.75)_0%,transparent_70%)] pointer-events-none" />
@@ -174,18 +174,18 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       {/* ========================================================================= */}
       <section
         id="section-02"
-        className="relative min-h-screen py-24 flex flex-col justify-center px-[6vw] pointer-events-none overflow-hidden"
+        className="relative min-h-screen py-24 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-hidden"
       >
         {/* Full-height dark atmospheric shadow gradient behind Section 2 left text */}
         <div className="absolute inset-y-0 left-0 w-full md:w-[52vw] bg-gradient-to-r from-[#050508] via-[#050508]/85 to-transparent pointer-events-none z-[15]" />
 
         {/* 100% Full-Section 3D Wheel Canvas (absolute inset-0 w-full h-full z-10) — Zero Clipping! */}
-        <div className="absolute inset-0 w-full h-full z-10 pointer-events-none">
+        <div className="absolute inset-0 w-full h-full z-10 pointer-events-auto">
           <OrbitalWheelGallery />
         </div>
 
         {/* Left Column: Atmospheric Studio Copy (compact on mobile, stacked nicely) */}
-        <div className="relative z-20 max-w-xl pointer-events-none space-y-4 text-left w-fit pt-0 px-0 max-lg:pt-12">
+        <div className="relative z-20 max-w-xl pointer-events-auto space-y-4 text-left w-fit pt-0 px-0 max-lg:pt-12">
           <div className="space-y-2 pointer-events-auto">
             <h2 className="anime-title text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-white tracking-wide">
               {data.bigScreenSection.headline}
@@ -214,7 +214,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       {/* ========================================================================= */}
       <section
         id="section-03"
-        className="relative min-h-screen py-28 flex flex-col justify-center px-[6vw] pointer-events-none overflow-hidden"
+        className="relative min-h-screen py-28 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-hidden"
       >
         {/* Soft full-section dark gradient backdrop on the right column behind Now Streaming */}
         <div className="absolute inset-y-0 right-0 w-full md:w-4/5 lg:w-3/5 bg-gradient-to-l from-[#050508]/95 via-[#050508]/80 to-transparent pointer-events-none" />
@@ -353,7 +353,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       {/* ========================================================================= */}
       <section
         id="section-04"
-        className="relative min-h-screen pt-28 pb-20 flex flex-col items-center justify-center px-[6vw] py-14 pointer-events-none"
+        className="relative min-h-screen pt-28 pb-20 flex flex-col items-center justify-center px-[6vw] py-14 pointer-events-auto"
       >
         {/* Bottom-Up Dark Atmospheric Gradient Rising From the Bottom Upward */}
         <div className="absolute inset-0 bg-gradient-to-t from-[#050508] via-[#050508]/88 to-transparent pointer-events-none" />

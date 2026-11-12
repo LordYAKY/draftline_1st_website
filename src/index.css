@@ -7,27 +7,31 @@
     color-scheme: dark;
   }
   
-  html, body, #root {
-    background-color: #050508;
-    color: #F5F0E6;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    overflow-x: hidden;
-    overflow-y: auto !important;
-    touch-action: pan-y !important;
-    -webkit-overflow-scrolling: touch;
-    height: auto !important;
-    overscroll-behavior: none;
+  #root {
+    min-height: 100vh;
+    width: 100%;
   }
 }
 
-html, body {
-  background-color: #050508;
+html {
   overflow-x: hidden;
-  overflow-y: auto !important;
-  touch-action: pan-y !important;
+  overflow-y: scroll;
+  background-color: #050508;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: visible;
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  background-color: #050508;
+  color: #F5F0E6;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
-  height: auto !important;
-  overscroll-behavior: none;
 }
 
 canvas {
