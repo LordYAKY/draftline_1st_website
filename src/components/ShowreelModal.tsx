@@ -110,7 +110,7 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 showreel-modal-container aspect-video max-lg:h-[68dvh] max-lg:w-auto max-lg:max-w-[70vw] lg:w-full lg:max-w-4xl bg-[#07070D] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.95)] rounded-xl lg:rounded-2xl overflow-hidden group select-none will-change-transform"
+        className="relative max-lg:w-[44vw] max-lg:max-w-[350px] max-lg:h-auto lg:w-full lg:max-w-4xl rounded-xl bg-[#08080c] border border-white/15 shadow-2xl overflow-visible"
       >
         <CustomVideoPlayer
           youtubeUrl={data.navbar.showreelYoutubeUrl}

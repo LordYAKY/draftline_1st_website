@@ -428,10 +428,10 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
             />
           )}
           <div
-            className="video-player-center-play relative z-10 w-12 h-12 lg:w-20 lg:h-20 rounded-full flex items-center justify-center text-white shadow-[0_0_35px_rgba(230,30,50,0.8)] transform hover:scale-110 active:scale-95 transition-transform cursor-pointer"
+            className="video-player-center-play relative z-10 max-lg:w-8 max-lg:h-8 lg:w-16 lg:h-16 rounded-full flex items-center justify-center text-white shadow-[0_0_35px_rgba(230,30,50,0.8)] transform hover:scale-110 active:scale-95 transition-transform cursor-pointer"
             style={{ backgroundColor: accentColor }}
           >
-            <Play className="w-6 h-6 lg:w-8 lg:h-8 fill-current translate-x-0.5" />
+            <Play className="max-lg:w-3.5 max-lg:h-3.5 lg:w-6 lg:h-6 fill-current translate-x-0.5" />
           </div>
         </div>
 
@@ -443,7 +443,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
       </div>
 
       {/* 3. Floating Top Bar with Studio Title & Circular Close Button */}
-      <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between p-2.5 lg:p-6 bg-gradient-to-b from-black/85 via-black/35 to-transparent pointer-events-none">
+      <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between max-lg:p-2 lg:p-6 bg-gradient-to-b from-black/85 via-black/35 to-transparent pointer-events-none">
         {topHeaderContent ? (
           <div className="pointer-events-auto">{topHeaderContent}</div>
         ) : (
@@ -454,17 +454,17 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
             e.stopPropagation();
             onClose();
           }}
-          className="pointer-events-auto w-6 h-6 lg:w-10 lg:h-10 rounded-full bg-black/40 backdrop-blur-md hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
+          className="pointer-events-auto max-lg:w-5 max-lg:h-5 max-lg:top-2 max-lg:right-2 lg:w-9 lg:h-9 rounded-full bg-black/40 backdrop-blur-md hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
           title="Close"
         >
-          <X className="w-3 h-3 lg:w-5 lg:h-5" />
+          <X className="max-lg:w-2.5 max-lg:h-2.5 lg:w-4 lg:h-4" />
         </button>
       </div>
 
       {/* 4. Embedded Control Bar (Overlaid inside bottom of 16:9 Video Frame) */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="video-player-bottom-bar absolute bottom-0 inset-x-0 z-30 px-2.5 py-1.5 lg:px-5 lg:py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex flex-col gap-1 lg:gap-2 pointer-events-auto"
+        className="video-player-bottom-bar absolute bottom-0 inset-x-0 z-30 max-lg:px-2.5 max-lg:py-1.5 max-lg:gap-2 lg:px-5 lg:py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex flex-col pointer-events-auto"
       >
         {/* Scrubber Progress Bar — 100% Touch-Draggable */}
         <div
@@ -510,13 +510,13 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           <div className="flex items-center gap-2 lg:gap-4">
             <button
               onClick={handleTogglePlay}
-              className="w-5 h-5 lg:w-8 lg:h-8 text-white/90 hover:text-[#E61E32] hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
+              className="max-lg:w-4 max-lg:h-4 lg:w-8 lg:h-8 text-white/90 hover:text-[#E61E32] hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
               title={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying ? (
-                <Pause className="w-3 h-3 lg:w-5 lg:h-5 fill-current" />
+                <Pause className="max-lg:w-3 max-lg:h-3 lg:w-4 lg:h-4 fill-current" />
               ) : (
-                <Play className="w-3 h-3 lg:w-5 lg:h-5 fill-current translate-x-0.5" />
+                <Play className="max-lg:w-3 max-lg:h-3 lg:w-4 lg:h-4 fill-current translate-x-0.5" />
               )}
             </button>
 
@@ -527,16 +527,16 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
                 title={isMuted || volume === 0 ? 'Unmute' : 'Mute'}
               >
                 {isMuted || volume === 0 ? (
-                  <VolumeX className="w-3 h-3 lg:w-5 lg:h-5 text-[#E61E32]" />
+                  <VolumeX className="max-lg:w-3 max-lg:h-3 lg:w-4 lg:h-4 text-[#E61E32]" />
                 ) : (
-                  <Volume2 className="w-3 h-3 lg:w-5 lg:h-5 text-white" />
+                  <Volume2 className="max-lg:w-3 max-lg:h-3 lg:w-4 lg:h-4 text-white" />
                 )}
               </button>
 
               {/* Touch-Draggable Volume Slider with h-7 hit zone */}
               <div
                 ref={volumeTrackRef}
-                className="relative w-14 lg:w-20 h-7 flex items-center cursor-pointer touch-none select-none"
+                className="relative max-lg:w-10 lg:w-20 max-lg:h-5 lg:h-7 flex items-center cursor-pointer touch-none select-none"
                 onPointerDown={(e) => {
                   e.stopPropagation();
                   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -576,7 +576,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
               </div>
             </div>
 
-            <span className="whitespace-nowrap font-cabinet font-semibold text-[8.5px] lg:text-xs text-white/90 tracking-wider">
+            <span className="max-lg:text-[8px] lg:text-xs whitespace-nowrap font-cabinet font-semibold text-white/90 tracking-wider">
               {formatSeconds(currentSec)} / {formatSeconds(durationSec)}
             </span>
           </div>
@@ -589,10 +589,10 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
                   e.stopPropagation();
                   setIsQualityMenuOpen(!isQualityMenuOpen);
                 }}
-                className="w-5 h-5 lg:w-8 lg:h-8 text-white/80 hover:text-white hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
+                className="max-lg:w-4 max-lg:h-4 lg:w-8 lg:h-8 text-white/80 hover:text-white hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
                 title="Quality"
               >
-                <MoreVertical className="w-3 h-3 lg:w-4 lg:h-4" />
+                <MoreVertical className="max-lg:w-3 max-lg:h-3 lg:w-4 lg:h-4" />
               </button>
 
               {isQualityMenuOpen && (
@@ -629,10 +629,10 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
 
             <button
               onClick={handleFullscreen}
-              className="w-5 h-5 lg:w-8 lg:h-8 text-white/80 hover:text-white hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
+              className="max-lg:w-4 max-lg:h-4 lg:w-8 lg:h-8 text-white/80 hover:text-white hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
               title="Fullscreen"
             >
-              <Maximize className="w-3 h-3 lg:w-4 lg:h-4" />
+              <Maximize className="max-lg:w-3 max-lg:h-3 lg:w-4 lg:h-4" />
             </button>
           </div>
         </div>

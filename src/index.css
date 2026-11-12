@@ -309,17 +309,6 @@ html.lenis, html.lenis body {
     padding: 0 !important;
   }
 
-  .showreel-modal-container {
-    width: 76vw !important;
-    max-width: 660px !important;
-    background: #07070D !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    box-shadow: 0 25px 80px rgba(0, 0, 0, 0.95) !important;
-    border-radius: 1rem !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-  }
-
   .wheel-modal-container {
     width: 74vw !important;
     max-width: 640px !important;

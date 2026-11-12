@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
+import * as THREE from 'three';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useSiteData } from '../context/SiteDataContext';
@@ -74,7 +75,7 @@ const FRAGMENT_SHADER = `
   float continuousEmbers(vec2 uv, float aspect, float phase, float densityScale) {
     // Continuous left-to-right flow across the entire divider (zero mirror fold at center!)
     vec2 metricP = vec2(uv.x * aspect * 0.32 * densityScale - phase * densityScale, (uv.y - 0.5) * densityScale * 0.85);
-    metricP.y += sin(metricP.x * 0.9 + uTime * 1.6) * 0.08;
+    metricP.y += sin(metricP.x * 0.9 + uTime * 0.55) * 0.08;
 
     vec2 id = floor(metricP);
     vec2 local = fract(metricP) - 0.5;
@@ -86,7 +87,7 @@ const FRAGMENT_SHADER = `
 
     float d = length(vec2(p.x * 0.85, p.y * 1.15));
     float orb = smoothstep(0.22, 0.0, d) * exp(-d * d * 24.0);
-    float twinkle = 0.72 + 0.28 * sin(uTime * 3.0 + seed * 62.8);
+    float twinkle = 0.72 + 0.28 * sin(uTime * 1.1 + seed * 62.8);
     return orb * twinkle;
   }
 
@@ -102,7 +103,7 @@ const FRAGMENT_SHADER = `
     float edgeTaper = smoothstep(0.0, 0.22, uv.x) * smoothstep(1.0, 0.78, uv.x) * exp(-pow((uv.x - 0.5) * 1.8 / max(span, 0.01), 2.0)) * startGate;
 
     // Continuous left-to-right plasma wave across the seam (no mirrored fold!)
-    float wave = snoise(vec2(uv.x * 8.5 - uFlowPhase * 2.2, uTime * 1.2)) * 0.026 * edgeTaper;
+    float wave = snoise(vec2(uv.x * 8.5 - uFlowPhase * 2.2, uTime * 0.45)) * 0.026 * edgeTaper;
     float dy = abs(uv.y - 0.5 + wave);
     float verticalBounds = smoothstep(0.48, 0.05, abs(uv.y - 0.5));
 
@@ -314,14 +315,14 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       const dt = Math.min((now - lastTimeRef.current) * 0.001, 0.033);
       lastTimeRef.current = now;
 
-      // Symmetric progress lerp
+      // Gentle, slower divider glide speed:
       const diff = targetProgressRef.current - displayProgressRef.current;
-      const maxStep = dt * 1.15;
-      const step = Math.max(-maxStep, Math.min(maxStep, diff * 9.0 * dt));
+      const maxStep = dt * 0.52;
+      const step = THREE.MathUtils.clamp(diff * 3.6 * dt, -maxStep, maxStep);
       displayProgressRef.current += step;
 
-      // Integrate outward particle phase
-      flowPhaseRef.current += dt * 0.85;
+      // Gentle, slower particle & wave flow speed (60% slower):
+      flowPhaseRef.current += dt * 0.28;
 
       gl.clearColor(0.0, 0.0, 0.0, 0.0);
       gl.clear(gl.COLOR_BUFFER_BIT);
