@@ -51,38 +51,35 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
   const [revealVal, setRevealVal] = useState(0);
   const [isClosing, setIsClosing] = useState(false);
 
-  // Graceful Animated Exit Choreography: uReveal 1.0 -> 0.0 before unmounting!
+  // Graceful Animated Exit Choreography: Card out first (0.00s-0.20s), background collapse (0.16s-0.45s)
   const handleClose = useCallback(() => {
     if (isClosing) return;
     setIsClosing(true);
 
+    if (modalRef.current) {
+      gsap.to(modalRef.current, {
+        opacity: 0,
+        scale: 0.94,
+        duration: 0.20,
+        ease: 'power2.in',
+      });
+    }
+
     const revealObj = { val: 1 };
     gsap.to(revealObj, {
       val: 0,
-      duration: 0.45,
+      duration: 0.28,
+      delay: 0.16,
       ease: 'power3.inOut',
       onUpdate: () => setRevealVal(revealObj.val),
+      onComplete: () => {
+        onClose();
+        setIsClosing(false);
+      },
     });
-
-    if (modalRef.current) {
-      gsap.to(modalRef.current, {
-        scale: 0.88,
-        opacity: 0,
-        filter: 'blur(10px)',
-        duration: 0.45,
-        ease: 'power3.inOut',
-        onComplete: () => {
-          onClose();
-          setIsClosing(false);
-        },
-      });
-    } else {
-      onClose();
-      setIsClosing(false);
-    }
   }, [isClosing, onClose]);
 
-  // Graceful Animated Enter Choreography: uReveal 0.0 -> 1.0
+  // Graceful Animated Enter Choreography: Background first (0.00s-0.34s), Popup Card second (0.32s-0.68s)
   useEffect(() => {
     if (isOpen) {
       setIsClosing(false);
@@ -91,16 +88,16 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
       const revealObj = { val: 0 };
       gsap.to(revealObj, {
         val: 1,
-        duration: 0.68,
-        ease: 'expo.out',
+        duration: 0.34,
+        ease: 'power3.out',
         onUpdate: () => setRevealVal(revealObj.val),
       });
 
       if (modalRef.current) {
         gsap.fromTo(
           modalRef.current,
-          { scale: 0.86, y: 28, opacity: 0, filter: 'blur(14px)' },
-          { scale: 1, y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.68, ease: 'expo.out' }
+          { opacity: 0, scale: 0.92, y: 16 },
+          { opacity: 1, scale: 1.0, y: 0, duration: 0.36, delay: 0.32, ease: 'back.out(1.3)' }
         );
       }
     }

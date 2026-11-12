@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import * as THREE from 'three';
 import Lenis from 'lenis';
 import gsap from 'gsap';
@@ -40,6 +40,9 @@ function AppContent() {
   const [isExploded, setIsExploded] = useState(false);
   const [isBurnStarted, setIsBurnStarted] = useState(false);
   const [tintColor, setTintColor] = useState(themeColors.wallTint || '#8A0814');
+
+  const handleBurnStart = useCallback(() => setIsBurnStarted(true), []);
+  const handlePreloaderComplete = useCallback(() => setIsExploded(true), []);
 
   // Update tintColor when themeColors change
   useEffect(() => {
@@ -191,8 +194,8 @@ function AppContent() {
       {/* ========================================================================= */}
       {!isExploded && (
         <Preloader
-          onBurnStart={() => setIsBurnStarted(true)}
-          onComplete={() => setIsExploded(true)}
+          onBurnStart={handleBurnStart}
+          onComplete={handlePreloaderComplete}
         />
       )}
 

@@ -128,31 +128,39 @@ const FRAGMENT_SHADER = `
 `;
 
 export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart }) => {
-  const { data, themeColors } = useSiteData();
+  const { data } = useSiteData();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const progressRef = useRef(0);
   const burnRef = useRef(0);
   const hasTriggered = useRef(false);
+  const hasStartedBurnRef = useRef(false);
+  const highestProgressRef = useRef(0);
   const [isBurning, setIsBurning] = useState(false);
-  const [fontReady, setFontReady] = useState(false);
   const fontReadyRef = useRef(false);
 
-  // Lock to ONE font from Frame 0 (eliminate FOUT completely)
+  const onCompleteRef = useRef(onComplete);
+  const onBurnStartRef = useRef(onBurnStart);
+  const dataRef = useRef(data);
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+    onBurnStartRef.current = onBurnStart;
+    dataRef.current = data;
+  });
+
+  // Lock to ONE font from Frame 0 (eliminate FOUT completely without component re-renders)
   useEffect(() => {
     if (typeof document !== 'undefined' && (document as any).fonts) {
       document.fonts
         .load('900 120px "Big Shoulders Display"')
         .then(() => {
           fontReadyRef.current = true;
-          setFontReady(true);
         })
         .catch(() => {
           fontReadyRef.current = true;
-          setFontReady(true);
         });
     } else {
       fontReadyRef.current = true;
-      setFontReady(true);
     }
   }, []);
 
@@ -376,7 +384,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-      ctx.fillText(data.brand.loadingMessage, centerX, barY + 18);
+      ctx.fillText(dataRef.current?.brand?.loadingMessage || 'INITIALIZING SECURE PROTOCOL...', centerX, barY + 18);
       ctx.restore();
     };
 
@@ -395,14 +403,16 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
 
     // Trigger Burn Incineration Wave (100% -> Burn -> Unmount)
     const triggerBurnTransition = () => {
-      if (hasTriggered.current) return;
+      if (hasStartedBurnRef.current && hasTriggered.current) return;
+      hasStartedBurnRef.current = true;
       hasTriggered.current = true;
 
+      highestProgressRef.current = 100;
       progressRef.current = 100;
 
       // Signal burn wave start so background becomes transparent for the punch hole
       setIsBurning(true);
-      onBurnStart?.();
+      onBurnStartRef.current?.();
 
       const burnObj = { val: 0 };
       gsap.to(burnObj, {
@@ -413,7 +423,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
           burnRef.current = burnObj.val;
         },
         onComplete: () => {
-          onComplete();
+          onCompleteRef.current?.();
         },
       });
     };
@@ -449,6 +459,19 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
         animId = requestAnimationFrame(render);
         return;
       }
+
+      // Pause/Wait to start preloader on phones until visitor turns to Landscape
+      const isTouchPortraitBlocked =
+        ('ontouchstart' in window || navigator.maxTouchPoints > 0) &&
+        window.innerHeight > window.innerWidth;
+
+      if (isTouchPortraitBlocked) {
+        // Hold progress paused at 0% while the visitor is still looking at "TURN YOUR PHONE SIDEWAYS"!
+        startTime = now;
+        animId = requestAnimationFrame(render);
+        return;
+      }
+
       animId = requestAnimationFrame(render);
       const elapsed = (now - startTime) * 0.001;
 
@@ -493,15 +516,20 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
       const lerpSpeed = allAssetsReady ? 0.25 : 0.08;
       displayedProgress += (targetProgress - displayedProgress) * lerpSpeed;
 
-      // When all assets are confirmed ready and displayed progress hits 99.2+, execute burn transition!
-      if (allAssetsReady && displayedProgress >= 99.2 && !hasTriggered.current) {
+      // Strict Monotonic Progress Clamp: progress can ONLY move forward (0 -> 100)
+      highestProgressRef.current = Math.max(highestProgressRef.current, displayedProgress);
+      const currentProgress = highestProgressRef.current;
+
+      // When all assets are confirmed ready and current progress hits 99.2+, execute burn transition strictly ONCE!
+      if (allAssetsReady && currentProgress >= 99.2 && !hasStartedBurnRef.current) {
+        hasStartedBurnRef.current = true;
         triggerBurnTransition();
       }
 
-      progressRef.current = displayedProgress;
+      progressRef.current = currentProgress;
 
       // Draw the text canvas at 2.5x supersampled resolution
-      drawTextCanvas(displayedProgress);
+      drawTextCanvas(currentProgress);
 
       gl.useProgram(program);
 
@@ -523,7 +551,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
 
     // Guaranteed Safety Fallback (8.5s): prevents site from staying stuck if network goes completely offline
     const safetyTimeout = setTimeout(() => {
-      if (!hasTriggered.current) {
+      if (!hasTriggered.current && !hasStartedBurnRef.current) {
         texturesDone = true;
         fontsDone = true;
         fbxDone = true;
@@ -533,6 +561,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
           (window as any).__FBX_READY = true;
         }
         warmFramesCount = 2;
+        highestProgressRef.current = 100;
         triggerBurnTransition();
       }
     }, 8500);
@@ -547,7 +576,8 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
       if (vertShader) gl.deleteShader(vertShader);
       if (fragShader) gl.deleteShader(fragShader);
     };
-  }, [onComplete, onBurnStart]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div
