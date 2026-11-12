@@ -13,46 +13,18 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = ({
   title,
 }) => {
   // =========================================================================
-  // VARIANT 0: CRIMSON ECLIPSE - Heat-Shimmer Warping Letters
+  // VARIANT 0: CRIMSON ECLIPSE - Clean Hardware-Accelerated Glow & Offset
   // =========================================================================
   if (variant === 0) {
     return (
       <div className="relative w-fit overflow-visible pr-6">
-        {/* Hidden SVG Filter for Heat-Haze Shimmer */}
-        <svg className="absolute w-0 h-0 pointer-events-none" aria-hidden="true">
-          <defs>
-            <filter id="crimson-heat-filter" x="-20%" y="-20%" width="140%" height="140%">
-              <feTurbulence
-                type="fractalNoise"
-                baseFrequency="0.012 0.04"
-                numOctaves="2"
-                result="noise"
-              >
-                <animate
-                  attributeName="baseFrequency"
-                  dur="4s"
-                  values="0.012 0.04; 0.02 0.07; 0.012 0.04"
-                  repeatCount="indefinite"
-                />
-              </feTurbulence>
-              <feDisplacementMap
-                in="SourceGraphic"
-                in2="noise"
-                scale={isHovered ? 8 : 2}
-                xChannelSelector="R"
-                yChannelSelector="G"
-              />
-            </filter>
-          </defs>
-        </svg>
-
-        {/* Free-Standing Typography with Heat Filter & Letter-Contoured Glow */}
+        {/* Free-Standing Typography with Hardware Drop-Shadow & Letter-Contoured Glow */}
         <span
-          className="font-shoulders text-4xl sm:text-6xl font-extrabold tracking-wide uppercase inline-block text-white select-none transition-transform duration-300 group-hover:translate-x-3"
+          className="font-shoulders text-4xl sm:text-6xl font-extrabold tracking-wide uppercase inline-block text-white select-none transition-all duration-300 group-hover:translate-x-3"
           style={{
             filter: isHovered
-              ? 'url(#crimson-heat-filter) drop-shadow(0 0 20px #FF1E38) drop-shadow(0 0 45px #FF6B00)'
-              : 'url(#crimson-heat-filter) drop-shadow(0 2px 6px rgba(0,0,0,0.9))',
+              ? 'drop-shadow(0 0 20px #FF1E38) drop-shadow(0 0 45px #FF6B00)'
+              : 'drop-shadow(0 2px 6px rgba(0,0,0,0.9))',
           }}
         >
           {title}

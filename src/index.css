@@ -77,7 +77,7 @@ canvas {
 
 /* Film Grain Overlay */
 .bg-grain {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.035'/%3E%3C/svg%3E");
+  background-image: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.02) 0%, transparent 80%);
 }
 
 /* Minimal Scrollbar - Cleanly hidden during navigation so no red thumb leaks on edge */
@@ -412,3 +412,25 @@ html.lenis, html.lenis body {
     margin-top: 0 !important;
   }
 }
+
+/* Sub-FHD Laptops (1024px to 1680px width, min-height 560px) - balanced proportional scale-down */
+@media (min-width: 1024px) and (max-width: 1680px) and (min-height: 560px) {
+  .anime-title {
+    font-size: clamp(2.5rem, 4.5vw, 4.2rem) !important;
+  }
+  .brush-text {
+    font-size: 1.35rem !important;
+  }
+  .section-desc,
+  .editorial-desc {
+    font-size: 0.9rem !important;
+  }
+  .series-title {
+    font-size: 2.75rem !important;
+  }
+  header nav button,
+  header nav a {
+    font-size: 10px !important;
+  }
+}
+

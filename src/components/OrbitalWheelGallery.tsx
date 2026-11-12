@@ -323,11 +323,13 @@ function InkEmberVortex({
   wheelVelocityRef,
   hoveredCardIndexRef,
   isMobile = false,
+  isVisible = true,
 }: {
   wheelAngleRef: React.MutableRefObject<number>;
   wheelVelocityRef: React.MutableRefObject<number>;
   hoveredCardIndexRef?: React.MutableRefObject<number | null>;
   isMobile?: boolean;
+  isVisible?: boolean;
 }) {
   const profile = useGpuProfile();
   const pointsRef = useRef<THREE.Points>(null);
@@ -371,6 +373,7 @@ function InkEmberVortex({
   );
 
   useFrame((state, delta) => {
+    if (!isVisible) return;
     const dt = Math.min(delta, 0.033);
     if (matRef.current) {
       const mat = matRef.current;
@@ -449,8 +452,8 @@ function InkEmberVortex({
 function SingleWheelSlot({
   slotIdx,
   visibleSlots,
-  finalWheelAngle,
-  wheelVelocity,
+  wheelAngleRef,
+  wheelVelocityRef,
   totalItems,
   wheelItems,
   sizeFactor,
@@ -458,11 +461,12 @@ function SingleWheelSlot({
   cardMeshesRef,
   shaderMatRefs,
   isMobile = false,
+  isVisible = true,
 }: {
   slotIdx: number;
   visibleSlots: number;
-  finalWheelAngle: number;
-  wheelVelocity: number;
+  wheelAngleRef: React.MutableRefObject<number>;
+  wheelVelocityRef: React.MutableRefObject<number>;
   totalItems: number;
   wheelItems: FloatingCardData[];
   sizeFactor: number;
@@ -470,6 +474,7 @@ function SingleWheelSlot({
   cardMeshesRef: React.MutableRefObject<(THREE.Mesh | null)[]>;
   shaderMatRefs: React.MutableRefObject<(THREE.ShaderMaterial | null)[]>;
   isMobile?: boolean;
+  isVisible?: boolean;
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const hitProxyRef = useRef<THREE.Mesh>(null);
@@ -477,91 +482,52 @@ function SingleWheelSlot({
   const currentPos = useRef(new THREE.Vector3(0, 0, 0));
   const currentScale = useRef(1.0);
 
-  const { gl } = useThree();
-
-  // 1. Open 3D Stadium Oval with edge-to-edge cards:
-  const theta = (slotIdx / visibleSlots) * Math.PI * 2 + finalWheelAngle;
-
-  // Wide horizontal sweep:
-  const x = Math.sin(theta) * 2.32;
-  // Open vertical stadium oval: Front Arc (cos > 0) sweeps across the lower half (-0.88),
-  // while Back Arc (cos < 0) arches cleanly ABOVE it (+0.88) so the front cards NEVER block the back cards!
-  const y = -Math.cos(theta) * 0.88;
-  // Deep 3D Z depth (+1.5 front to -2.9 back):
-  const z = Math.cos(theta) * 2.2 - 0.7;
-
-  // Depth normalized: 0.0 (deep back, z = -2.9) to 1.0 (closest front, z = +1.5)
-  const depthNorm = THREE.MathUtils.clamp((z + 2.9) / 4.4, 0.0, 1.0);
-  const baseScale = THREE.MathUtils.mapLinear(z, -2.9, 1.5, 0.46, 1.02);
-  const baseOpacity = 1.0;
-
-  // Dynamic slot item calculation (supports 8 to 60+ cards seamlessly)
-  let itemIndex: number;
-  if (totalItems <= 24) {
-    itemIndex = slotIdx % totalItems;
-  } else {
-    const lap = Math.floor((theta + Math.PI) / (Math.PI * 2));
-    itemIndex = ((slotIdx - lap * visibleSlots) % totalItems + totalItems) % totalItems;
-  }
-  const card = wheelItems[itemIndex] || wheelItems[0];
+  const initialItemIndex = slotIdx % totalItems;
+  const initialCard = wheelItems[initialItemIndex] || wheelItems[0];
 
   // Register hit-proxy mesh and shader material refs for ultra-fast raycasting & hover driving
   useEffect(() => {
     cardMeshesRef.current[slotIdx] = hitProxyRef.current;
     shaderMatRefs.current[slotIdx] = matRef.current;
     if (hitProxyRef.current) {
-      hitProxyRef.current.userData = { slotIndex: slotIdx, itemIndex, card };
+      hitProxyRef.current.userData = { slotIndex: slotIdx, itemIndex: initialItemIndex, card: initialCard };
     }
     if (meshRef.current) {
-      meshRef.current.userData = { slotIndex: slotIdx, itemIndex, card };
+      meshRef.current.userData = { slotIndex: slotIdx, itemIndex: initialItemIndex, card: initialCard };
     }
     return () => {
       cardMeshesRef.current[slotIdx] = null;
       shaderMatRefs.current[slotIdx] = null;
     };
-  }, [slotIdx, itemIndex, card, cardMeshesRef, shaderMatRefs]);
+  }, [slotIdx, initialItemIndex, initialCard, cardMeshesRef, shaderMatRefs]);
 
-  // Inside EACH individual Wheel Card component, load its image texture directly
+  // Preload textures for all items assigned to this slot
   useEffect(() => {
-    if (!card.image) return;
-    if (GLOBAL_TEXTURE_CACHE.has(card.image)) {
-      const tex = GLOBAL_TEXTURE_CACHE.get(card.image)!;
-      tex.anisotropy = 16;
-      if (matRef.current) {
-        matRef.current.uniforms.uTex.value = tex;
-        matRef.current.uniformsNeedUpdate = true;
+    for (let i = slotIdx; i < totalItems; i += visibleSlots) {
+      const it = wheelItems[i];
+      if (it?.image && !GLOBAL_TEXTURE_CACHE.has(it.image)) {
+        const loader = new THREE.TextureLoader();
+        loader.setCrossOrigin('anonymous');
+        loader.load(it.image, (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.minFilter = THREE.LinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.anisotropy = 16;
+          tex.needsUpdate = true;
+          GLOBAL_TEXTURE_CACHE.set(it.image, tex);
+        });
       }
-      return;
     }
-    let active = true;
-    const loader = new THREE.TextureLoader();
-    loader.setCrossOrigin('anonymous');
-    loader.load(card.image, (tex) => {
-      if (!active) return;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.minFilter = THREE.LinearFilter;
-      tex.magFilter = THREE.LinearFilter;
-      tex.anisotropy = 16;
-      tex.needsUpdate = true;
-      GLOBAL_TEXTURE_CACHE.set(card.image, tex);
-      if (matRef.current) {
-        matRef.current.uniforms.uTex.value = tex;
-        matRef.current.uniformsNeedUpdate = true;
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [card.image]);
+  }, [slotIdx, totalItems, visibleSlots, wheelItems]);
 
   const initialTex = useMemo(() => {
-    return GLOBAL_TEXTURE_CACHE.get(card.image) || getTinyPreviewTexture(card.image);
-  }, [card.image]);
+    return GLOBAL_TEXTURE_CACHE.get(initialCard.image) || getTinyPreviewTexture(initialCard.image);
+  }, [initialCard.image]);
 
   const uniforms = useMemo(
     () => ({
       uTex: { value: initialTex },
-      uIsBlank: { value: card.isBlank ? 1.0 : 0.0 },
+      uIsBlank: { value: initialCard.isBlank ? 1.0 : 0.0 },
       uTime: { value: 0.0 },
       uHover: { value: 0.0 },
       uWheelVelocity: { value: 0.0 },
@@ -569,17 +535,38 @@ function SingleWheelSlot({
       uOpacity: { value: 1.0 },
       uMouseUv: { value: new THREE.Vector2(0.5, 0.5) },
       uTargetMouseUv: { value: new THREE.Vector2(0.5, 0.5) },
-      uAccentColor: { value: new THREE.Color(card.accent) },
+      uAccentColor: { value: new THREE.Color(initialCard.accent) },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
 
   useFrame((state, delta) => {
+    if (!isVisible) return;
+    if (!meshRef.current || !matRef.current) return;
+
     const dt = Math.min(delta, 0.033);
     const lerpAlpha = 1.0 - Math.exp(-6.0 * dt);
 
-    if (!meshRef.current || !matRef.current) return;
+    const finalWheelAngle = wheelAngleRef.current;
+    const wheelVelocity = wheelVelocityRef.current;
+
+    const theta = (slotIdx / visibleSlots) * Math.PI * 2 + finalWheelAngle;
+    const x = Math.sin(theta) * 2.32;
+    const y = -Math.cos(theta) * 0.88;
+    const z = Math.cos(theta) * 2.2 - 0.7;
+
+    const depthNorm = THREE.MathUtils.clamp((z + 2.9) / 4.4, 0.0, 1.0);
+    const baseScale = THREE.MathUtils.mapLinear(z, -2.9, 1.5, 0.46, 1.02);
+
+    let itemIndex: number;
+    if (totalItems <= 24) {
+      itemIndex = slotIdx % totalItems;
+    } else {
+      const lap = Math.floor((theta + Math.PI) / (Math.PI * 2));
+      itemIndex = ((slotIdx - lap * visibleSlots) % totalItems + totalItems) % totalItems;
+    }
+    const card = wheelItems[itemIndex] || wheelItems[0];
 
     meshRef.current.userData = { slotIndex: slotIdx, itemIndex, card };
 
@@ -641,7 +628,8 @@ function SingleWheelSlot({
         ref={hitProxyRef}
         onClick={(e) => {
           e.stopPropagation();
-          onSelect(card);
+          const currentCard = hitProxyRef.current?.userData?.card || initialCard;
+          onSelect(currentCard);
         }}
       >
         <planeGeometry args={[0.64 * sizeFactor, 0.40 * sizeFactor, 1, 1]} />
@@ -653,7 +641,8 @@ function SingleWheelSlot({
         ref={meshRef}
         onClick={(e) => {
           e.stopPropagation();
-          onSelect(card);
+          const currentCard = meshRef.current?.userData?.card || initialCard;
+          onSelect(currentCard);
         }}
       >
         <planeGeometry args={[0.64 * sizeFactor, 0.40 * sizeFactor, 20, 20]} />
@@ -705,11 +694,9 @@ function SingleWheelScene({
   const shaderMatRefs = useRef<(THREE.ShaderMaterial | null)[]>([]);
   const mouseNDC = useRef(new THREE.Vector2(-999, -999));
   const isPointerInBoundsRef = useRef(false);
+  const hasMouseMovedRef = useRef(false);
 
   const { gl } = useThree();
-
-  const [wheelAngleState, setWheelAngleState] = useState(0);
-  const [velocityState, setVelocityState] = useState(0);
 
   const wasTouchDraggedRef = useRef(false);
   const touchStartPosRef = useRef({ x: 0, y: 0 });
@@ -733,6 +720,7 @@ function SingleWheelScene({
     };
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length > 0 && !isLightboxOpen) {
+        hasMouseMovedRef.current = true;
         const touch = e.touches[0];
         const totalDeltaX = touch.clientX - touchStartPosRef.current.x;
         const totalDeltaY = touch.clientY - touchStartPosRef.current.y;
@@ -803,6 +791,7 @@ function SingleWheelScene({
   // Track canvas-normalized pointer coordinates via window listener (never get stuck!)
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
+      hasMouseMovedRef.current = true;
       const rect = gl.domElement.getBoundingClientRect();
       if (!rect) return;
       mouseNDC.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -839,6 +828,7 @@ function SingleWheelScene({
   useEffect(() => {
     const handleWindowWheel = (e: WheelEvent) => {
       if (hoveredCardIndexRef.current !== null && !isLightboxOpen) {
+        hasMouseMovedRef.current = true;
         e.preventDefault();
         e.stopPropagation();
         const clamped = THREE.MathUtils.clamp(e.deltaY, -25, 25);
@@ -883,20 +873,15 @@ function SingleWheelScene({
     // Smoothly damp velocity
     velocityRef.current = THREE.MathUtils.damp(velocityRef.current, angleDelta * 0.16, 7.0, dt);
 
-    setWheelAngleState(currentTotalAngle);
-    setVelocityState(velocityRef.current);
-
     // Continuous Raycasting & Hover Driving directly inside useFrame:
     let hitSlot: number | null = null;
-    const isMobileGPU =
-      typeof window !== 'undefined' &&
-      (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
     const shouldRaycast =
-      (!isMobileGPU || Math.abs(velocityRef.current) > 0.0005) &&
+      (hasMouseMovedRef.current || Math.abs(velocityRef.current) > 0.003) &&
       isPointerInBoundsRef.current &&
       !isLightboxOpen;
 
     if (shouldRaycast) {
+      hasMouseMovedRef.current = false;
       state.raycaster.setFromCamera(mouseNDC.current, state.camera);
       const activeMeshes = cardMeshesRef.current.filter(Boolean) as THREE.Mesh[];
       const hits = state.raycaster.intersectObjects(activeMeshes, false);
@@ -945,6 +930,7 @@ function SingleWheelScene({
           wheelVelocityRef={velocityRef}
           hoveredCardIndexRef={hoveredCardIndexRef}
           isMobile={isMobile}
+          isVisible={isVisible}
         />
 
         {Array.from({ length: visibleSlots }).map((_, slotIdx) => (
@@ -952,8 +938,8 @@ function SingleWheelScene({
             key={slotIdx}
             slotIdx={slotIdx}
             visibleSlots={visibleSlots}
-            finalWheelAngle={wheelAngleState}
-            wheelVelocity={velocityState}
+            wheelAngleRef={currentAngleRef}
+            wheelVelocityRef={velocityRef}
             totalItems={totalItems}
             wheelItems={wheelItems}
             sizeFactor={sizeFactor}
@@ -961,6 +947,7 @@ function SingleWheelScene({
             cardMeshesRef={cardMeshesRef}
             shaderMatRefs={shaderMatRefs}
             isMobile={isMobile}
+            isVisible={isVisible}
           />
         ))}
       </group>

@@ -1,4 +1,7 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
+import * as THREE from 'three';
 import { GLOBAL_TEXTURE_CACHE } from '../utils/assetCache';
 import { getResolvedBackgroundPanels, CUSTOM_PANEL_URLS, IMAGE_TINY_PREVIEWS } from '../config/siteConfig';
 import { useGpuProfile } from '../utils/gpuTier';
@@ -185,52 +188,63 @@ function drawSlotWithEffects(
 }
 
 // ---------------------------------------------------------------------------
-// 2. Hardware CSS 3D Perspective Manga Bento Wall (0% WebGL Overhead!)
+// 2. Single Flat Full-Screen Endless Scrolling Background Plane (100% GPU quad)
 // ---------------------------------------------------------------------------
-interface AnimeSceneProps {
+interface FlatMangaBackgroundProps {
   scrollProgress: number;
-  tintColor?: string;
-  rimColor?: string;
-  isExploded?: boolean;
+  tintColor: string;
 }
 
-export const AnimeScene: React.FC<AnimeSceneProps> = ({
+function FlatMangaBackground({
   scrollProgress,
   tintColor = '#8A0814',
-  rimColor: _rimColor = '#E61E32',
-  isExploded: _isExploded,
-}) => {
+}: FlatMangaBackgroundProps) {
   const profile = useGpuProfile();
-  const isPopupOpen = useIsAnyPopupOpen();
-  const [bentoUrl, setBentoUrl] = useState<string>('');
-  const planeRef = useRef<HTMLDivElement>(null);
-  const animIdRef = useRef<number>(0);
+  const { gl } = useThree();
+  const meshRef = useRef<THREE.Mesh>(null);
+  const materialRef = useRef<THREE.MeshBasicMaterial | THREE.MeshStandardMaterial>(null);
+  const textureRef = useRef<THREE.CanvasTexture | null>(null);
+  const currentWallColor = useRef(new THREE.Color('#FFFFFF'));
 
-  // Mouse Parallax coordinates (-1 to 1)
-  const mouseRef = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 });
-  const scrollRef = useRef(scrollProgress);
-  scrollRef.current = scrollProgress;
+  // Balanced quad bounds: 90 wide x 65 high
+  const PLANE_W = 90;
+  const PLANE_H = 65;
+  const repeatX = 4.6;
+  const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
 
-  const isPopupOpenRef = useRef(isPopupOpen);
-  isPopupOpenRef.current = isPopupOpen;
+  const isLowEndOrMobile = profile.isMobile || profile.isLowEndOrIntelHD;
+  const S = isLowEndOrMobile ? 1024 : 2048;
 
-  const isMobile =
-    typeof window !== 'undefined' &&
-    (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
+  // Initial Placeholder Texture (Frame 0: painted instantly so preloader never stalls)
+  const initialTexture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = S;
+    canvas.height = S;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#050508';
+    ctx.fillRect(0, 0, S, S);
 
-  const S = profile.isLowEndOrIntelHD || profile.isMobile ? 1024 : 2048;
+    const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvas.height / canvas.width);
+    repeatYRef.current = repeatY;
 
-  // Track pointer movements for smooth hardware 3D tilt
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      mouseRef.current.targetX = (e.clientX / window.innerWidth - 0.5) * 2;
-      mouseRef.current.targetY = (e.clientY / window.innerHeight - 0.5) * 2;
-    };
-    window.addEventListener('mousemove', handleMouseMove, { passive: true });
-    return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, []);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = isLowEndOrMobile ? 2 : 8;
+    textureRef.current = tex;
 
-  // Generate Bento Tile once in 2D Canvas & convert to cached Data URL
+    if (typeof window !== 'undefined') {
+      (window as any).__WALL_PAINTED = true;
+      (window as any).__FBX_READY = true;
+    }
+    return tex;
+  }, [isLowEndOrMobile, S]);
+
+  // Load images and paint the Power-of-Two Bento Canvas Texture
   useEffect(() => {
     let isCancelled = false;
     const panelUrls =
@@ -238,10 +252,10 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
         ? __PUBLIC_PANEL_IMAGES__
         : (CUSTOM_PANEL_URLS.length > 0 ? CUSTOM_PANEL_URLS : getResolvedBackgroundPanels());
 
-    const gutter = profile.isLowEndOrIntelHD || profile.isMobile ? 10 : 18;
+    const gutter = isLowEndOrMobile ? 10 : 18;
     const scale = S / 2048;
 
-    const generateBento = async () => {
+    const loadImages = async () => {
       const items: LoadedPanelItem[] = await Promise.all(
         panelUrls.map((url) => {
           return new Promise<LoadedPanelItem>((resolve) => {
@@ -290,108 +304,215 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
         drawSlotWithEffects(ctx, slot.img, slot, sIdx, panelUrls, scale);
       });
 
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
-      if (!isCancelled) {
-        setBentoUrl(dataUrl);
-        if (typeof window !== 'undefined') {
-          (window as any).__WALL_PAINTED = true;
-          (window as any).__FBX_READY = true;
-        }
+      const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvas.height / canvas.width);
+      repeatYRef.current = repeatY;
+
+      const newTexture = new THREE.CanvasTexture(canvas);
+      newTexture.wrapS = THREE.RepeatWrapping;
+      newTexture.wrapT = THREE.RepeatWrapping;
+      newTexture.repeat.set(repeatX, repeatY);
+      newTexture.generateMipmaps = true;
+      newTexture.minFilter = THREE.LinearMipmapLinearFilter;
+      newTexture.magFilter = THREE.LinearFilter;
+      newTexture.anisotropy = isLowEndOrMobile ? 2 : 8;
+
+      if (textureRef.current) {
+        newTexture.offset.copy(textureRef.current.offset);
+        textureRef.current.dispose();
+      }
+      newTexture.needsUpdate = true;
+      textureRef.current = newTexture;
+
+      if (materialRef.current) {
+        materialRef.current.map = newTexture;
+        materialRef.current.needsUpdate = true;
+      }
+      if (gl) {
+        try {
+          gl.initTexture(newTexture);
+        } catch (e) {}
+      }
+
+      if (typeof window !== 'undefined') {
+        (window as any).__WALL_PAINTED = true;
+        (window as any).__FBX_READY = true;
       }
     };
 
-    generateBento();
+    loadImages();
 
     return () => {
       isCancelled = true;
+      if (textureRef.current) {
+        textureRef.current.dispose();
+      }
+      initialTexture.dispose();
     };
-  }, [S, profile.isLowEndOrIntelHD, profile.isMobile]);
+  }, [gl, isLowEndOrMobile, S]);
 
-  // Seamless OS hardware compositor animation loop (0 WebGL drawcalls, locked 60fps)
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.033);
+    const lerpAlpha = 1.0 - Math.exp(-6.0 * dt);
+
+    // Keep flat to the camera frustum at z - 5.5 with 0 tilt so bottom never lifts or floats away
+    if (meshRef.current) {
+      meshRef.current.position.set(
+        state.camera.position.x,
+        state.camera.position.y,
+        state.camera.position.z - 5.5
+      );
+      meshRef.current.rotation.set(0, 0, 0);
+    }
+
+    // Scroll offset on GPU texture coordinates (0.0% CPU usage)
+    const activeTexture = textureRef.current;
+    if (activeTexture) {
+      const scrollBoost = scrollProgress * 0.04;
+      activeTexture.offset.x += dt * (0.016 + scrollBoost);
+      activeTexture.offset.y += dt * (0.011 + scrollBoost * 0.65) * (repeatYRef.current / repeatX);
+    }
+
+    // Atmospheric hover tint color lerp
+    const baseColor = new THREE.Color(tintColor || '#8A0814');
+    const target = new THREE.Color(1, 1, 1).lerp(baseColor, 0.22);
+    currentWallColor.current.lerp(target, lerpAlpha);
+    if (materialRef.current) {
+      materialRef.current.color.copy(currentWallColor.current);
+    }
+  });
+
+  return (
+    <mesh
+      ref={meshRef}
+      position={[0, 0, -5.5]}
+      rotation={[0, 0, 0]}
+    >
+      <planeGeometry args={[90, 65]} />
+      {profile.isLowEndOrIntelHD ? (
+        <meshBasicMaterial
+          ref={materialRef as any}
+          map={initialTexture}
+          color="#FFFFFF"
+        />
+      ) : (
+        <meshStandardMaterial
+          ref={materialRef as any}
+          map={initialTexture}
+          color="#FFFFFF"
+          roughness={0.7}
+          metalness={0.05}
+        />
+      )}
+    </mesh>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Camera Director (Keeps camera locked straight at origin for flat wall)
+// ---------------------------------------------------------------------------
+function CameraDirector() {
+  const { camera } = useThree();
   useEffect(() => {
-    let lastTime = performance.now();
-    let currentOffsetX = 0;
-    let currentOffsetY = 0;
-    const tileSize = isMobile ? 420 : 680;
+    camera.position.set(0, 0, 5.0);
+    camera.lookAt(0, 0, 0);
+  }, [camera]);
+  return null;
+}
 
-    const loop = (now: number) => {
-      if (isPopupOpenRef.current || document.hidden) {
-        animIdRef.current = requestAnimationFrame(loop);
-        lastTime = now;
-        return;
+function SceneVisibilityWatcher() {
+  const { clock } = useThree();
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        clock.getDelta();
       }
-
-      const dt = Math.min((now - lastTime) * 0.001, 0.033);
-      lastTime = now;
-
-      // Smooth mouse lerp
-      mouseRef.current.x += (mouseRef.current.targetX - mouseRef.current.x) * (6.0 * dt);
-      mouseRef.current.y += (mouseRef.current.targetY - mouseRef.current.y) * (6.0 * dt);
-
-      // Continuous endless drifting translation boosted smoothly by user scroll
-      const scrollBoost = scrollRef.current * 80;
-      currentOffsetX = (currentOffsetX + (16 + scrollBoost) * dt) % tileSize;
-      currentOffsetY = (currentOffsetY + (11 + scrollBoost * 0.65) * dt) % tileSize;
-
-      // 3D Perspective Tilt based on scroll progress and mouse parallax
-      const tiltX = (mouseRef.current.y * -3.5 + Math.sin(scrollRef.current * Math.PI) * 2.2).toFixed(2);
-      const tiltY = (mouseRef.current.x * 4.5 + Math.cos(scrollRef.current * Math.PI) * 2.5).toFixed(2);
-
-      if (planeRef.current) {
-        planeRef.current.style.transform = `translate3d(${-currentOffsetX.toFixed(1)}px, ${-currentOffsetY.toFixed(1)}px, 0px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
-      }
-
-      animIdRef.current = requestAnimationFrame(loop);
     };
-
-    animIdRef.current = requestAnimationFrame(loop);
-
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
-      if (animIdRef.current) {
-        cancelAnimationFrame(animIdRef.current);
-      }
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [isMobile]);
+  }, [clock]);
+
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// 4. Master 3D Canvas Scene
+// ---------------------------------------------------------------------------
+interface AnimeSceneProps {
+  scrollProgress: number;
+  tintColor?: string;
+  rimColor?: string;
+  isExploded?: boolean;
+}
+
+export const AnimeScene: React.FC<AnimeSceneProps> = ({
+  scrollProgress,
+  tintColor = '#8A0814',
+  rimColor = '#E61E32',
+  isExploded: _isExploded,
+}) => {
+  const profile = useGpuProfile();
+  const isPopupOpen = useIsAnyPopupOpen();
 
   return (
     <div
-      className="fixed -top-[15lvh] -bottom-[15lvh] left-0 right-0 w-screen h-[130lvh] bg-[#050508] pointer-events-none z-[1] overflow-hidden"
-      style={{
-        perspective: '1200px',
-        perspectiveOrigin: '50% 50%',
-      }}
+      className="fixed -top-[15lvh] -bottom-[15lvh] left-0 right-0 w-screen h-[130lvh] bg-[#050508] pointer-events-none z-[1]"
+      style={{ pointerEvents: 'none' }}
     >
-      {/* Hardware-Accelerated 3D Tilted Plane */}
-      <div
-        ref={planeRef}
-        className="absolute -left-[30vw] -top-[30vh] w-[160vw] h-[160vh] pointer-events-none will-change-transform"
-        style={{
-          backgroundImage: bentoUrl ? `url(${bentoUrl})` : undefined,
-          backgroundRepeat: 'repeat',
-          backgroundPosition: '0 0',
-          backgroundSize: isMobile ? '420px auto' : '680px auto',
-          transformStyle: 'preserve-3d',
-          filter: 'brightness(0.92) contrast(1.05)',
+      <Canvas
+        frameloop={isPopupOpen ? 'never' : 'always'}
+        shadows={false}
+        dpr={profile.canvasDpr}
+        performance={{ min: 0.5 }}
+        style={{ pointerEvents: 'none', touchAction: 'pan-y' }}
+        gl={{
+          antialias: !profile.isLowEndOrIntelHD && !profile.isMobile,
+          powerPreference: 'high-performance',
+          stencil: false,
+          alpha: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.15,
         }}
-      />
+        onCreated={({ gl }) => {
+          const canvasEl = gl.domElement;
+          canvasEl.style.pointerEvents = 'none';
+          canvasEl.style.touchAction = 'pan-y';
+          const handleContextLost = (e: Event) => {
+            e.preventDefault();
+          };
+          const handleContextRestored = () => {
+            gl.setSize(canvasEl.clientWidth, canvasEl.clientHeight);
+          };
+          canvasEl.addEventListener('webglcontextlost', handleContextLost, false);
+          canvasEl.addEventListener('webglcontextrestored', handleContextRestored, false);
+        }}
+        camera={{ position: [0, 0, 5.0], fov: 45, near: 0.1, far: 250 }}
+      >
+        <SceneVisibilityWatcher />
+        <ambientLight intensity={2.2} />
+        <directionalLight position={[2, 5, 8]} intensity={3.8} color="#fff5eb" />
+        <directionalLight position={[-4, 3, -4]} intensity={3.0} color={rimColor} />
+        <pointLight position={[0, 2, 4]} intensity={2.5} color="#ffffff" />
 
-      {/* Atmospheric dynamic tint overlay */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-colors duration-700"
-        style={{
-          backgroundColor: tintColor || '#8A0814',
-          mixBlendMode: 'multiply',
-          opacity: 0.24,
-        }}
-      />
+        <FlatMangaBackground
+          scrollProgress={scrollProgress}
+          tintColor={tintColor}
+        />
 
-      {/* Deep cinematic vignette */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background: 'radial-gradient(circle at center, transparent 35%, rgba(5,5,8,0.72) 100%)',
-        }}
-      />
+        <CameraDirector />
+
+        {profile.enablePostProcessing && (
+          <EffectComposer multisampling={0} enableNormalPass={false}>
+            <Bloom
+              luminanceThreshold={1.0}
+              mipmapBlur
+              intensity={0.65}
+            />
+            <Vignette darkness={0.5} offset={0.3} />
+          </EffectComposer>
+        )}
+      </Canvas>
     </div>
   );
 };
