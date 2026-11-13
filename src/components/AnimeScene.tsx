@@ -187,10 +187,12 @@ function drawSlotClean(
 // ---------------------------------------------------------------------------
 const WALL_VERTEX_SHADER = `
   varying vec2 vUv;
+  varying vec4 vClipPos;
 
   void main() {
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vClipPos = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    gl_Position = vClipPos;
   }
 `;
 
@@ -202,8 +204,9 @@ const WALL_FRAGMENT_SHADER = `
   uniform vec3 uTintColor;
   uniform vec3 uRimColor;
   uniform vec2 uPointer;
-  uniform vec2 uResolution;
+  uniform float uAspect;
   varying vec2 vUv;
+  varying vec4 vClipPos;
 
   void main() {
     vec2 tiledUv = vUv * uRepeat + uOffset;
@@ -219,10 +222,9 @@ const WALL_FRAGMENT_SHADER = `
     vec3 gradeColor = mix(crimsonBase, uTintColor, 0.35);
     vec3 col = mono * gradeColor * 1.45;
 
-    // 3. Exact screen-space NDC coordinates [-1, 1] from gl_FragCoord (zero perspective distortion):
-    vec2 screenP = (gl_FragCoord.xy / max(uResolution, vec2(1.0))) * 2.0 - 1.0;
-    float aspect = uResolution.x / max(uResolution.y, 1.0);
-    float cursorDist = length((screenP - uPointer) * vec2(aspect, 1.0));
+    // 3. True perspective-divided NDC [-1, 1] locked 1:1 to canvas bounding rect:
+    vec2 screenP = vClipPos.xy / max(vClipPos.w, 0.0001);
+    float cursorDist = length((screenP - uPointer) * vec2(uAspect, 1.0));
     float cursorCore = exp(-cursorDist * cursorDist * 4.5);
     float cursorHalo = exp(-cursorDist * cursorDist * 1.35);
 
@@ -282,12 +284,14 @@ function FlatMangaBackground({
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
-      pointerRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
-      pointerRef.current.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      const rect = gl.domElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      pointerRef.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerRef.current.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     };
     window.addEventListener('pointermove', onMove, { passive: true });
     return () => window.removeEventListener('pointermove', onMove);
-  }, []);
+  }, [gl]);
 
   const isLowEndOrMobile = profile.isMobile || profile.isLowEndOrIntelHD;
   const S = isLowEndOrMobile ? 1024 : 2048;
@@ -325,7 +329,7 @@ function FlatMangaBackground({
         uTintColor: { value: new THREE.Color(tintColor || '#8A0814') },
         uRimColor: { value: new THREE.Color(rimColor || '#E61E32') },
         uPointer: { value: new THREE.Vector2(0, 0) },
-        uResolution: { value: new THREE.Vector2(1920, 1080) },
+        uAspect: { value: 1.778 },
       },
       depthWrite: false,
       depthTest: false,
@@ -513,7 +517,7 @@ function FlatMangaBackground({
       pointerRef.current.y,
       lerpAlpha
     );
-    state.gl.getDrawingBufferSize(wallMaterial.uniforms.uResolution.value);
+    wallMaterial.uniforms.uAspect.value = state.viewport.aspect || (gl.domElement.clientWidth / Math.max(gl.domElement.clientHeight, 1));
   });
 
   return (

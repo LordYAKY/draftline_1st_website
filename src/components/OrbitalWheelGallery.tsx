@@ -86,7 +86,7 @@ export const WHEEL_ITEMS: FloatingCardData[] = rawWheelImages.map((imgUrl, i) =>
 export const CARDS_DATA = WHEEL_ITEMS;
 
 // =============================================================================
-// 3D FILM-STRIP INERTIA BEND & ANALYTICAL 3D GLASS BULGE VERTEX SHADER
+// 3D FILM-STRIP INERTIA BEND & CURSOR 3D SWELL VERTEX SHADER
 // =============================================================================
 const CARD_VERTEX_SHADER = `
   uniform float uTime;
@@ -94,51 +94,30 @@ const CARD_VERTEX_SHADER = `
   uniform float uWheelVelocity;
   uniform vec2 uMouseUv;
   varying vec2 vUv;
-  varying vec3 vNormalView;
   varying vec3 vViewPos;
+  varying float vCursorDist;
 
   void main() {
     vUv = uv;
     vec3 pos = position;
 
-    float cx = uv.x - 0.5;
-    float cy = uv.y - 0.5;
-    float sinU = sin(uv.x * 3.14159265);
-    float sinV = sin(uv.y * 3.14159265);
-
-    // 1. Cylindrical orbital wrap + subtle curved glass lens profile:
-    float orbitalWrap = -cx * cx * 0.14;
-    float arch = sinU * sinV * 0.05;
+    // 1. Subtle 3D curved glass lens profile:
+    float arch = sin(uv.x * 3.14159) * sin(uv.y * 3.14159) * 0.055;
 
     // 2. 3D Film-Strip Inertia Curl when scrolling the wheel:
-    float inertia = sinV * cx * uWheelVelocity * 1.8;
-    float flutter = sin(uv.x * 5.0 + uTime * 6.0) * abs(uWheelVelocity) * 0.10;
+    float inertia = sin(uv.y * 3.14159) * (uv.x - 0.5) * uWheelVelocity * 1.8;
+    float flutter = sin(uv.x * 5.0 + uTime * 6.0) * abs(uWheelVelocity) * 0.12;
 
     // 3. Localized 3D Magnetic Bulge right under the mouse cursor (uMouseUv):
-    vec2 dUv = uv - uMouseUv;
-    float distSq = dot(dUv, dUv);
-    float bulgeGauss = exp(-distSq * 10.0) * uHover;
-    float cursorBulge = bulgeGauss * 0.11;
+    float dist = distance(uv, uMouseUv);
+    vCursorDist = dist;
+    float cursorBulge = exp(-dist * dist * 10.0) * uHover * 0.11;
 
     // 4. 3D Tilt toward cursor on hover:
-    float tilt = (dUv.x + dUv.y) * uHover * -0.06;
+    float tiltX = (uv.x - uMouseUv.x) * uHover * -0.06;
+    float tiltY = (uv.y - uMouseUv.y) * uHover * -0.06;
 
-    pos.z += orbitalWrap + arch + inertia + flutter + cursorBulge + tilt;
-
-    // Analytical partial derivatives dz/du & dz/dv for true 3D glass normals:
-    float dzdu = -0.28 * cx
-                 + 3.14159 * cos(uv.x * 3.14159) * sinV * 0.05
-                 + sinV * uWheelVelocity * 1.8
-                 - 20.0 * dUv.x * bulgeGauss * 0.11
-                 - 0.06 * uHover;
-
-    float dzdv = 3.14159 * sinU * cos(uv.y * 3.14159) * 0.05
-                 + 3.14159 * cos(uv.y * 3.14159) * cx * uWheelVelocity * 1.8
-                 - 20.0 * dUv.y * bulgeGauss * 0.11
-                 - 0.06 * uHover;
-
-    vec3 localNormal = normalize(vec3(-dzdu, -dzdv, 1.0));
-    vNormalView = normalize(normalMatrix * localNormal);
+    pos.z += arch + inertia + flutter + cursorBulge + tiltX + tiltY;
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     vViewPos = -mvPosition.xyz;
@@ -147,7 +126,7 @@ const CARD_VERTEX_SHADER = `
 `;
 
 // =============================================================================
-// LIQUID CURSOR RIPPLE, 3D SPECULAR GLINT & EXTENSION-FREE SDF ROUNDED CORNERS
+// LIQUID CURSOR RIPPLE, HOLOGRAPHIC FOIL GLINT & WINDOW PARALLAX FRAGMENT SHADER
 // =============================================================================
 const CARD_FRAGMENT_SHADER = `
   precision mediump float;
@@ -156,28 +135,20 @@ const CARD_FRAGMENT_SHADER = `
   uniform float uHover;
   uniform float uWheelVelocity;
   uniform float uDepthNorm;
+  uniform float uOpacity;
   uniform vec2 uMouseUv;
   uniform vec3 uAccentColor;
   uniform float uIsBlank;
   varying vec2 vUv;
-  varying vec3 vNormalView;
   varying vec3 vViewPos;
-
-  float roundedBoxSDF(vec2 p, vec2 halfSize, float radius) {
-    vec2 q = abs(p) - halfSize + radius;
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
-  }
+  varying float vCursorDist;
 
   void main() {
-    vec2 aspectUv = (vUv - 0.5) * vec2(1.6, 1.0);
-    float cornerDist = roundedBoxSDF(aspectUv, vec2(0.8, 0.5), 0.045);
-    float cornerAlpha = smoothstep(0.008, -0.008, cornerDist);
-    if (cornerAlpha < 0.01) discard;
-
     if (uIsBlank > 0.5) {
-      float borderMask = smoothstep(-0.025, -0.004, cornerDist);
+      vec2 edgeDist = min(vUv, 1.0 - vUv);
+      float borderMask = smoothstep(0.022, 0.006, min(edgeDist.x, edgeDist.y * 0.6));
       vec3 blankCol = mix(vec3(0.035, 0.035, 0.05), vec3(0.12, 0.12, 0.16), borderMask * 0.5);
-      gl_FragColor = vec4(blankCol, 0.45 * cornerAlpha);
+      gl_FragColor = vec4(blankCol, 0.45);
       return;
     }
 
@@ -193,8 +164,8 @@ const CARD_FRAGMENT_SHADER = `
       uv += normalize(toCursor + 0.0001) * ripple;
     }
 
-    // 3. Motion + Hover RGB Chromatic Dispersion & Back-Arc Softness:
-    float chromaShift = abs(uWheelVelocity) * 0.04 + uHover * 0.004 + (1.0 - uDepthNorm) * 0.003;
+    // 3. Motion + Hover RGB Chromatic Dispersion & Back-Arc Depth-of-Field Softness:
+    float chromaShift = (abs(uWheelVelocity) * 0.04 + uHover * 0.004 + (1.0 - uDepthNorm) * 0.003);
     float dofOffset = (1.0 - smoothstep(0.3, 0.85, uDepthNorm)) * 0.0045;
     float totalShift = chromaShift + dofOffset;
 
@@ -207,25 +178,21 @@ const CARD_FRAGMENT_SHADER = `
       col.b = texture2D(uTex, uv - vec2(chromaShift, dofOffset)).b;
     }
 
-    // 4. 3D Specular Highlight from Deformed Glass Bulge + Fresnel Rim:
-    vec3 viewDir = normalize(vViewPos);
-    vec3 lightDir = normalize(vec3(uMouseUv.x - 0.5, uMouseUv.y - 0.5, 0.85));
-    vec3 halfVec = normalize(lightDir + viewDir);
-    float spec = pow(max(dot(normalize(vNormalView), halfVec), 0.0), 28.0);
-    float fresnel = pow(1.0 - max(dot(normalize(vNormalView), viewDir), 0.0), 3.0);
-
-    vec3 foilColor = mix(vec3(1.0, 0.92, 0.82), uAccentColor, 0.45);
-    col += foilColor * (spec * (0.18 + uHover * 0.35) + fresnel * 0.14);
+    // 4. Holographic Specular Foil Sweep following the cursor:
+    float sheenBand = smoothstep(0.28, 0.0, abs((vUv.x + vUv.y * 0.6) - (uMouseUv.x + uMouseUv.y * 0.6)));
+    vec3 foilColor = mix(vec3(1.0, 0.9, 0.8), uAccentColor, 0.5);
+    col += foilColor * sheenBand * uHover * 0.28;
 
     // 5. Atmospheric depth tint for cards on the deep back arc:
     col = mix(vec3(0.08, 0.05, 0.06), col, smoothstep(0.0, 1.0, uDepthNorm * 0.8 + 0.2));
 
-    // 6. Crisp glowing edge frame tracking cursor proximity:
-    float borderMask = smoothstep(-0.024, -0.004, cornerDist);
+    // 6. Crisp glowing edge frame that tracks the cursor proximity:
+    vec2 edgeDist = min(vUv, 1.0 - vUv);
+    float borderMask = smoothstep(0.022, 0.006, min(edgeDist.x, edgeDist.y * 0.6));
     float cursorEdgeGlow = exp(-d * 2.2) * uHover + 0.35;
     col = mix(col, mix(uAccentColor, vec3(1.0), uHover * 0.5), borderMask * cursorEdgeGlow);
 
-    gl_FragColor = vec4(col, cornerAlpha);
+    gl_FragColor = vec4(col, 1.0);
   }
 `;
 
@@ -234,10 +201,10 @@ const CARD_FRAGMENT_SHADER = `
 // =============================================================================
 const VORTEX_VERTEX_SHADER = `
   attribute vec4 aParams; // [u, v, radialSeed, sizeSeed]
+  uniform float uTime;
   uniform float uOrbSpin;
   uniform float uWaveSpread;
   uniform float uCardHover;
-  uniform float uHoveredTheta;
   uniform float uPixelRatio;
   varying float vRadiusNorm;
   varying float vAlpha;
@@ -250,6 +217,7 @@ const VORTEX_VERTEX_SHADER = `
     float radialSeed = aParams.z;
     float sizeSeed = aParams.w;
 
+    // 1. 45% Inner Core + 55% Flat Spiral Disc:
     float isCoreWave = step(0.55, radialSeed);
     vIsCore = isCoreWave;
 
@@ -266,10 +234,12 @@ const VORTEX_VERTEX_SHADER = `
       effR = baseR;
     }
 
+    // 2. Pure unidirectional rotation:
     float armOffset = floor(sizeSeed * 2.0) * 3.14159;
     float spiralAngle = u * 6.28318 + armOffset - log(baseR + 0.08) * 2.2;
     float theta = spiralAngle + uOrbSpin * mix(1.15, 0.48, baseR);
 
+    // 3. Steady vertical profile:
     float coreBumpHeight = exp(-baseR * baseR * 12.0) * 0.32;
     float flatDiscHeight = 0.065 * (1.0 - effR * 0.4);
     float totalThickness = coreBumpHeight + flatDiscHeight;
@@ -277,33 +247,31 @@ const VORTEX_VERTEX_SHADER = `
     float verticalDist = (v - 0.5) * 2.0;
     float discY = verticalDist * abs(verticalDist) * totalThickness;
 
-    float angleDiff = atan(sin(theta - uHoveredTheta), cos(theta - uHoveredTheta));
-    float hoverAlignment = exp(-angleDiff * angleDiff * 3.5) * uCardHover;
-    float pullR = effR + hoverAlignment * 0.14 * smoothstep(0.2, 0.9, effR);
+    // 4. Spread across inner wheel oval:
+    float discX = sin(theta) * effR * 1.76;
+    float discZ = cos(theta) * effR * 1.44;
 
-    float discX = sin(theta) * pullR * 1.76;
-    float discZ = cos(theta) * pullR * 1.44;
-
+    // 5. Tilt along the wheel's exact 0.3805 rad inclination:
     float inc = 0.3805;
     vec3 pos;
     pos.x = discX;
     pos.y = discY * cos(inc) - discZ * sin(inc);
     pos.z = discY * sin(inc) + discZ * cos(inc);
 
-    vRadiusNorm = clamp(pullR, 0.0, 1.0);
+    vRadiusNorm = clamp(effR, 0.0, 1.0);
     vDepthCue = clamp((discZ / 1.44) * 0.5 + 0.5, 0.0, 1.0);
 
     float armDensity = 0.72 + 0.28 * cos(u * 12.566);
-    float outerFade = smoothstep(1.04, 0.72, pullR);
-    float coreBoost = mix(0.68, 0.92, isCoreWave * (1.0 - pullR));
-    vAlpha = armDensity * outerFade * coreBoost * (1.0 + hoverAlignment * 0.35);
+    float outerFade = smoothstep(1.04, 0.72, effR);
+    float coreBoost = mix(0.68, 0.92, isCoreWave * (1.0 - effR));
+    vAlpha = armDensity * outerFade * coreBoost;
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
     float depthScale = mix(0.68, 1.28, vDepthCue);
-    float ptSize = mix(40.0, 18.0, vRadiusNorm) * (0.55 + sizeSeed * 0.75) * depthScale * (1.0 + hoverAlignment * 0.22);
-    gl_PointSize = min(ptSize * uPixelRatio * (1.0 / max(-mvPosition.z, 1.0)), 48.0 * uPixelRatio);
+    float ptSize = mix(46.0, 20.0, vRadiusNorm) * (0.55 + sizeSeed * 0.75) * depthScale * (1.0 + uCardHover * 0.12);
+    gl_PointSize = min(ptSize * uPixelRatio * (1.0 / max(-mvPosition.z, 1.0)), 52.0 * uPixelRatio);
   }
 `;
 
@@ -345,14 +313,12 @@ function InkEmberVortex({
   wheelAngleRef,
   wheelVelocityRef,
   hoveredCardIndexRef,
-  visibleSlots,
   isMobile = false,
   isVisible = true,
 }: {
   wheelAngleRef: React.MutableRefObject<number>;
   wheelVelocityRef: React.MutableRefObject<number>;
   hoveredCardIndexRef?: React.MutableRefObject<number | null>;
-  visibleSlots: number;
   isMobile?: boolean;
   isVisible?: boolean;
 }) {
@@ -385,6 +351,7 @@ function InkEmberVortex({
 
   const uniforms = useMemo(
     () => ({
+      uTime: { value: 0 },
       uOrbSpin: { value: 0 },
       uWaveSpread: { value: 0 },
       uCardHover: { value: 0 },
@@ -401,6 +368,7 @@ function InkEmberVortex({
     const dt = Math.min(delta, 0.033);
     if (matRef.current) {
       const mat = matRef.current;
+      mat.uniforms.uTime.value = state.clock.elapsedTime;
 
       if (!Number.isFinite(orbSpinRef.current)) orbSpinRef.current = 0;
       if (!Number.isFinite(waveSpreadRef.current)) waveSpreadRef.current = 0;
@@ -409,20 +377,20 @@ function InkEmberVortex({
 
       const rawSpeed = wheelVelocityRef.current;
       const speed = Number.isFinite(rawSpeed) ? rawSpeed : 0;
-      orbSpinRef.current = (orbSpinRef.current + dt * 0.10 + speed * 0.24) % 628.3185;
+      orbSpinRef.current += dt * 0.10 + speed * 0.24;
 
       const isHoveringPic = hoveredCardIndexRef ? hoveredCardIndexRef.current !== null : false;
       const targetHover = isHoveringPic ? 1.0 : 0.0;
-      cardHoverRef.current = THREE.MathUtils.lerp(cardHoverRef.current, targetHover, 1.0 - Math.exp(-5.0 * dt));
+      cardHoverRef.current = THREE.MathUtils.lerp(cardHoverRef.current, targetHover, 0.08);
 
       const finalWheelAngle = wheelAngleRef.current;
       if (isHoveringPic && hoveredCardIndexRef && hoveredCardIndexRef.current !== null) {
         const hoveredSlot = hoveredCardIndexRef.current;
-        hoveredThetaRef.current = (hoveredSlot / Math.max(visibleSlots, 1)) * Math.PI * 2 + finalWheelAngle;
+        hoveredThetaRef.current = (hoveredSlot / 21) * Math.PI * 2 + finalWheelAngle;
       }
 
       const targetWave = THREE.MathUtils.clamp(Math.abs(speed) * 7.5, 0.0, 0.75);
-      waveSpreadRef.current = THREE.MathUtils.lerp(waveSpreadRef.current, targetWave, 1.0 - Math.exp(-1.4 * dt));
+      waveSpreadRef.current = THREE.MathUtils.lerp(waveSpreadRef.current, targetWave, 0.022);
 
       const dpr = state.gl.getPixelRatio() || 1;
       mat.uniforms.uOrbSpin.value = orbSpinRef.current;
@@ -470,37 +438,41 @@ function InkEmberVortex({
   );
 }
 
-// 3D Card Slot with Declarative R3F Geometry & ShaderMaterial (React 18 StrictMode Safe)
+// 3D Card Slot with Subdivided Plane
 function SingleWheelSlot({
   slotIdx,
   visibleSlots,
+  wheelAngleRef,
+  wheelVelocityRef,
   totalItems,
   wheelItems,
   sizeFactor,
   segments,
   cardMeshesRef,
-  hitMeshesRef,
   shaderMatRefs,
-  targetMouseUvsRef,
   pendingInitTexturesRef,
   maxAnisotropy,
+  isVisible = true,
 }: {
   slotIdx: number;
   visibleSlots: number;
+  wheelAngleRef: React.MutableRefObject<number>;
+  wheelVelocityRef: React.MutableRefObject<number>;
   totalItems: number;
   wheelItems: FloatingCardData[];
   sizeFactor: number;
   segments: number;
   cardMeshesRef: React.MutableRefObject<(THREE.Mesh | null)[]>;
-  hitMeshesRef: React.MutableRefObject<(THREE.Mesh | null)[]>;
   shaderMatRefs: React.MutableRefObject<(THREE.ShaderMaterial | null)[]>;
-  targetMouseUvsRef: React.MutableRefObject<THREE.Vector2[]>;
   pendingInitTexturesRef: React.MutableRefObject<Set<THREE.Texture>>;
   maxAnisotropy: number;
+  isVisible?: boolean;
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const hitProxyRef = useRef<THREE.Mesh>(null);
-  const matRef = useRef<THREE.ShaderMaterial>(null);
+  const currentPos = useRef(new THREE.Vector3(0, 0, 0));
+  const currentScale = useRef(1.0);
+  const scratchTarget = useRef(new THREE.Vector3(0, 0, 0));
 
   const initialItemIndex = slotIdx % totalItems;
   const initialCard = wheelItems[initialItemIndex] || wheelItems[0];
@@ -509,41 +481,44 @@ function SingleWheelSlot({
     return GLOBAL_TEXTURE_CACHE.get(initialCard.image) || getTinyPreviewTexture(initialCard.image);
   }, [initialCard.image]);
 
-  const uniforms = useMemo(
-    () => ({
-      uTex: { value: initialTex },
-      uIsBlank: { value: initialCard.isBlank ? 1.0 : 0.0 },
-      uTime: { value: 0.0 },
-      uHover: { value: 0.0 },
-      uWheelVelocity: { value: 0.0 },
-      uDepthNorm: { value: 0.0 },
-      uMouseUv: { value: new THREE.Vector2(0.5, 0.5) },
-      uAccentColor: { value: new THREE.Color(initialCard.accent) },
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  );
+  const cardMaterial = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      vertexShader: CARD_VERTEX_SHADER,
+      fragmentShader: CARD_FRAGMENT_SHADER,
+      uniforms: {
+        uTex: { value: initialTex },
+        uIsBlank: { value: initialCard.isBlank ? 1.0 : 0.0 },
+        uTime: { value: 0.0 },
+        uHover: { value: 0.0 },
+        uWheelVelocity: { value: 0.0 },
+        uDepthNorm: { value: 0.0 },
+        uOpacity: { value: 1.0 },
+        uMouseUv: { value: new THREE.Vector2(0.5, 0.5) },
+        uTargetMouseUv: { value: new THREE.Vector2(0.5, 0.5) },
+        uAccentColor: { value: new THREE.Color(initialCard.accent) },
+      },
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    hitMeshesRef.current[slotIdx] = hitProxyRef.current;
-    cardMeshesRef.current[slotIdx] = meshRef.current;
-    shaderMatRefs.current[slotIdx] = matRef.current;
-
-    if (!targetMouseUvsRef.current[slotIdx]) {
-      targetMouseUvsRef.current[slotIdx] = new THREE.Vector2(0.5, 0.5);
+    cardMeshesRef.current[slotIdx] = hitProxyRef.current;
+    shaderMatRefs.current[slotIdx] = cardMaterial;
+    if (hitProxyRef.current) {
+      hitProxyRef.current.userData = { slotIndex: slotIdx, itemIndex: initialItemIndex, card: initialCard };
     }
-    const initData = { slotIndex: slotIdx, itemIndex: initialItemIndex, card: initialCard };
-    if (hitProxyRef.current) hitProxyRef.current.userData = initData;
-    if (meshRef.current) meshRef.current.userData = initData;
-
+    if (meshRef.current) {
+      meshRef.current.userData = { slotIndex: slotIdx, itemIndex: initialItemIndex, card: initialCard };
+    }
     return () => {
-      hitMeshesRef.current[slotIdx] = null;
       cardMeshesRef.current[slotIdx] = null;
       shaderMatRefs.current[slotIdx] = null;
     };
-  }, [slotIdx, initialItemIndex, initialCard, cardMeshesRef, hitMeshesRef, shaderMatRefs, targetMouseUvsRef]);
+  }, [slotIdx, initialItemIndex, initialCard, cardMeshesRef, shaderMatRefs, cardMaterial]);
 
-  // Preload mipmapped textures for all items assigned to this slot
   useEffect(() => {
     let isCancelled = false;
     for (let i = slotIdx; i < totalItems; i += visibleSlots) {
@@ -572,27 +547,87 @@ function SingleWheelSlot({
     };
   }, [slotIdx, totalItems, visibleSlots, wheelItems, pendingInitTexturesRef, maxAnisotropy]);
 
+  useFrame((state, delta) => {
+    if (!isVisible) return;
+    if (!meshRef.current) return;
+
+    const dt = Math.min(delta, 0.033);
+    const lerpAlpha = 1.0 - Math.exp(-6.0 * dt);
+
+    const finalWheelAngle = wheelAngleRef.current;
+    const wheelVelocity = wheelVelocityRef.current;
+
+    const theta = (slotIdx / visibleSlots) * Math.PI * 2 + finalWheelAngle;
+    const x = Math.sin(theta) * 2.32;
+    const y = -Math.cos(theta) * 0.88;
+    const z = Math.cos(theta) * 2.2 - 0.7;
+
+    const depthNorm = THREE.MathUtils.clamp((z + 2.9) / 4.4, 0.0, 1.0);
+    const baseScale = THREE.MathUtils.mapLinear(z, -2.9, 1.5, 0.46, 1.02);
+
+    let itemIndex: number;
+    if (totalItems <= 24) {
+      itemIndex = slotIdx % totalItems;
+    } else {
+      const lap = Math.floor((theta + Math.PI) / (Math.PI * 2));
+      itemIndex = ((slotIdx - lap * visibleSlots) % totalItems + totalItems) % totalItems;
+    }
+    const card = wheelItems[itemIndex] || wheelItems[0];
+
+    meshRef.current.userData = { slotIndex: slotIdx, itemIndex, card };
+
+    cardMaterial.uniforms.uMouseUv.value.lerp(
+      cardMaterial.uniforms.uTargetMouseUv.value,
+      0.12
+    );
+
+    const currentHover = cardMaterial.uniforms.uHover.value;
+    const hoverLiftZ = z + 0.32 * currentHover;
+    scratchTarget.current.set(x, y, hoverLiftZ);
+    currentPos.current.lerp(scratchTarget.current, lerpAlpha);
+    meshRef.current.position.copy(currentPos.current);
+
+    const targetScaleVal = baseScale * (1.0 + 0.10 * currentHover);
+    currentScale.current = THREE.MathUtils.damp(currentScale.current, targetScaleVal, 8.0, dt);
+    meshRef.current.scale.setScalar(currentScale.current);
+
+    meshRef.current.rotation.set(0, -Math.sin(theta) * 0.48, 0);
+
+    meshRef.current.renderOrder =
+      Math.round((z + 10.0) * 1000) + (currentHover > 0.1 ? 50 : 0);
+
+    meshRef.current.updateMatrixWorld();
+
+    if (hitProxyRef.current) {
+      hitProxyRef.current.position.copy(meshRef.current.position);
+      hitProxyRef.current.scale.copy(meshRef.current.scale);
+      hitProxyRef.current.rotation.copy(meshRef.current.rotation);
+      hitProxyRef.current.renderOrder = meshRef.current.renderOrder;
+      hitProxyRef.current.userData = meshRef.current.userData;
+      hitProxyRef.current.updateMatrixWorld();
+    }
+
+    const activeTex = GLOBAL_TEXTURE_CACHE.get(card.image);
+    if (activeTex && cardMaterial.uniforms.uTex.value !== activeTex) {
+      cardMaterial.uniforms.uTex.value = activeTex;
+      cardMaterial.uniformsNeedUpdate = true;
+    }
+    cardMaterial.uniforms.uTime.value = state.clock.elapsedTime;
+    cardMaterial.uniforms.uWheelVelocity.value = wheelVelocity;
+    cardMaterial.uniforms.uDepthNorm.value = depthNorm;
+    cardMaterial.uniforms.uAccentColor.value.set(card.accent);
+    cardMaterial.uniforms.uOpacity.value = 1.0;
+  });
+
   return (
     <>
-      {/* 2-triangle proxy mesh (hidden from render traversal, toggled on during raycast) */}
-      <mesh ref={hitProxyRef} visible={false}>
+      <mesh ref={hitProxyRef}>
         <planeGeometry args={[0.64 * sizeFactor, 0.40 * sizeFactor, 1, 1]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} depthTest={false} />
       </mesh>
 
-      {/* Subdivided visual card mesh with declarative ShaderMaterial */}
-      <mesh ref={meshRef} frustumCulled={false}>
+      <mesh ref={meshRef} material={cardMaterial} frustumCulled={false}>
         <planeGeometry args={[0.64 * sizeFactor, 0.40 * sizeFactor, segments, segments]} />
-        <shaderMaterial
-          ref={matRef}
-          vertexShader={CARD_VERTEX_SHADER}
-          fragmentShader={CARD_FRAGMENT_SHADER}
-          uniforms={uniforms}
-          transparent={true}
-          depthTest={false}
-          depthWrite={false}
-          side={THREE.DoubleSide}
-        />
       </mesh>
     </>
   );
@@ -629,16 +664,8 @@ function SingleWheelScene({
   const currentAngleRef = useRef(0);
 
   const cardMeshesRef = useRef<(THREE.Mesh | null)[]>([]);
-  const hitMeshesRef = useRef<(THREE.Mesh | null)[]>([]);
   const shaderMatRefs = useRef<(THREE.ShaderMaterial | null)[]>([]);
-  const targetMouseUvsRef = useRef<THREE.Vector2[]>(
-    Array.from({ length: visibleSlots }, () => new THREE.Vector2(0.5, 0.5))
-  );
-  const slotPosCacheRef = useRef<THREE.Vector3[]>([]);
-  const slotScaleCacheRef = useRef<number[]>([]);
-  const scratchTargetPos = useRef(new THREE.Vector3());
   const pendingInitTexturesRef = useRef<Set<THREE.Texture>>(new Set());
-
   const mouseNDC = useRef(new THREE.Vector2(-999, -999));
   const isPointerInBoundsRef = useRef(false);
   const hasMouseMovedRef = useRef(false);
@@ -731,7 +758,7 @@ function SingleWheelScene({
       if (wasTouchDraggedRef.current) return;
       if (hoveredCardIndexRef.current !== null) {
         const slot = hoveredCardIndexRef.current;
-        const mesh = hitMeshesRef.current[slot] || cardMeshesRef.current[slot];
+        const mesh = cardMeshesRef.current[slot];
         if (mesh && mesh.userData) {
           const item =
             (mesh.userData.card as FloatingCardData) ||
@@ -765,10 +792,8 @@ function SingleWheelScene({
   useFrame((state, delta) => {
     if (!isVisible) return;
     const dt = Math.min(delta, 0.033);
-    const lerpAlpha = 1.0 - Math.exp(-6.0 * dt);
-    const hoverAlpha = 1.0 - Math.exp(-12.0 * dt);
-    const uvAlpha = 1.0 - Math.exp(-8.0 * dt);
 
+    // Progressive 1-texture-per-frame GPU upload
     if (pendingInitTexturesRef.current.size > 0) {
       const nextTex = pendingInitTexturesRef.current.values().next().value;
       if (nextTex) {
@@ -810,19 +835,8 @@ function SingleWheelScene({
     if (shouldRaycast) {
       hasMouseMovedRef.current = false;
       state.raycaster.setFromCamera(mouseNDC.current, state.camera);
-      const activeProxies: THREE.Mesh[] = [];
-      for (let i = 0; i < visibleSlots; i++) {
-        const proxy = hitMeshesRef.current[i];
-        if (proxy) {
-          proxy.visible = true;
-          activeProxies.push(proxy);
-        }
-      }
-      const hits = state.raycaster.intersectObjects(activeProxies, false);
-      for (let i = 0; i < activeProxies.length; i++) {
-        activeProxies[i].visible = false;
-      }
-
+      const activeMeshes = cardMeshesRef.current.filter(Boolean) as THREE.Mesh[];
+      const hits = state.raycaster.intersectObjects(activeMeshes, false);
       if (hits.length > 0) {
         hits.sort((a, b) => (b.object.renderOrder || 0) - (a.object.renderOrder || 0));
         hitSlot = hits[0].object.userData?.slotIndex ?? null;
@@ -833,89 +847,22 @@ function SingleWheelScene({
           }
         }
         const topHit = hits.find((h) => h.object.userData?.slotIndex === hitSlot);
-        if (topHit?.uv && hitSlot !== null && targetMouseUvsRef.current[hitSlot]) {
-          targetMouseUvsRef.current[hitSlot].copy(topHit.uv);
+        if (topHit?.uv && hitSlot !== null && shaderMatRefs.current[hitSlot]) {
+          shaderMatRefs.current[hitSlot]!.uniforms.uTargetMouseUv.value.copy(topHit.uv);
         }
       }
     }
-
     hoveredCardIndexRef.current = hitSlot;
     if (hitSlot !== prevHitSlotRef.current) {
       prevHitSlotRef.current = hitSlot;
       document.body.style.cursor = hitSlot !== null ? 'pointer' : 'auto';
     }
 
-    const elapsedTime = state.clock.elapsedTime;
-    const wheelVel = velocityRef.current;
-
     for (let i = 0; i < visibleSlots; i++) {
-      const mesh = cardMeshesRef.current[i];
       const mat = shaderMatRefs.current[i];
-      if (!mesh || !mat) continue;
-
+      if (!mat) continue;
       const targetHover = hitSlot === i ? 1.0 : 0.0;
-      const currentHover = THREE.MathUtils.lerp(mat.uniforms.uHover.value, targetHover, hoverAlpha);
-      mat.uniforms.uHover.value = currentHover;
-
-      const targetUv = targetMouseUvsRef.current[i];
-      if (targetUv) {
-        mat.uniforms.uMouseUv.value.lerp(targetUv, uvAlpha);
-      }
-
-      const theta = (i / visibleSlots) * Math.PI * 2 + currentTotalAngle;
-      const x = Math.sin(theta) * 2.32;
-      const y = -Math.cos(theta) * 0.88;
-      const z = Math.cos(theta) * 2.2 - 0.7;
-
-      const depthNorm = THREE.MathUtils.clamp((z + 2.9) / 4.4, 0.0, 1.0);
-      const baseScale = THREE.MathUtils.mapLinear(z, -2.9, 1.5, 0.46, 1.02);
-
-      let itemIndex: number;
-      if (totalItems <= 24) {
-        itemIndex = i % totalItems;
-      } else {
-        const lap = Math.floor((theta + Math.PI) / (Math.PI * 2));
-        itemIndex = ((i - lap * visibleSlots) % totalItems + totalItems) % totalItems;
-      }
-      const card = wheelItems[itemIndex] || wheelItems[0];
-
-      if (!slotPosCacheRef.current[i]) {
-        slotPosCacheRef.current[i] = new THREE.Vector3(x, y, z);
-        slotScaleCacheRef.current[i] = baseScale;
-      }
-
-      const hoverLiftZ = z + 0.32 * currentHover;
-      scratchTargetPos.current.set(x, y, hoverLiftZ);
-      slotPosCacheRef.current[i].lerp(scratchTargetPos.current, lerpAlpha);
-      mesh.position.copy(slotPosCacheRef.current[i]);
-
-      const targetScaleVal = baseScale * (1.0 + 0.10 * currentHover);
-      slotScaleCacheRef.current[i] = THREE.MathUtils.damp(slotScaleCacheRef.current[i], targetScaleVal, 8.0, dt);
-      mesh.scale.setScalar(slotScaleCacheRef.current[i]);
-
-      mesh.rotation.set(0, -Math.sin(theta) * 0.48, 0);
-      mesh.renderOrder = Math.round((z + 10.0) * 1000) + (currentHover > 0.1 ? 50 : 0);
-      mesh.userData = { slotIndex: i, itemIndex, card };
-      mesh.updateMatrixWorld();
-
-      const proxy = hitMeshesRef.current[i];
-      if (proxy) {
-        proxy.position.copy(mesh.position);
-        proxy.scale.copy(mesh.scale);
-        proxy.rotation.copy(mesh.rotation);
-        proxy.renderOrder = mesh.renderOrder;
-        proxy.userData = mesh.userData;
-        proxy.updateMatrixWorld();
-      }
-
-      const activeTex = GLOBAL_TEXTURE_CACHE.get(card.image);
-      if (activeTex && mat.uniforms.uTex.value !== activeTex) {
-        mat.uniforms.uTex.value = activeTex;
-      }
-      mat.uniforms.uTime.value = elapsedTime;
-      mat.uniforms.uWheelVelocity.value = wheelVel;
-      mat.uniforms.uDepthNorm.value = depthNorm;
-      mat.uniforms.uAccentColor.value.set(card.accent);
+      mat.uniforms.uHover.value = THREE.MathUtils.lerp(mat.uniforms.uHover.value, targetHover, 0.2);
     }
   });
 
@@ -929,7 +876,6 @@ function SingleWheelScene({
         wheelAngleRef={currentAngleRef}
         wheelVelocityRef={velocityRef}
         hoveredCardIndexRef={hoveredCardIndexRef}
-        visibleSlots={visibleSlots}
         isMobile={isMobile}
         isVisible={isVisible}
       />
@@ -939,16 +885,17 @@ function SingleWheelScene({
           key={slotIdx}
           slotIdx={slotIdx}
           visibleSlots={visibleSlots}
+          wheelAngleRef={currentAngleRef}
+          wheelVelocityRef={velocityRef}
           totalItems={totalItems}
           wheelItems={wheelItems}
           sizeFactor={sizeFactor}
           segments={segments}
           cardMeshesRef={cardMeshesRef}
-          hitMeshesRef={hitMeshesRef}
           shaderMatRefs={shaderMatRefs}
-          targetMouseUvsRef={targetMouseUvsRef}
           pendingInitTexturesRef={pendingInitTexturesRef}
           maxAnisotropy={maxAnisotropy}
+          isVisible={isVisible}
         />
       ))}
     </group>
