@@ -143,15 +143,18 @@ export const useAdaptiveGpuProfile = useGpuProfile;
 // -----------------------------------------------------------------------------
 let isFpsMonitoringActive = false;
 let preloaderFinished = false;
+let warmupUntilTime = 0;
 
 export function notifyPreloaderFinished(): void {
   preloaderFinished = true;
+  warmupUntilTime = typeof performance !== 'undefined' ? performance.now() + 4000 : 0;
   startLiveFpsMonitoring();
 }
 
 export function startLiveFpsMonitoring(): void {
   if (isFpsMonitoringActive || typeof window === 'undefined') return;
-  if (currentProfile.isLowEndOrIntelHD) return;
+  // Modern phones have window.devicePixelRatio >= 2 and strong GPUs: never run live downgrade on mobile!
+  if (currentProfile.isMobile || currentProfile.isLowEndOrIntelHD) return;
 
   isFpsMonitoringActive = true;
 
@@ -173,7 +176,8 @@ export function startLiveFpsMonitoring(): void {
       Boolean((window as any).__LANDSCAPE_GATE_ACTIVE) ||
       Boolean((window as any).__SETUP_OPEN);
 
-    if (!preloaderFinished || isOccluded) {
+    // Give a 4-second grace period after startup / preloader before live FPS checks begin
+    if (!preloaderFinished || now < warmupUntilTime || isOccluded) {
       resetWindow(now);
       rafId = requestAnimationFrame(checkFps);
       return;

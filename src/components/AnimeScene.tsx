@@ -434,7 +434,7 @@ function FlatMangaBackground({
       newTexture.generateMipmaps = true;
       newTexture.minFilter = THREE.LinearMipmapLinearFilter;
       newTexture.magFilter = THREE.LinearFilter;
-      newTexture.anisotropy = Math.min(isLowEnd ? 2 : 8, gl.capabilities.getMaxAnisotropy());
+      newTexture.anisotropy = 4;
       newTexture.needsUpdate = true;
 
       if (textureRef.current && textureRef.current !== initialTexture) {
@@ -497,10 +497,10 @@ function FlatMangaBackground({
     }
 
     // Wrap UV offset modulo 1.0 so floating-point precision never degrades on mobile GPUs
-    const scrollBoost = scrollProgress * 0.04;
+    const scrollBoost = scrollProgress * 0.03;
     const uOffset = wallMaterial.uniforms.uOffset.value;
-    uOffset.x = (uOffset.x + dt * (0.016 + scrollBoost)) % 1.0;
-    uOffset.y = (uOffset.y + dt * (0.011 + scrollBoost * 0.65) * (repeatYRef.current / repeatX)) % 1.0;
+    uOffset.x = (uOffset.x + dt * 0.014 + scrollBoost * dt) % 1.0;
+    uOffset.y = (uOffset.y + dt * 0.009 + scrollBoost * 0.65 * dt) % 1.0;
 
     // Zero-GC color & pointer uniform interpolation (steady crimson/obsidian wall theme permanently)
     scratchTint.current.set(steadyWallTint);
@@ -585,13 +585,13 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
 
   return (
     <div
-      className="fixed inset-0 w-screen h-[100lvh] bg-[#050508] pointer-events-none z-[1]"
+      className="fixed -top-[180px] -bottom-[180px] -left-[20px] -right-[20px] bg-[#050508] pointer-events-none z-[1]"
       style={{ pointerEvents: 'none' }}
     >
       <Canvas
         frameloop={isPopupOpen ? 'never' : 'always'}
         shadows={false}
-        dpr={profile.canvasDpr}
+        dpr={profile.isLowEndOrIntelHD ? [0.85, 1.0] : [1.25, 2.0]}
         performance={{ min: 0.5 }}
         style={{ pointerEvents: 'none', touchAction: 'pan-y' }}
         gl={{

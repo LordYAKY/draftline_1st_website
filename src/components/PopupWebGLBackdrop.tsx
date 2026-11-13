@@ -372,7 +372,8 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
 
     const resize = () => {
       if (gl.isContextLost()) return;
-      const scale = isLowEndRef.current ? 0.38 : 0.50;
+      const isMobile = window.innerWidth < 1024 || 'ontouchstart' in window;
+      const scale = isLowEndRef.current ? 0.45 : isMobile ? 0.75 : 0.72;
       canvas.width = Math.max(128, Math.round(window.innerWidth * scale));
       canvas.height = Math.max(128, Math.round(window.innerHeight * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);

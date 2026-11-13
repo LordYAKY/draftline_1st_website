@@ -679,7 +679,8 @@ function SingleWheelScene({
   const hasMouseMovedRef = useRef(false);
   const prevHitSlotRef = useRef<number | null>(null);
 
-  const { gl } = useThree();
+  const { gl, camera } = useThree();
+  const raycasterRef = useRef(new THREE.Raycaster());
   const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
   const segments = profile.isLowEndOrIntelHD ? 12 : 20;
 
@@ -847,24 +848,33 @@ function SingleWheelScene({
   }, [gl, hoveredCardIndexRef]);
 
   useEffect(() => {
-    const onCanvasClick = () => {
-      if (isLightboxOpen) return;
-      if (wasTouchDraggedRef.current || wasPointerDraggedRef.current) return;
-      if (hoveredCardIndexRef.current !== null) {
-        const slot = hoveredCardIndexRef.current;
-        const mesh = cardMeshesRef.current[slot];
-        if (mesh && mesh.userData) {
-          const item =
-            (mesh.userData.card as FloatingCardData) ||
-            (mesh.userData.itemIndex !== undefined ? wheelItems[mesh.userData.itemIndex] : wheelItems[slot]);
-          if (item && !item.isBlank) onSelectCard(item);
+    const onCanvasClick = (e: MouseEvent) => {
+      if (isLightboxOpen || wasTouchDraggedRef.current || wasPointerDraggedRef.current) return;
+      const rect = gl.domElement.getBoundingClientRect();
+      if (!rect) return;
+      const clickNDC = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycasterRef.current.setFromCamera(clickNDC, camera);
+      const activeMeshes = cardMeshesRef.current.filter(Boolean) as THREE.Mesh[];
+      const hits = raycasterRef.current.intersectObjects(activeMeshes, false);
+      if (hits.length > 0) {
+        hits.sort((a, b) => (b.object.renderOrder || 0) - (a.object.renderOrder || 0));
+        const topObj = hits[0].object;
+        const slot = topObj.userData?.slotIndex;
+        const item =
+          (topObj.userData?.card as FloatingCardData) ||
+          (topObj.userData?.itemIndex !== undefined ? wheelItems[topObj.userData.itemIndex] : wheelItems[slot]);
+        if (item && !item.isBlank) {
+          onSelectCard(item);
         }
       }
     };
     const dom = gl.domElement;
     dom.addEventListener('click', onCanvasClick);
     return () => dom.removeEventListener('click', onCanvasClick);
-  }, [gl, isLightboxOpen, onSelectCard, hoveredCardIndexRef, wheelItems]);
+  }, [gl, camera, isLightboxOpen, onSelectCard, wheelItems]);
 
   useEffect(() => {
     const handleWindowWheel = (e: WheelEvent) => {

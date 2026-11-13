@@ -200,8 +200,8 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         }
       `}</style>
 
-      {/* Continuous Full-Page Dark Atmospheric Backdrop */}
-      <div className="fixed -top-[20lvh] -bottom-[20lvh] left-0 right-0 w-screen h-[140lvh] pointer-events-none bg-gradient-to-b from-[#050508]/30 via-[#050508]/15 to-[#050508]/40 z-0" />
+      {/* Continuous Full-Page Dark Atmospheric Backdrop (Explicit -180px overscan prevents address-bar glitch) */}
+      <div className="fixed -top-[180px] -bottom-[180px] -left-[20px] -right-[20px] pointer-events-none bg-gradient-to-b from-[#050508]/30 via-[#050508]/15 to-[#050508]/40 z-0" />
 
       {/* ========================================================================= */}
       {/* SECTION 1: HERO -> Dead-Center Framing (Watch Showreel Modal)             */}
