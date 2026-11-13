@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback } from 'react';
 import gsap from 'gsap';
-import { PopupWebGLBackdrop } from './PopupWebGLBackdrop';
+import { PopupWebGLBackdrop, setSharedBackdropReveal } from './PopupWebGLBackdrop';
 import { CustomVideoPlayer } from './CustomVideoPlayer';
 import { useSiteData } from '../context/SiteDataContext';
 
@@ -9,81 +9,113 @@ interface ShowreelModalProps {
   onClose: () => void;
 }
 
+const DEFAULT_SHOWREEL_FALLBACK =
+  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4';
+
+const MemoCustomVideoPlayer = React.memo(CustomVideoPlayer);
+
 export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose }) => {
   const modalRef = useRef<HTMLDivElement>(null);
-  const [revealVal, setRevealVal] = useState(0);
-  const [isClosing, setIsClosing] = useState(false);
+  const revealObjRef = useRef({ val: 0 });
+  const isClosingRef = useRef(false);
 
   const { data, themeColors } = useSiteData();
+  const accent = themeColors?.primaryAccent || '#E61E32';
 
-  // Graceful Animated Exit Choreography: Card out first (0.00s-0.20s), background collapse (0.16s-0.45s)
+  // Graceful Animated Exit Choreography (Zero React re-renders during tween)
   const handleClose = useCallback(() => {
-    if (isClosing) return;
-    setIsClosing(true);
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
 
+    gsap.killTweensOf(revealObjRef.current);
     if (modalRef.current) {
+      gsap.killTweensOf(modalRef.current);
+      modalRef.current.style.willChange = 'transform, opacity';
       gsap.to(modalRef.current, {
         opacity: 0,
         scale: 0.94,
-        duration: 0.20,
+        duration: 0.2,
         ease: 'power2.in',
       });
     }
 
-    const revealObj = { val: 1 };
-    gsap.to(revealObj, {
+    gsap.to(revealObjRef.current, {
       val: 0,
       duration: 0.28,
-      delay: 0.16,
+      delay: 0.14,
       ease: 'power3.inOut',
-      onUpdate: () => setRevealVal(revealObj.val),
+      onUpdate: () => setSharedBackdropReveal(revealObjRef.current.val),
       onComplete: () => {
+        isClosingRef.current = false;
         onClose();
-        setIsClosing(false);
       },
     });
-  }, [isClosing, onClose]);
+  }, [onClose]);
 
-  // Animate In: Background first (0.00s-0.34s), Popup Card second (0.32s-0.68s)
+  // Animate In: Background first, Cinema Window second
   useEffect(() => {
-    if (isOpen) {
-      setIsClosing(false);
-      setRevealVal(0);
+    if (!isOpen) return;
 
-      const revealObj = { val: 0 };
-      gsap.to(revealObj, {
-        val: 1,
-        duration: 0.34,
-        ease: 'power3.out',
-        onUpdate: () => setRevealVal(revealObj.val),
-      });
+    isClosingRef.current = false;
+    revealObjRef.current.val = 0;
+    setSharedBackdropReveal(0);
 
-      if (modalRef.current) {
-        gsap.fromTo(
-          modalRef.current,
-          { opacity: 0, scale: 0.92, y: 16 },
-          { opacity: 1, scale: 1.0, y: 0, duration: 0.36, delay: 0.32, ease: 'back.out(1.3)' }
-        );
-      }
+    gsap.to(revealObjRef.current, {
+      val: 1,
+      duration: 0.34,
+      ease: 'power3.out',
+      onUpdate: () => setSharedBackdropReveal(revealObjRef.current.val),
+    });
+
+    const modalEl = modalRef.current;
+    if (modalEl) {
+      modalEl.style.willChange = 'transform, opacity';
+      gsap.fromTo(
+        modalEl,
+        { opacity: 0, scale: 0.92, y: 16 },
+        {
+          opacity: 1,
+          scale: 1.0,
+          y: 0,
+          duration: 0.36,
+          delay: 0.28,
+          ease: 'back.out(1.3)',
+          onComplete: () => {
+            if (modalRef.current) {
+              modalRef.current.style.willChange = 'auto';
+            }
+          },
+        }
+      );
     }
+
+    const revealTarget = revealObjRef.current;
+    return () => {
+      gsap.killTweensOf(revealTarget);
+      if (modalEl) gsap.killTweensOf(modalEl);
+    };
   }, [isOpen]);
 
-  // Escape key handler & scroll freeze
+  // Escape key handler & unified scroll freeze (Lenis + iOS Safari modal-lock)
   useEffect(() => {
+    if (!isOpen) return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') handleClose();
     };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      document.documentElement.classList.add('modal-lock');
-      document.body.classList.add('modal-lock');
-      document.body.style.overflow = 'hidden';
-    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    document.documentElement.classList.add('modal-lock');
+    document.body.classList.add('modal-lock');
+    document.body.style.overflow = 'hidden';
+    (window as any).__lenis?.stop();
+
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       document.documentElement.classList.remove('modal-lock');
       document.body.classList.remove('modal-lock');
       document.body.style.overflow = '';
+      (window as any).__lenis?.start();
     };
   }, [isOpen, handleClose]);
 
@@ -100,8 +132,8 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
     >
       {/* Live Volumetric WebGL Corona */}
       <PopupWebGLBackdrop
-        accentColor={themeColors?.primaryAccent || '#E61E32'}
-        reveal={revealVal}
+        accentColor={accent}
+        reveal={0}
         onClose={handleClose}
       />
 
@@ -109,14 +141,17 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative max-lg:w-[44vw] max-lg:max-w-[350px] max-lg:h-auto lg:w-full lg:max-w-4xl rounded-xl bg-[#08080c] border border-white/15 shadow-2xl overflow-visible"
+        style={{
+          boxShadow: `0 25px 90px rgba(0,0,0,0.95), 0 0 65px -16px ${accent}45`,
+        }}
+        className="relative z-10 max-lg:w-[76vw] max-lg:max-w-[640px] max-lg:h-auto lg:w-full lg:max-w-4xl rounded-xl lg:rounded-2xl bg-[#08080c] border border-white/15 overflow-visible"
       >
-        <CustomVideoPlayer
+        <MemoCustomVideoPlayer
           youtubeUrl={data.navbar.showreelYoutubeUrl}
-          fallbackVideoUrl={data.navbar.showreelFallbackVideoUrl}
+          fallbackVideoUrl={data.navbar.showreelFallbackVideoUrl || DEFAULT_SHOWREEL_FALLBACK}
           posterUrl={data.aboutStudio.bannerImage || '/about/1.jpg'}
           title={data.navbar.showreelTitle}
-          accentColor={themeColors?.primaryAccent || '#E61E32'}
+          accentColor={accent}
           onClose={handleClose}
         />
       </div>
