@@ -194,25 +194,32 @@ export function setSharedBackdropReveal(reveal: number) {
 export function useIsAnyPopupOpen(): boolean {
   const checkOpen = () =>
     activeBackdrop.isOpen ||
-    (typeof window !== 'undefined' && Boolean((window as any).__SETUP_OPEN));
+    (typeof window !== 'undefined' &&
+      (Boolean((window as any).__SETUP_OPEN) ||
+        Boolean((window as any).__LANDSCAPE_GATE_ACTIVE)));
 
   const [isOpen, setIsOpen] = useState(checkOpen);
 
   useEffect(() => {
     const l = (d: SharedBackdropData) => {
-      const isSetup = typeof window !== 'undefined' && Boolean((window as any).__SETUP_OPEN);
-      setIsOpen(d.isOpen || isSetup);
+      const isBlocked =
+        typeof window !== 'undefined' &&
+        (Boolean((window as any).__SETUP_OPEN) ||
+          Boolean((window as any).__LANDSCAPE_GATE_ACTIVE));
+      setIsOpen(d.isOpen || isBlocked);
     };
     listeners.add(l);
 
-    const onSetupChange = () => {
+    const onStateChange = () => {
       setIsOpen(checkOpen());
     };
-    window.addEventListener('setup-visibility-change', onSetupChange);
+    window.addEventListener('setup-visibility-change', onStateChange);
+    window.addEventListener('landscape-gate-change', onStateChange);
 
     return () => {
       listeners.delete(l);
-      window.removeEventListener('setup-visibility-change', onSetupChange);
+      window.removeEventListener('setup-visibility-change', onStateChange);
+      window.removeEventListener('landscape-gate-change', onStateChange);
     };
   }, []);
 
@@ -222,7 +229,9 @@ export function useIsAnyPopupOpen(): boolean {
 export function isAnyPopupOpenNow(): boolean {
   return (
     activeBackdrop.isOpen ||
-    (typeof window !== 'undefined' && Boolean((window as any).__SETUP_OPEN))
+    (typeof window !== 'undefined' &&
+      (Boolean((window as any).__SETUP_OPEN) ||
+        Boolean((window as any).__LANDSCAPE_GATE_ACTIVE)))
   );
 }
 
