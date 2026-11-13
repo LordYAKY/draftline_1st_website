@@ -9,56 +9,86 @@ export interface GpuQualityProfile {
 }
 
 export function detectHardwareProfile(): GpuQualityProfile {
-  const isMobile =
-    typeof window !== 'undefined' &&
-    (window.innerWidth < 1024 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return {
+      isLowEndOrIntelHD: false,
+      isMobile: false,
+      canvasDpr: [1, 1.5],
+      shaderScale: 1.0,
+      enablePostProcessing: true,
+    };
+  }
+
+  const ua = navigator.userAgent || '';
+  const isIPadOS = /Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+  const isMobileUA = /iPhone|iPad|iPod|Android|Mobile|Silk/i.test(ua) || isIPadOS;
+  const hasCoarsePointer =
+    'ontouchstart' in window ||
+    (navigator.maxTouchPoints || 0) > 0 ||
+    Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
+  const isMobile = isMobileUA || (hasCoarsePointer && window.innerWidth < 1024);
 
   let isLowEndGPU = false;
+  let rendererStr = '';
+
   try {
-    const canvas = document.createElement('canvas');
-    const gl = (canvas.getContext('webgl') || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
+    const probeCanvas = document.createElement('canvas');
+    probeCanvas.width = 1;
+    probeCanvas.height = 1;
+    const gl = (probeCanvas.getContext('webgl') ||
+      probeCanvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
+
     if (gl) {
       const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
-      const renderer = debugInfo ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)) : '';
-      // Detect integrated Intel HD / UHD / old Iris, software renderers, or low-end mobile GPUs:
-      if (/Intel.*(HD|UHD|Graphics 4|Graphics 5|Graphics 6)|SwiftShader|Basic Render|Mali-T|Adreno \(TM\) [345]/i.test(renderer)) {
+      rendererStr = debugInfo
+        ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || '')
+        : String(gl.getParameter(gl.RENDERER) || '');
+
+      // Detect Intel HD/UHD/legacy Iris, software renderers, and older mobile GPUs
+      if (
+        /Intel.*(HD|UHD|Iris\(TM\) Plus|Iris\(TM\) Graphics|Graphics [456])|SwiftShader|Basic Render|llvmpipe|Mali-[TG][1-7]|Adreno \(TM\) [3456][0123]/i.test(
+          rendererStr
+        )
+      ) {
         isLowEndGPU = true;
       }
-    }
-  } catch {}
 
-  // Brave Browser blocks UNMASKED_RENDERER_WEBGL to prevent fingerprinting.
-  // Check deviceMemory (<= 4GB RAM) and hardwareConcurrency (<= 4 CPU cores) to catch low-end laptops in Brave!
-  if (typeof navigator !== 'undefined') {
-    const ramGB = (navigator as any).deviceMemory || 8;
-    const cpuCores = navigator.hardwareConcurrency || 8;
-    if (ramGB <= 4 || cpuCores <= 4) {
-      isLowEndGPU = true;
+      // Immediately release the probe WebGL context so Safari's context budget stays free
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
+  } catch {
+    // Ignore WebGL probe errors in restricted environments
+  }
+
+  // Catch low-RAM / low-core laptops & older iOS devices (where deviceMemory is undefined)
+  const ramGB = (navigator as any).deviceMemory;
+  const cpuCores = navigator.hardwareConcurrency || 8;
+  if ((typeof ramGB === 'number' && ramGB <= 4) || cpuCores <= 4) {
+    isLowEndGPU = true;
   }
 
   if (isMobile) {
     return {
       isLowEndOrIntelHD: isLowEndGPU,
       isMobile: true,
-      canvasDpr: isLowEndGPU ? [0.65, 0.8] : [1, 1.15],
-      shaderScale: isLowEndGPU ? 0.45 : 0.65,
+      canvasDpr: isLowEndGPU ? [0.7, 0.85] : [1, 1.2],
+      shaderScale: isLowEndGPU ? 0.42 : 0.62,
       enablePostProcessing: false,
     };
   }
 
   if (isLowEndGPU) {
-    // Low-end Intel HD / UHD Laptop Mode: keeps all 3D scenes & shaders, but cuts pixel fillrate by 3x for locked 60FPS!
     return {
       isLowEndOrIntelHD: true,
       isMobile: false,
-      canvasDpr: [0.6, 0.75],
+      canvasDpr: [0.65, 0.8],
       shaderScale: 0.4,
-      enablePostProcessing: false, // Bypasses heavy EffectComposer framebuffer copies on Intel HD
+      enablePostProcessing: false,
     };
   }
 
-  // High-End Dedicated PC GPU (NVIDIA / AMD / Apple M-Series) -> 100% Maximum Ultra Quality!
+  // High-End Dedicated PC GPU (NVIDIA / AMD / Apple M-Series)
   return {
     isLowEndOrIntelHD: false,
     isMobile: false,
@@ -87,6 +117,7 @@ export function useGpuProfile(): GpuQualityProfile {
   const [profile, setProfile] = useState<GpuQualityProfile>(currentProfile);
 
   useEffect(() => {
+    setProfile(currentProfile);
     const handler = (newProfile: GpuQualityProfile) => setProfile(newProfile);
     listeners.add(handler);
     return () => {
@@ -100,9 +131,7 @@ export function useGpuProfile(): GpuQualityProfile {
 export const useAdaptiveGpuProfile = useGpuProfile;
 
 // -----------------------------------------------------------------------------
-// Live FPS Fallback Listener:
-// If average FPS < 42 over any 40-frame window while scrolling or viewing the 3D Wheel,
-// automatically switch the profile into isLowEndOrIntelHD = true mode dynamically!
+// Live FPS Fallback Monitor (Outlier- & Tab-Switch-Safe)
 // -----------------------------------------------------------------------------
 let isFpsMonitoringActive = false;
 let preloaderFinished = false;
@@ -120,40 +149,66 @@ export function startLiveFpsMonitoring(): void {
 
   let frameCount = 0;
   let windowStartTime = performance.now();
+  let lastFrameTime = windowStartTime;
+  let consecutiveSlowWindows = 0;
   let rafId = 0;
 
+  const resetWindow = (now: number) => {
+    frameCount = 0;
+    windowStartTime = now;
+    lastFrameTime = now;
+  };
+
   const checkFps = (now: number) => {
-    if (!preloaderFinished) {
-      windowStartTime = now;
-      frameCount = 0;
+    const isOccluded =
+      document.hidden ||
+      Boolean((window as any).__LANDSCAPE_GATE_ACTIVE) ||
+      Boolean((window as any).__SETUP_OPEN);
+
+    if (!preloaderFinished || isOccluded) {
+      resetWindow(now);
+      rafId = requestAnimationFrame(checkFps);
+      return;
+    }
+
+    // Ignore single-frame OS / tab-restore stalls (> 250ms) so fast PCs aren't falsely downgraded
+    const frameDelta = now - lastFrameTime;
+    lastFrameTime = now;
+    if (frameDelta > 250) {
+      resetWindow(now);
       rafId = requestAnimationFrame(checkFps);
       return;
     }
 
     frameCount++;
 
-    // Measure real frame times over a 40-frame window
-    if (frameCount >= 40) {
+    if (frameCount >= 45) {
       const elapsed = now - windowStartTime;
       const fps = (frameCount * 1000) / Math.max(elapsed, 1);
 
-      // Tab was hidden or lagging heavily
-      if (!document.hidden && fps < 42) {
-        console.warn(`[GPU Tier] Low FPS detected (${fps.toFixed(1)} FPS < 42). Auto-switching to Low-End / Intel HD mode.`);
-        currentProfile = {
-          ...currentProfile,
-          isLowEndOrIntelHD: true,
-          canvasDpr: currentProfile.isMobile ? [0.65, 0.75] : [0.65, 0.75],
-          shaderScale: 0.38,
-          enablePostProcessing: false,
-        };
-        notifyListeners();
-        isFpsMonitoringActive = false;
-        return;
+      if (fps < 44) {
+        consecutiveSlowWindows++;
+        if (consecutiveSlowWindows >= 2) {
+          console.warn(
+            `[GPU Tier] Sustained low FPS detected (${fps.toFixed(1)} FPS). Switching to Low-End / Intel HD profile.`
+          );
+          currentProfile = {
+            ...currentProfile,
+            isLowEndOrIntelHD: true,
+            canvasDpr: [0.65, 0.8],
+            shaderScale: 0.4,
+            enablePostProcessing: false,
+          };
+          notifyListeners();
+          isFpsMonitoringActive = false;
+          cancelAnimationFrame(rafId);
+          return;
+        }
+      } else {
+        consecutiveSlowWindows = 0;
       }
 
-      frameCount = 0;
-      windowStartTime = now;
+      resetWindow(now);
     }
 
     rafId = requestAnimationFrame(checkFps);
@@ -162,7 +217,6 @@ export function startLiveFpsMonitoring(): void {
   rafId = requestAnimationFrame(checkFps);
 }
 
-// Auto-start monitoring when preloader completes or after fallback timeout (6s)
 if (typeof window !== 'undefined') {
   setTimeout(() => {
     if (!isFpsMonitoringActive && !currentProfile.isLowEndOrIntelHD) {
