@@ -47,15 +47,19 @@ const FRAG_SHADER = `
     return 130.0 * dot(m, g);
   }
 
-  float fbm(vec2 p) {
-    float total = 0.0;
-    float amp = 0.5;
-    for (int i = 0; i < FBM_OCTAVES; i++) {
-      total += amp * (snoise(p) * 0.5 + 0.5);
-      p = p * 2.05 + vec2(1.7, 4.3);
-      amp *= 0.5;
+  float fbm2(vec2 p) {
+    return 0.65 * (snoise(p) * 0.5 + 0.5) + 0.35 * (snoise(p * 2.03 + vec2(1.7, 9.2)) * 0.5 + 0.5);
+  }
+
+  float fbm3(vec2 p) {
+    float f = 0.0;
+    float w = 0.52;
+    for (int i = 0; i < 3; i++) {
+      f += w * (snoise(p) * 0.5 + 0.5);
+      p = p * 2.03 + vec2(1.7, 9.2);
+      w *= 0.48;
     }
-    return total;
+    return f;
   }
 
   float flowParticles(vec2 p, vec2 warp, float speed, float scale, float density) {
@@ -96,12 +100,13 @@ const FRAG_SHADER = `
     vec2 p0 = p * 2.2 - dir * (ph0 * 0.55) + orbit1 * 0.35;
     vec2 p1 = p * 2.2 - dir * (ph1 * 0.55) + orbit2 * 0.35 + vec2(4.7, 2.3);
 
-    vec2 q0 = vec2(fbm(p0), fbm(p0 + vec2(5.2, 1.3)));
-    vec2 q1 = vec2(fbm(p1), fbm(p1 + vec2(5.2, 1.3)));
-    vec2 q = mix(q0, q1, flowBlend);
+    vec2 q = vec2(
+      fbm2(p * 1.9 + orbit1 * 0.35),
+      fbm2(p * 1.9 + vec2(5.2, 1.3) + orbit2 * 0.35)
+    );
 
-    float smoke0 = fbm(p0 * 1.25 + q * 1.6);
-    float smoke1 = fbm(p1 * 1.25 + q * 1.6);
+    float smoke0 = fbm3(p * 2.4 - dir * (ph0 * 0.55) + q * 1.55);
+    float smoke1 = fbm3(p * 2.4 - dir * (ph1 * 0.55) + q * 1.55 + vec2(4.7, 2.3));
     float rawSmoke = mix(smoke0, smoke1, flowBlend);
 
     // 2. Carve DEEP DARK OBSIDIAN VALLEYS so smoke plumes are distinct & never blinding:
@@ -258,10 +263,8 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
     gl.shaderSource(vert, VERT_SHADER);
     gl.compileShader(vert);
 
-    const octaves = (profile.isLowEndOrIntelHD || profile.isMobile) ? 3 : 5;
-    const finalFragSrc = `#define FBM_OCTAVES ${octaves}\n` + FRAG_SHADER;
     const frag = gl.createShader(gl.FRAGMENT_SHADER)!;
-    gl.shaderSource(frag, finalFragSrc);
+    gl.shaderSource(frag, FRAG_SHADER);
     gl.compileShader(frag);
 
     const program = gl.createProgram()!;
@@ -291,9 +294,10 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
     const uRevealLoc = gl.getUniformLocation(program, 'uReveal');
 
     const resize = () => {
-      const scale = profile.shaderScale;
-      canvas.width = Math.max(128, Math.floor(window.innerWidth * scale));
-      canvas.height = Math.max(128, Math.floor(window.innerHeight * scale));
+      // 0.5x resolution (0.40x on low-end/mobile) with smooth hardware bilinear filtering
+      const scale = (profile.isLowEndOrIntelHD || profile.isMobile) ? 0.40 : 0.50;
+      canvas.width = Math.max(128, Math.round(window.innerWidth * scale));
+      canvas.height = Math.max(128, Math.round(window.innerHeight * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
     resize();
@@ -301,6 +305,7 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
     window.addEventListener('orientationchange', resize);
 
     const startTime = performance.now();
+    let lastFrameTime = 0;
 
     const render = (now: number) => {
       if (document.hidden || !backdropRef.current.isOpen || backdropRef.current.reveal <= 0.001) {
@@ -309,6 +314,13 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
         return;
       }
       animIdRef.current = requestAnimationFrame(render);
+
+      // Cap at 60 FPS (15.5ms) so high refresh 144Hz/240Hz monitors do not run redundant smoke passes
+      if (now - lastFrameTime < 15.5) {
+        return;
+      }
+      lastFrameTime = now;
+
       const elapsed = (now - startTime) * 0.001;
       const [r, g, b] = hexToRgb(backdropRef.current.accentColor || '#E61E32');
 
@@ -366,7 +378,7 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
       if (vert) gl.deleteShader(vert);
       if (frag) gl.deleteShader(frag);
     };
-  }, [profile.shaderScale, profile.isLowEndOrIntelHD]);
+  }, [profile.isLowEndOrIntelHD, profile.isMobile]);
 
   const isVisible = backdrop.isOpen && backdrop.reveal > 0.001;
 

@@ -154,16 +154,6 @@ const CARD_FRAGMENT_SHADER = `
       return;
     }
 
-    if (uHover < 0.01 && abs(uWheelVelocity) < 0.003) {
-      vec3 col = texture2D(uTex, vUv).rgb;
-      col = mix(vec3(0.08, 0.02, 0.04), col, smoothstep(0.0, 0.85, uDepthNorm * 0.75 + 0.25));
-      vec2 edgeDist = min(vUv, 1.0 - vUv);
-      float borderMask = smoothstep(0.022, 0.006, min(edgeDist.x, edgeDist.y * 0.6));
-      col = mix(col, uAccentColor, borderMask * 0.35);
-      gl_FragColor = vec4(col, 1.0);
-      return;
-    }
-
     // 1. 3D Interior Window Parallax (zooms 5% & shifts based on 3D view angle & cursor):
     vec2 parallaxOffset = (uMouseUv - 0.5) * uHover * 0.035;
     vec2 uv = (vUv - 0.5) * (1.0 - 0.06 * uHover) + 0.5 + parallaxOffset;
@@ -478,17 +468,50 @@ function SingleWheelSlot({
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const hitProxyRef = useRef<THREE.Mesh>(null);
-  const matRef = useRef<THREE.ShaderMaterial>(null);
   const currentPos = useRef(new THREE.Vector3(0, 0, 0));
   const currentScale = useRef(1.0);
 
   const initialItemIndex = slotIdx % totalItems;
   const initialCard = wheelItems[initialItemIndex] || wheelItems[0];
 
+  const initialTex = useMemo(() => {
+    return GLOBAL_TEXTURE_CACHE.get(initialCard.image) || getTinyPreviewTexture(initialCard.image);
+  }, [initialCard.image]);
+
+  // Instantiate each card's THREE.ShaderMaterial ONCE inside useMemo with an empty [] dependency array
+  const cardMaterial = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      vertexShader: CARD_VERTEX_SHADER,
+      fragmentShader: CARD_FRAGMENT_SHADER,
+      uniforms: {
+        uTex: { value: initialTex },
+        uIsBlank: { value: initialCard.isBlank ? 1.0 : 0.0 },
+        uTime: { value: 0.0 },
+        uHover: { value: 0.0 },
+        uWheelVelocity: { value: 0.0 },
+        uDepthNorm: { value: 0.0 },
+        uOpacity: { value: 1.0 },
+        uMouseUv: { value: new THREE.Vector2(0.5, 0.5) },
+        uTargetMouseUv: { value: new THREE.Vector2(0.5, 0.5) },
+        uAccentColor: { value: new THREE.Color(initialCard.accent) },
+      },
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    return () => {
+      cardMaterial.dispose();
+    };
+  }, [cardMaterial]);
+
   // Register hit-proxy mesh and shader material refs for ultra-fast raycasting & hover driving
   useEffect(() => {
     cardMeshesRef.current[slotIdx] = hitProxyRef.current;
-    shaderMatRefs.current[slotIdx] = matRef.current;
+    shaderMatRefs.current[slotIdx] = cardMaterial;
     if (hitProxyRef.current) {
       hitProxyRef.current.userData = { slotIndex: slotIdx, itemIndex: initialItemIndex, card: initialCard };
     }
@@ -499,7 +522,7 @@ function SingleWheelSlot({
       cardMeshesRef.current[slotIdx] = null;
       shaderMatRefs.current[slotIdx] = null;
     };
-  }, [slotIdx, initialItemIndex, initialCard, cardMeshesRef, shaderMatRefs]);
+  }, [slotIdx, initialItemIndex, initialCard, cardMeshesRef, shaderMatRefs, cardMaterial]);
 
   // Preload textures for all items assigned to this slot
   useEffect(() => {
@@ -520,30 +543,9 @@ function SingleWheelSlot({
     }
   }, [slotIdx, totalItems, visibleSlots, wheelItems]);
 
-  const initialTex = useMemo(() => {
-    return GLOBAL_TEXTURE_CACHE.get(initialCard.image) || getTinyPreviewTexture(initialCard.image);
-  }, [initialCard.image]);
-
-  const uniforms = useMemo(
-    () => ({
-      uTex: { value: initialTex },
-      uIsBlank: { value: initialCard.isBlank ? 1.0 : 0.0 },
-      uTime: { value: 0.0 },
-      uHover: { value: 0.0 },
-      uWheelVelocity: { value: 0.0 },
-      uDepthNorm: { value: 0.0 },
-      uOpacity: { value: 1.0 },
-      uMouseUv: { value: new THREE.Vector2(0.5, 0.5) },
-      uTargetMouseUv: { value: new THREE.Vector2(0.5, 0.5) },
-      uAccentColor: { value: new THREE.Color(initialCard.accent) },
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  );
-
   useFrame((state, delta) => {
     if (!isVisible) return;
-    if (!meshRef.current || !matRef.current) return;
+    if (!meshRef.current) return;
 
     const dt = Math.min(delta, 0.033);
     const lerpAlpha = 1.0 - Math.exp(-6.0 * dt);
@@ -571,13 +573,13 @@ function SingleWheelSlot({
     meshRef.current.userData = { slotIndex: slotIdx, itemIndex, card };
 
     // Smoothly lerp uMouseUv toward uTargetMouseUv
-    matRef.current.uniforms.uMouseUv.value.lerp(
-      matRef.current.uniforms.uTargetMouseUv.value,
+    cardMaterial.uniforms.uMouseUv.value.lerp(
+      cardMaterial.uniforms.uTargetMouseUv.value,
       0.12
     );
 
     // Position with hover lift
-    const currentHover = matRef.current.uniforms.uHover.value;
+    const currentHover = cardMaterial.uniforms.uHover.value;
     const hoverLiftZ = z + 0.32 * currentHover;
     const targetPos = new THREE.Vector3(x, y, hoverLiftZ);
     currentPos.current.lerp(targetPos, lerpAlpha);
@@ -610,15 +612,15 @@ function SingleWheelSlot({
 
     // Update shader uniforms imperatively (ensuring real full-color pictures display immediately!)
     const activeTex = GLOBAL_TEXTURE_CACHE.get(card.image);
-    if (activeTex && matRef.current.uniforms.uTex.value !== activeTex) {
-      matRef.current.uniforms.uTex.value = activeTex;
-      matRef.current.uniformsNeedUpdate = true;
+    if (activeTex && cardMaterial.uniforms.uTex.value !== activeTex) {
+      cardMaterial.uniforms.uTex.value = activeTex;
+      cardMaterial.uniformsNeedUpdate = true;
     }
-    matRef.current.uniforms.uTime.value = state.clock.elapsedTime;
-    matRef.current.uniforms.uWheelVelocity.value = wheelVelocity;
-    matRef.current.uniforms.uDepthNorm.value = depthNorm;
-    matRef.current.uniforms.uAccentColor.value.set(card.accent);
-    matRef.current.uniforms.uOpacity.value = 1.0;
+    cardMaterial.uniforms.uTime.value = state.clock.elapsedTime;
+    cardMaterial.uniforms.uWheelVelocity.value = wheelVelocity;
+    cardMaterial.uniforms.uDepthNorm.value = depthNorm;
+    cardMaterial.uniforms.uAccentColor.value.set(card.accent);
+    cardMaterial.uniforms.uOpacity.value = 1.0;
   });
 
   return (
@@ -639,6 +641,7 @@ function SingleWheelSlot({
       {/* Razor-sharp 20x20 subdivided visual card mesh with custom shader */}
       <mesh
         ref={meshRef}
+        material={cardMaterial}
         onClick={(e) => {
           e.stopPropagation();
           const currentCard = meshRef.current?.userData?.card || initialCard;
@@ -646,16 +649,6 @@ function SingleWheelSlot({
         }}
       >
         <planeGeometry args={[0.64 * sizeFactor, 0.40 * sizeFactor, 20, 20]} />
-        <shaderMaterial
-          ref={matRef}
-          vertexShader={CARD_VERTEX_SHADER}
-          fragmentShader={CARD_FRAGMENT_SHADER}
-          uniforms={uniforms}
-          transparent={true}
-          depthTest={false}
-          depthWrite={false}
-          side={THREE.DoubleSide}
-        />
       </mesh>
     </>
   );
@@ -695,6 +688,7 @@ function SingleWheelScene({
   const mouseNDC = useRef(new THREE.Vector2(-999, -999));
   const isPointerInBoundsRef = useRef(false);
   const hasMouseMovedRef = useRef(false);
+  const prevHitSlotRef = useRef<number | null>(null);
 
   const { gl } = useThree();
 
@@ -901,7 +895,10 @@ function SingleWheelScene({
       }
     }
     hoveredCardIndexRef.current = hitSlot;
-    document.body.style.cursor = hitSlot !== null ? 'pointer' : 'auto';
+    if (hitSlot !== prevHitSlotRef.current) {
+      prevHitSlotRef.current = hitSlot;
+      document.body.style.cursor = hitSlot !== null ? 'pointer' : 'auto';
+    }
 
     // Drive uHover for all visible cards directly here
     for (let i = 0; i < visibleSlots; i++) {
