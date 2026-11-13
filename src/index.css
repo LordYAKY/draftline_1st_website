@@ -442,3 +442,26 @@ html.lenis, html.lenis body {
   }
 }
 
+/* Sub-FHD / 1366x768 Laptops compact fit for Contact Form */
+@media (min-width: 1024px) and (max-height: 850px) {
+  .contact-modal-container {
+    max-height: 86vh !important;
+    padding: 1.5rem !important;
+  }
+}
+
+/* 1920px+ Monitor Preview Boost for Section 3 (Now Streaming) */
+@media (min-width: 1920px) {
+  .streaming-preview-col {
+    width: 45vw !important;
+    max-width: 760px !important;
+  }
+  .streaming-preview-col .preview-card-title {
+    font-size: 3.75rem !important;
+  }
+  .streaming-preview-col p {
+    font-size: 0.975rem !important;
+    max-width: 560px !important;
+  }
+}
+

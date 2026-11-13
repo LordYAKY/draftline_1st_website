@@ -3,7 +3,7 @@ WEBSITE TEMPLATE & 3D ENGINE LICENSE AGREEMENT
 Creator / Studio: Yaki Fuyumi (Available on Contra)
 ===================================================================
 
-Thank you for purchasing this 3D interactive website template.
+Thank you for purchasing this website template.
 Your purchase grants you a license under one of the two tiers below
 depending on the option selected at checkout:
 
@@ -26,6 +26,6 @@ depending on the option selected at checkout:
 - You may NOT resell or redistribute the raw template package itself
   as a competing template product on marketplaces.
 
-For custom 3D WebGL commissions, bespoke shaders, or support:
+For custom 3D WebGL commissions, shaders, or support:
 Contact Yaki Fuyumi on Contra.
 ===================================================================

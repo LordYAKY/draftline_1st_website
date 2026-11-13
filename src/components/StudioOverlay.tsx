@@ -288,14 +288,14 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       {/* ========================================================================= */}
       <section
         id="section-03"
-        className="relative min-h-screen my-0 py-28 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-hidden"
+        className="relative min-h-screen my-0 pt-28 pb-24 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-visible"
       >
         <div className="absolute inset-y-0 right-0 w-full md:w-4/5 lg:w-3/5 bg-gradient-to-l from-[#050508]/95 via-[#050508]/80 to-transparent pointer-events-none [mask-image:linear-gradient(to_bottom,transparent_0%,black_72px,black_calc(100%-72px),transparent_100%)]" />
 
-        <div className="relative z-10 w-full flex flex-col md:flex-row items-start md:items-center justify-between gap-8 md:gap-[5vw]">
-          {/* LEFT SIDE: 2-Layer GPU Preview Showcase Card (Caps VRAM to 2 textures) */}
+        <div className="relative z-10 w-full flex flex-col md:flex-row items-start justify-between gap-8 md:gap-[5vw] overflow-visible">
+          {/* LEFT SIDE: 2-Layer GPU Preview Showcase Card (Sticky for long lists & enlarged on 1920px+) */}
           {activeSeries && (
-            <div className="flex flex-col w-full md:w-[38vw] max-w-[560px] shrink-0 relative select-none">
+            <div className="streaming-preview-col flex flex-col w-full md:w-[38vw] max-w-[560px] min-[1920px]:w-[45vw] min-[1920px]:max-w-[760px] shrink-0 relative select-none md:sticky md:top-28 md:self-start z-20">
               <div
                 onClick={() => onOpenSeries(activeSeries)}
                 className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#07070D] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.95)] cursor-pointer select-none group"
@@ -329,7 +329,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                 />
 
                 <div className="preview-card-caption absolute bottom-5 left-6 right-6 pointer-events-none select-none z-10 flex flex-col justify-end">
-                  <h3 className="preview-card-title font-shoulders font-black text-3xl sm:text-4xl lg:text-5xl text-white tracking-wider uppercase leading-none drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)]">
+                  <h3 className="preview-card-title font-shoulders font-black text-3xl sm:text-4xl lg:text-5xl min-[1920px]:text-6xl text-white tracking-wider uppercase leading-none drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)]">
                     {activeSeries.title}
                   </h3>
                 </div>
@@ -364,7 +364,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                       </>
                     )}
                   </div>
-                  <p className="text-white/85 text-xs lg:text-sm leading-relaxed font-outfit max-w-md">
+                  <p className="preview-synopsis text-white/85 text-xs lg:text-sm min-[1920px]:text-base min-[1920px]:max-w-lg leading-relaxed font-outfit max-w-md">
                     {activeSeries.synopsis}
                   </p>
                 </div>

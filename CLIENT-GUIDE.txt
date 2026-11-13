@@ -29,7 +29,7 @@ web host:
 1. Open this website folder on your PC.
 2. Double-click:  OPEN-STUDIO-SETUP.bat
    - Note: The very first time you open it on a new PC, wait about
-     30-60 seconds while it prepares the engine files automatically.
+     a minute or less while it prepares the engine files automatically.
    - Your browser will open straight to the Visual Setup screen!
    - (Keep the small black command window open in the background while
      you edit; you can close it when you are finished).
