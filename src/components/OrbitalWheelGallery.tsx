@@ -657,6 +657,7 @@ function SingleWheelScene({
 }) {
   const profile = useGpuProfile();
   const autoAngle = useRef(0);
+  const autoSpeedRef = useRef(0.06);
   const currentScrollOffset = useRef(0);
   const targetScrollOffset = useRef(0);
   const prevAngle = useRef(0);
@@ -811,9 +812,9 @@ function SingleWheelScene({
     if (!Number.isFinite(velocityRef.current)) velocityRef.current = 0;
     if (!Number.isFinite(currentAngleRef.current)) currentAngleRef.current = 0;
 
-    if (hoveredCardIndexRef.current === null && !isLightboxOpen) {
-      autoAngle.current += dt * 0.06;
-    }
+    const targetAutoSpeed = hoveredCardIndexRef.current === null && !isLightboxOpen ? 0.06 : 0.0;
+    autoSpeedRef.current = THREE.MathUtils.lerp(autoSpeedRef.current, targetAutoSpeed, 0.1);
+    autoAngle.current += dt * autoSpeedRef.current;
 
     const diff = targetScrollOffset.current - currentScrollOffset.current;
     const step = THREE.MathUtils.clamp(diff * 0.08, -0.015, 0.015);
@@ -827,13 +828,7 @@ function SingleWheelScene({
     velocityRef.current = THREE.MathUtils.damp(velocityRef.current, angleDelta * 0.16, 7.0, dt);
 
     let hitSlot: number | null = null;
-    const shouldRaycast =
-      (hasMouseMovedRef.current || Math.abs(velocityRef.current) > 0.003) &&
-      isPointerInBoundsRef.current &&
-      !isLightboxOpen;
-
-    if (shouldRaycast) {
-      hasMouseMovedRef.current = false;
+    if (isPointerInBoundsRef.current && !isLightboxOpen) {
       state.raycaster.setFromCamera(mouseNDC.current, state.camera);
       const activeMeshes = cardMeshesRef.current.filter(Boolean) as THREE.Mesh[];
       const hits = state.raycaster.intersectObjects(activeMeshes, false);
@@ -1097,11 +1092,11 @@ export const OrbitalWheelGallery: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full select-none overflow-visible flex items-center justify-center pointer-events-none"
+      className="absolute inset-0 w-full h-full min-h-[100vh] select-none overflow-visible flex items-center justify-center pointer-events-none z-10"
     >
       <SafeCanvasBoundary>
         <Canvas
-          frameloop={isPopupOpen ? 'never' : 'always'}
+          frameloop="always"
           camera={{ position: [0, 0, 5.8], fov: 42 }}
           gl={{
             antialias: !profile.isLowEndOrIntelHD && !profile.isMobile,

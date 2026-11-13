@@ -182,8 +182,8 @@ export function setSharedBackdrop(update: Partial<SharedBackdropData>) {
 
 // Imperative 60fps reveal updater (avoids React tree re-renders during GSAP tweens)
 export function setSharedBackdropReveal(reveal: number) {
-  const prevVisible = activeBackdrop.reveal > 0.001;
-  const nextVisible = reveal > 0.001;
+  const prevVisible = activeBackdrop.isOpen && activeBackdrop.reveal > 0.02;
+  const nextVisible = activeBackdrop.isOpen && reveal > 0.02;
   activeBackdrop.reveal = reveal;
   revealListeners.forEach((l) => l(reveal));
   if (prevVisible !== nextVisible) {
@@ -193,7 +193,7 @@ export function setSharedBackdropReveal(reveal: number) {
 
 export function useIsAnyPopupOpen(): boolean {
   const checkOpen = () =>
-    activeBackdrop.isOpen ||
+    (activeBackdrop.isOpen && activeBackdrop.reveal > 0.02) ||
     (typeof window !== 'undefined' &&
       (Boolean((window as any).__SETUP_OPEN) ||
         Boolean((window as any).__LANDSCAPE_GATE_ACTIVE)));
@@ -206,7 +206,7 @@ export function useIsAnyPopupOpen(): boolean {
         typeof window !== 'undefined' &&
         (Boolean((window as any).__SETUP_OPEN) ||
           Boolean((window as any).__LANDSCAPE_GATE_ACTIVE));
-      setIsOpen(d.isOpen || isBlocked);
+      setIsOpen((d.isOpen && d.reveal > 0.02) || isBlocked);
     };
     listeners.add(l);
 
@@ -228,7 +228,7 @@ export function useIsAnyPopupOpen(): boolean {
 
 export function isAnyPopupOpenNow(): boolean {
   return (
-    activeBackdrop.isOpen ||
+    (activeBackdrop.isOpen && activeBackdrop.reveal > 0.02) ||
     (typeof window !== 'undefined' &&
       (Boolean((window as any).__SETUP_OPEN) ||
         Boolean((window as any).__LANDSCAPE_GATE_ACTIVE)))
@@ -277,6 +277,8 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animIdRef = useRef<number>(0);
   const isRunningRef = useRef<boolean>(false);
+  const startLoopRef = useRef<(() => void) | null>(null);
+  const stopLoopRef = useRef<(() => void) | null>(null);
   const backdropRef = useRef<SharedBackdropData>(backdrop);
   backdropRef.current = backdrop;
 
@@ -284,8 +286,16 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
     listeners.add(setBackdrop);
     const onReveal = (val: number) => {
       backdropRef.current.reveal = val;
+      const isVis = backdropRef.current.isOpen && val > 0.01;
       if (containerRef.current) {
-        containerRef.current.style.opacity = val > 0.001 ? String(Math.max(val, 0.001)) : '0';
+        containerRef.current.style.opacity = isVis ? String(Math.max(val, 0.001)) : '0';
+        containerRef.current.style.visibility = isVis ? 'visible' : 'hidden';
+        containerRef.current.style.pointerEvents = isVis ? 'auto' : 'none';
+      }
+      if (isVis && !document.hidden) {
+        startLoopRef.current?.();
+      } else if (!isVis) {
+        stopLoopRef.current?.();
       }
     };
     revealListeners.add(onReveal);
@@ -391,7 +401,7 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
     let elapsed = 0;
 
     const render = (now: number) => {
-      if (document.hidden || !backdropRef.current.isOpen || backdropRef.current.reveal <= 0.001) {
+      if (document.hidden || !backdropRef.current.isOpen || backdropRef.current.reveal <= 0.01) {
         isRunningRef.current = false;
         animIdRef.current = 0;
         return;
@@ -423,6 +433,7 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
         animIdRef.current = requestAnimationFrame(render);
       }
     };
+    startLoopRef.current = startLoop;
 
     const stopLoop = () => {
       if (isRunningRef.current) {
@@ -431,9 +442,10 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
         animIdRef.current = 0;
       }
     };
+    stopLoopRef.current = stopLoop;
 
     const checkRunLoop = () => {
-      const shouldRun = backdropRef.current.isOpen && backdropRef.current.reveal > 0.001 && !document.hidden;
+      const shouldRun = backdropRef.current.isOpen && backdropRef.current.reveal > 0.01 && !document.hidden;
       if (shouldRun) startLoop();
       else stopLoop();
     };
@@ -442,13 +454,15 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
     checkRunLoop();
 
     const stateUnsub = (data: SharedBackdropData) => {
-      const shouldRun = data.isOpen && data.reveal > 0.001 && !document.hidden;
+      const shouldRun = data.isOpen && data.reveal > 0.01 && !document.hidden;
       if (shouldRun) startLoop();
       else stopLoop();
     };
     listeners.add(stateUnsub);
 
     return () => {
+      startLoopRef.current = null;
+      stopLoopRef.current = null;
       listeners.delete(stateUnsub);
       document.removeEventListener('visibilitychange', checkRunLoop);
       canvas.removeEventListener('webglcontextlost', onContextLost);
@@ -463,7 +477,7 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
     };
   }, []);
 
-  const isVisible = backdrop.isOpen && backdrop.reveal > 0.001;
+  const isVisible = backdrop.isOpen && backdrop.reveal > 0.01;
 
   return (
     <div
@@ -479,6 +493,7 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
       style={{
         opacity: isVisible ? Math.max(backdrop.reveal, 0.001) : 0,
         visibility: isVisible ? 'visible' : 'hidden',
+        pointerEvents: isVisible ? 'auto' : 'none',
       }}
     >
       <canvas
