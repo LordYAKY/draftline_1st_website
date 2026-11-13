@@ -187,13 +187,10 @@ function drawSlotClean(
 // ---------------------------------------------------------------------------
 const WALL_VERTEX_SHADER = `
   varying vec2 vUv;
-  varying vec2 vScreenUv;
 
   void main() {
     vUv = uv;
-    vec4 clipPos = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    vScreenUv = (clipPos.xy / max(clipPos.w, 0.0001)) * 0.5 + 0.5;
-    gl_Position = clipPos;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
@@ -205,9 +202,8 @@ const WALL_FRAGMENT_SHADER = `
   uniform vec3 uTintColor;
   uniform vec3 uRimColor;
   uniform vec2 uPointer;
-  uniform float uAspect;
+  uniform vec2 uResolution;
   varying vec2 vUv;
-  varying vec2 vScreenUv;
 
   void main() {
     vec2 tiledUv = vUv * uRepeat + uOffset;
@@ -223,25 +219,25 @@ const WALL_FRAGMENT_SHADER = `
     vec3 gradeColor = mix(crimsonBase, uTintColor, 0.35);
     vec3 col = mono * gradeColor * 1.45;
 
-    // 3. 1:1 Cursor-Locked Spotlight (centered directly on mouse pointer):
-    vec2 screenP = (vScreenUv - 0.5) * 2.0;
-    vec2 aspectFix = vec2(uAspect, 1.0);
-    float cursorDist = length((screenP - uPointer) * aspectFix);
-    float cursorCore = exp(-cursorDist * cursorDist * 4.2);
-    float cursorHalo = exp(-cursorDist * cursorDist * 1.25);
+    // 3. Exact screen-space NDC coordinates [-1, 1] from gl_FragCoord (zero perspective distortion):
+    vec2 screenP = (gl_FragCoord.xy / max(uResolution, vec2(1.0))) * 2.0 - 1.0;
+    float aspect = uResolution.x / max(uResolution.y, 1.0);
+    float cursorDist = length((screenP - uPointer) * vec2(aspect, 1.0));
+    float cursorCore = exp(-cursorDist * cursorDist * 4.5);
+    float cursorHalo = exp(-cursorDist * cursorDist * 1.35);
 
-    // Reveal manga artwork & warm crimson-gold specular glow right at the pointer:
+    // Reveal manga artwork & warm crimson-gold glow directly under the mouse cursor:
     vec3 revealTint = mix(gradeColor * 1.6, vec3(1.0, 0.86, 0.78), 0.32);
-    col += col * (cursorHalo * 0.85) + revealTint * ink * (cursorCore * 0.28 + cursorHalo * 0.09);
+    col += col * (cursorHalo * 0.9) + revealTint * ink * (cursorCore * 0.30 + cursorHalo * 0.10);
 
     // Subtle directional rim accent:
     float rimGlow = smoothstep(-0.3, 1.1, -screenP.x * 0.7 + screenP.y * 0.5) * 0.12;
     col += uRimColor * ink * rimGlow;
 
-    // 4. Screen-edge vignette lifted locally by the cursor spotlight so corners illuminate cleanly:
+    // 4. Screen-edge vignette lifted locally at the mouse pointer:
     float vigDist = length(screenP * vec2(0.82, 0.95));
     float baseVignette = smoothstep(1.55, 0.42, vigDist);
-    float effectiveVignette = clamp(baseVignette + cursorHalo * 0.65, 0.0, 1.0);
+    float effectiveVignette = clamp(baseVignette + cursorHalo * 0.72, 0.0, 1.0);
     col = mix(vec3(0.02, 0.02, 0.032), col, mix(0.45, 1.0, effectiveVignette));
 
     gl_FragColor = vec4(col, 1.0);
@@ -329,7 +325,7 @@ function FlatMangaBackground({
         uTintColor: { value: new THREE.Color(tintColor || '#8A0814') },
         uRimColor: { value: new THREE.Color(rimColor || '#E61E32') },
         uPointer: { value: new THREE.Vector2(0, 0) },
-        uAspect: { value: typeof window !== 'undefined' ? window.innerWidth / Math.max(window.innerHeight, 1) : 1.778 },
+        uResolution: { value: new THREE.Vector2(1920, 1080) },
       },
       depthWrite: false,
       depthTest: false,
@@ -517,7 +513,7 @@ function FlatMangaBackground({
       pointerRef.current.y,
       lerpAlpha
     );
-    wallMaterial.uniforms.uAspect.value = state.viewport.aspect;
+    state.gl.getDrawingBufferSize(wallMaterial.uniforms.uResolution.value);
   });
 
   return (
