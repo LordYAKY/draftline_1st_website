@@ -192,19 +192,38 @@ export function setSharedBackdropReveal(reveal: number) {
 }
 
 export function useIsAnyPopupOpen(): boolean {
-  const [isOpen, setIsOpen] = useState(activeBackdrop.isOpen);
+  const checkOpen = () =>
+    activeBackdrop.isOpen ||
+    (typeof window !== 'undefined' && Boolean((window as any).__SETUP_OPEN));
+
+  const [isOpen, setIsOpen] = useState(checkOpen);
+
   useEffect(() => {
-    const l = (d: SharedBackdropData) => setIsOpen(d.isOpen);
+    const l = (d: SharedBackdropData) => {
+      const isSetup = typeof window !== 'undefined' && Boolean((window as any).__SETUP_OPEN);
+      setIsOpen(d.isOpen || isSetup);
+    };
     listeners.add(l);
+
+    const onSetupChange = () => {
+      setIsOpen(checkOpen());
+    };
+    window.addEventListener('setup-visibility-change', onSetupChange);
+
     return () => {
       listeners.delete(l);
+      window.removeEventListener('setup-visibility-change', onSetupChange);
     };
   }, []);
+
   return isOpen;
 }
 
 export function isAnyPopupOpenNow(): boolean {
-  return activeBackdrop.isOpen;
+  return (
+    activeBackdrop.isOpen ||
+    (typeof window !== 'undefined' && Boolean((window as any).__SETUP_OPEN))
+  );
 }
 
 export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({

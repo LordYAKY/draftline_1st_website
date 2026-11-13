@@ -7,36 +7,29 @@ async function uploadImageFile(
   file: File,
   folder: 'panels' | 'wheel' | 'nowstreaming' | 'about'
 ): Promise<string> {
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const cacheBustUrl = `/${folder}/${encodeURIComponent(safeName)}?v=${Date.now()}`;
-
-  const reader = new FileReader();
-  return new Promise((resolve, reject) => {
-    reader.onload = async () => {
-      const base64Data = reader.result as string;
-      try {
-        const res = await fetch('/api/upload-image', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            folder,
-            filename: file.name,
-            base64Data,
-          }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          resolve(json.url + `?v=${Date.now()}`);
-        } else {
-          resolve(base64Data);
-        }
-      } catch (e) {
-        resolve(base64Data);
-      }
-    };
-    reader.onerror = reject;
+  const base64Data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(new Error('Failed to read image file'));
     reader.readAsDataURL(file);
   });
+
+  const res = await fetch('/api/upload-image', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      folder,
+      filename: file.name,
+      base64Data,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Upload failed (${res.status})`);
+  }
+
+  const json = await res.json();
+  return `${json.url}?v=${Date.now()}`;
 }
 
 export const SetupAdmin: React.FC = () => {
@@ -55,8 +48,7 @@ export const SetupAdmin: React.FC = () => {
     hasUnsavedChanges,
   } = useSiteData();
 
-  if (!isLocalhost || !isSetupOpen) return null;
-
+  // ALL hooks declared unconditionally before any early return
   const [activeTab, setActiveTab] = useState<'brand' | 'sections' | 'wheel' | 'streaming' | 'panels'>('brand');
   const [saveStatus, setSaveStatus] = useState<{ message: string; isError?: boolean } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -73,7 +65,7 @@ export const SetupAdmin: React.FC = () => {
     about: [],
   });
 
-  const refreshAvailableImages = async () => {
+  const refreshAvailableImages = useCallback(async () => {
     try {
       const res = await fetch('/api/list-images');
       if (res.ok) {
@@ -81,14 +73,26 @@ export const SetupAdmin: React.FC = () => {
         setAvailableImages(json);
       }
     } catch (e) {}
-  };
+  }, []);
 
   useEffect(() => {
-    if (!isSetupOpen) return;
+    if (!isLocalhost || !isSetupOpen) return;
     refreshAvailableImages();
-  }, [isSetupOpen]);
+  }, [isLocalhost, isSetupOpen, refreshAvailableImages]);
 
-  if (!isSetupOpen) return null;
+  // Pause background WebGL canvases while full-screen SetupAdmin covers the screen
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    (window as any).__SETUP_OPEN = isLocalhost && isSetupOpen;
+    window.dispatchEvent(new Event('setup-visibility-change'));
+    return () => {
+      (window as any).__SETUP_OPEN = false;
+      window.dispatchEvent(new Event('setup-visibility-change'));
+    };
+  }, [isLocalhost, isSetupOpen]);
+
+  // Safe early return AFTER all hooks
+  if (!isLocalhost || !isSetupOpen) return null;
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -288,16 +292,23 @@ const TabColorsAndBrand: React.FC<{
 }> = ({ data, updateData }) => {
   const colors = data.themeColors;
   const faviconInputRef = useRef<HTMLInputElement>(null);
+  const colorRafRef = useRef<number>(0);
 
-  const setColor = (key: keyof ThemeColors, value: string) => {
-    updateData((prev) => ({
-      ...prev,
-      themeColors: {
-        ...prev.themeColors,
-        [key]: value,
-      },
-    }));
-  };
+  const setColor = useCallback(
+    (key: keyof ThemeColors, value: string) => {
+      if (colorRafRef.current) cancelAnimationFrame(colorRafRef.current);
+      colorRafRef.current = requestAnimationFrame(() => {
+        updateData((prev) => ({
+          ...prev,
+          themeColors: {
+            ...prev.themeColors,
+            [key]: value,
+          },
+        }));
+      });
+    },
+    [updateData]
+  );
 
   const handleFaviconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -469,6 +480,8 @@ const TabColorsAndBrand: React.FC<{
                 <img
                   src={data.brand?.faviconUrl || '/favicon.png'}
                   alt="Favicon"
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-contain"
                   onError={(e) => {
                     (e.currentTarget as HTMLImageElement).src = '/favicon.png';
@@ -971,6 +984,8 @@ const TabPageSections: React.FC<{
               <img
                 src={data.aboutStudio.bannerImage}
                 alt="Banner"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover"
               />
             </div>
@@ -1265,6 +1280,8 @@ const WheelSlotCard: React.FC<{
           <img
             src={item.image}
             alt={item.title}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover"
           />
           <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-white bg-black/70">
@@ -1510,6 +1527,8 @@ const StreamingSeriesCard: React.FC<{
           <img
             src={series.previewImage}
             alt={series.title}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover"
           />
           <div
@@ -1794,13 +1813,15 @@ const TabMangaPanels: React.FC<{
           const rawName = imgUrl.split('?')[0].split('/').pop() || `panel_${idx + 1}`;
           return (
             <div
-              key={idx}
+              key={imgUrl}
               className="bg-[#0e0e16] border border-white/10 rounded-lg p-2.5 flex flex-col gap-2 group hover:border-white/20 transition-all"
             >
               <div className="aspect-[3/4] w-full rounded bg-black/60 overflow-hidden relative border border-white/5">
                 <img
                   src={imgUrl}
                   alt={rawName}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
                 <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-white bg-black/75">
