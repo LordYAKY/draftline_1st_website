@@ -19,7 +19,7 @@ export interface CustomVideoPlayerProps {
 export function extractYouTubeId(url?: string): string | null {
   if (!url) return null;
   const match = url.match(
-    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/
+    /(?:youtu\.be\/|(?:www\.|m\.|music\.)?youtube\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=|watch\?.+&v=))([\w-]{11})/
   );
   return match ? match[1] : null;
 }
@@ -36,7 +36,14 @@ const YT_QUALITY_MAP: Record<string, string> = {
   auto: 'Auto',
 };
 
-// Global YouTube API loader promise
+function formatSeconds(totalSeconds: number): string {
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return '0:00';
+  const m = Math.floor(totalSeconds / 60);
+  const s = Math.floor(totalSeconds % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+// Global YouTube API loader with 5s timeout fallback for offline/ad-blocked clients
 let ytApiPromise: Promise<void> | null = null;
 function loadYouTubeIframeApi(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
@@ -44,21 +51,36 @@ function loadYouTubeIframeApi(): Promise<void> {
     return Promise.resolve();
   }
   if (!ytApiPromise) {
-    ytApiPromise = new Promise((resolve) => {
+    ytApiPromise = new Promise<void>((resolve, reject) => {
       const existing = document.getElementById('youtube-iframe-api');
       if (!existing) {
         const tag = document.createElement('script');
         tag.id = 'youtube-iframe-api';
         tag.src = 'https://www.youtube.com/iframe_api';
+        tag.onerror = () => {
+          ytApiPromise = null;
+          reject(new Error('YouTube API script blocked'));
+        };
         document.body.appendChild(tag);
       }
+
+      const timeout = setTimeout(() => {
+        clearInterval(check);
+        ytApiPromise = null;
+        reject(new Error('YouTube API load timeout'));
+      }, 5000);
+
       const prev = (window as any).onYouTubeIframeAPIReady;
       (window as any).onYouTubeIframeAPIReady = () => {
+        clearTimeout(timeout);
+        clearInterval(check);
         if (prev) prev();
         resolve();
       };
+
       const check = setInterval(() => {
         if ((window as any).YT && (window as any).YT.Player) {
+          clearTimeout(timeout);
           clearInterval(check);
           resolve();
         }
@@ -82,19 +104,28 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
   const ytPlayerRef = useRef<any>(null);
   const playerIdRef = useRef<string>(`yt-player-${Math.random().toString(36).substring(2, 9)}`);
 
+  // Direct DOM refs for 60fps scrubber & time updates with ZERO React re-renders
+  const progressFillRef = useRef<HTMLDivElement>(null);
+  const progressThumbRef = useRef<HTMLDivElement>(null);
+  const timeTextRef = useRef<HTMLSpanElement>(null);
+  const durationRef = useRef<number>(0);
+  const hasStartedRef = useRef<boolean>(false);
+
   const ytId = extractYouTubeId(youtubeUrl);
   const [useFallback, setUseFallback] = useState(false);
-  const isYouTube = !!ytId && !useFallback;
+  const isYouTube = Boolean(ytId) && !useFallback;
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(0.85);
-  const [currentSec, setCurrentSec] = useState(0);
-  const [durationSec, setDurationSec] = useState(0);
-  const [currentTimePercent, setCurrentTimePercent] = useState(0);
 
-  // Touch-Draggable Volume & Scrubber tracking refs
+  const isMutedRef = useRef(isMuted);
+  isMutedRef.current = isMuted;
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
+
   const volumeTrackRef = useRef<HTMLDivElement>(null);
   const isDraggingVolRef = useRef(false);
   const scrubTrackRef = useRef<HTMLDivElement>(null);
@@ -106,154 +137,163 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
   const [activeQuality, setActiveQuality] = useState('auto');
   const [isQualityMenuOpen, setIsQualityMenuOpen] = useState(false);
 
-  // Close quality dropdown when clicking outside
+  // Imperative UI sync for timeline & clock (avoids React tree re-renders)
+  const syncTimelineUI = useCallback((curSec: number, durSec: number) => {
+    durationRef.current = durSec;
+    if (curSec > 0 && !hasStartedRef.current) {
+      hasStartedRef.current = true;
+      setHasStarted(true);
+    }
+    const pct = durSec > 0 ? Math.min(Math.max((curSec / durSec) * 100, 0), 100) : 0;
+    if (progressFillRef.current) {
+      progressFillRef.current.style.transform = `scaleX(${pct / 100})`;
+    }
+    if (progressThumbRef.current) {
+      progressThumbRef.current.style.left = `${pct}%`;
+    }
+    if (timeTextRef.current) {
+      timeTextRef.current.textContent = `${formatSeconds(curSec)} / ${formatSeconds(durSec)}`;
+    }
+  }, []);
+
   useEffect(() => {
+    if (!isQualityMenuOpen) return;
     const handleOutside = () => setIsQualityMenuOpen(false);
     window.addEventListener('click', handleOutside);
     return () => window.removeEventListener('click', handleOutside);
-  }, []);
+  }, [isQualityMenuOpen]);
 
-  // Update dynamic quality options from YouTube API
   const syncYouTubeQualities = useCallback((player: any) => {
     if (!player || typeof player.getAvailableQualityLevels !== 'function') return;
     try {
       const levels: string[] = player.getAvailableQualityLevels();
       if (Array.isArray(levels) && levels.length > 0) {
-        const mapped = levels.map((q) => ({
-          key: q,
-          label: YT_QUALITY_MAP[q] || q,
-        }));
-        setQualityOptions(mapped);
+        setQualityOptions(
+          levels.map((q) => ({
+            key: q,
+            label: YT_QUALITY_MAP[q] || q,
+          }))
+        );
       }
       if (typeof player.getPlaybackQuality === 'function') {
         const cur = player.getPlaybackQuality();
         if (cur) setActiveQuality(cur);
       }
-    } catch (e) {}
+    } catch {}
   }, []);
 
-  // Initialize YouTube Player API if youtubeUrl is present
+  // Initialize YouTube Player API
   useEffect(() => {
     if (!ytId || useFallback) return;
     let isCancelled = false;
 
-    loadYouTubeIframeApi().then(() => {
-      if (isCancelled) return;
-      try {
-        ytPlayerRef.current = new (window as any).YT.Player(playerIdRef.current, {
-          videoId: ytId,
-          playerVars: {
-            autoplay: 0,
-            controls: 0,
-            disablekb: 1,
-            fs: 0,
-            iv_load_policy: 3,
-            modestbranding: 1,
-            rel: 0,
-            playsinline: 1,
-            origin: typeof window !== 'undefined' ? window.location.origin : undefined,
-          },
-          events: {
-            onReady: (e: any) => {
-              if (isCancelled) return;
-              if (isMuted) {
-                e.target.mute();
-              } else {
-                e.target.unMute();
-                e.target.setVolume(volume * 100);
-              }
-              syncYouTubeQualities(e.target);
+    loadYouTubeIframeApi()
+      .then(() => {
+        if (isCancelled) return;
+        try {
+          ytPlayerRef.current = new (window as any).YT.Player(playerIdRef.current, {
+            videoId: ytId,
+            playerVars: {
+              autoplay: 0,
+              controls: 0,
+              disablekb: 1,
+              fs: 0,
+              iv_load_policy: 3,
+              modestbranding: 1,
+              rel: 0,
+              playsinline: 1,
+              origin: typeof window !== 'undefined' ? window.location.origin : undefined,
             },
-            onStateChange: (e: any) => {
-              if (isCancelled) return;
-              const state = e.data;
-              // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering
-              if (state === 1) {
-                setIsPlaying(true);
-                setIsBuffering(false);
+            events: {
+              onReady: (e: any) => {
+                if (isCancelled) return;
+                if (isMutedRef.current) {
+                  e.target.mute();
+                } else {
+                  e.target.unMute();
+                  e.target.setVolume(volumeRef.current * 100);
+                }
+                const dur = e.target.getDuration?.() || 0;
+                if (dur > 0) syncTimelineUI(0, dur);
                 syncYouTubeQualities(e.target);
-              } else if (state === 2) {
-                setIsPlaying(false);
-                setIsBuffering(false);
-              } else if (state === 3) {
-                setIsBuffering(true);
-              } else if (state === 0) {
-                // Seamless loop on finish
-                setIsPlaying(false);
-                e.target.seekTo(0, true);
-                e.target.playVideo();
-              }
+              },
+              onStateChange: (e: any) => {
+                if (isCancelled) return;
+                const state = e.data;
+                if (state === 1) {
+                  setIsPlaying(true);
+                  setIsBuffering(false);
+                  syncYouTubeQualities(e.target);
+                } else if (state === 2) {
+                  setIsPlaying(false);
+                  setIsBuffering(false);
+                } else if (state === 3) {
+                  setIsBuffering(true);
+                } else if (state === 0) {
+                  setIsPlaying(false);
+                  e.target.seekTo(0, true);
+                  e.target.playVideo();
+                }
+              },
+              onError: () => {
+                if (!isCancelled) setUseFallback(true);
+              },
             },
-            onError: () => {
-              if (!isCancelled) {
-                setUseFallback(true);
-              }
-            },
-          },
-        });
-      } catch (err) {
-        setUseFallback(true);
-      }
-    });
+          });
+        } catch {
+          if (!isCancelled) setUseFallback(true);
+        }
+      })
+      .catch(() => {
+        if (!isCancelled) setUseFallback(true);
+      });
 
     return () => {
       isCancelled = true;
       if (ytPlayerRef.current && typeof ytPlayerRef.current.destroy === 'function') {
         try {
           ytPlayerRef.current.destroy();
-        } catch (e) {}
+        } catch {}
         ytPlayerRef.current = null;
       }
     };
-  }, [ytId, useFallback, syncYouTubeQualities]);
+  }, [ytId, useFallback, syncYouTubeQualities, syncTimelineUI]);
 
-  // Polling loop for YouTube playback progress
+  // Poll YouTube playback progress ONLY while playing and not actively dragging scrubber
   useEffect(() => {
-    if (!isYouTube) return;
+    if (!isYouTube || !isPlaying) return;
     const interval = setInterval(() => {
+      if (isDraggingScrubRef.current) return;
       const p = ytPlayerRef.current;
       if (p && typeof p.getCurrentTime === 'function' && typeof p.getDuration === 'function') {
         try {
           const cur = p.getCurrentTime() || 0;
           const dur = p.getDuration() || 0;
-          setCurrentSec(cur);
-          setDurationSec(dur);
-          if (dur > 0) {
-            setCurrentTimePercent((cur / dur) * 100);
-          }
-        } catch (e) {}
+          syncTimelineUI(cur, dur);
+        } catch {}
       }
     }, 250);
     return () => clearInterval(interval);
-  }, [isYouTube]);
+  }, [isYouTube, isPlaying, syncTimelineUI]);
 
-  // HTML5 Video Event Handlers
   const handleHtml5TimeUpdate = () => {
-    if (videoRef.current) {
-      const cur = videoRef.current.currentTime;
-      const dur = videoRef.current.duration || 0;
-      setCurrentSec(cur);
-      setDurationSec(dur);
-      if (dur > 0) {
-        setCurrentTimePercent((cur / dur) * 100);
-      }
-    }
+    if (isDraggingScrubRef.current || !videoRef.current) return;
+    syncTimelineUI(videoRef.current.currentTime, videoRef.current.duration || 0);
   };
 
   const handleHtml5LoadedMetadata = () => {
-    if (videoRef.current) {
-      const h = videoRef.current.videoHeight || 1080;
-      const options: QualityOption[] = [{ key: 'auto', label: 'Auto' }];
-      if (h >= 2160) options.push({ key: '2160', label: '2160p 4K' });
-      if (h >= 1440) options.push({ key: '1440', label: '1440p HD' });
-      if (h >= 1080) options.push({ key: '1080', label: '1080p HD' });
-      if (h >= 720) options.push({ key: '720', label: '720p' });
-      if (h >= 480) options.push({ key: '480', label: '480p' });
-      setQualityOptions(options);
-    }
+    if (!videoRef.current) return;
+    syncTimelineUI(0, videoRef.current.duration || 0);
+    const h = videoRef.current.videoHeight || 1080;
+    const options: QualityOption[] = [{ key: 'auto', label: 'Auto' }];
+    if (h >= 2160) options.push({ key: '2160', label: '2160p 4K' });
+    if (h >= 1440) options.push({ key: '1440', label: '1440p HD' });
+    if (h >= 1080) options.push({ key: '1080', label: '1080p HD' });
+    if (h >= 720) options.push({ key: '720', label: '720p' });
+    if (h >= 480) options.push({ key: '480', label: '480p' });
+    setQualityOptions(options);
   };
 
-  // Play / Pause Toggle
   const handleTogglePlay = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (isYouTube && ytPlayerRef.current) {
@@ -265,7 +305,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           ytPlayerRef.current.playVideo();
           setIsPlaying(true);
         }
-      } catch (err) {}
+      } catch {}
     } else if (videoRef.current) {
       if (videoRef.current.paused) {
         videoRef.current.play().catch(() => {});
@@ -277,7 +317,6 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
     }
   };
 
-  // Mute / Unmute
   const handleToggleMute = (e: React.MouseEvent) => {
     e.stopPropagation();
     const nextMuted = !isMuted;
@@ -288,104 +327,99 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           ytPlayerRef.current.mute();
         } else {
           ytPlayerRef.current.unMute();
-          ytPlayerRef.current.setVolume((volume || 0.85) * 100);
+          ytPlayerRef.current.setVolume((volumeRef.current || 0.85) * 100);
         }
-      } catch (err) {}
+      } catch {}
     } else if (videoRef.current) {
       videoRef.current.muted = nextMuted;
     }
   };
 
-  // Volume Change
-  const handleVolumeChange = (val: number) => {
-    setVolume(val);
-    const muted = val === 0;
-    setIsMuted(muted);
-    if (isYouTube && ytPlayerRef.current) {
-      try {
-        ytPlayerRef.current.setVolume(val * 100);
-        if (muted) {
-          ytPlayerRef.current.mute();
-        } else {
-          ytPlayerRef.current.unMute();
-        }
-      } catch (err) {}
-    } else if (videoRef.current) {
-      videoRef.current.volume = val;
-      videoRef.current.muted = muted;
-    }
-  };
+  const handleVolumeChange = useCallback(
+    (val: number) => {
+      setVolume(val);
+      const muted = val === 0;
+      setIsMuted(muted);
+      if (isYouTube && ytPlayerRef.current) {
+        try {
+          ytPlayerRef.current.setVolume(val * 100);
+          if (muted) ytPlayerRef.current.mute();
+          else ytPlayerRef.current.unMute();
+        } catch {}
+      } else if (videoRef.current) {
+        videoRef.current.volume = val;
+        videoRef.current.muted = muted;
+      }
+    },
+    [isYouTube]
+  );
 
-  // Touch-drag volume updater
-  const updateVolFromX = useCallback((clientX: number) => {
-    if (!volumeTrackRef.current) return;
-    const rect = volumeTrackRef.current.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    handleVolumeChange(ratio);
-  }, []);
-
-  // Touch-drag scrubber updater
-  const updateScrubFromX = useCallback(
+  const updateVolFromX = useCallback(
     (clientX: number) => {
+      if (!volumeTrackRef.current) return;
+      const rect = volumeTrackRef.current.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(rect.width, 1)));
+      handleVolumeChange(ratio);
+    },
+    [handleVolumeChange]
+  );
+
+  const updateScrubFromX = useCallback(
+    (clientX: number, commitSeek: boolean) => {
       if (!scrubTrackRef.current) return;
       const rect = scrubTrackRef.current.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      const targetSec = ratio * durationSec;
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(rect.width, 1)));
+      const dur = durationRef.current;
+      const targetSec = ratio * dur;
+
+      syncTimelineUI(targetSec, dur);
 
       if (isYouTube && ytPlayerRef.current) {
         try {
-          ytPlayerRef.current.seekTo(targetSec, true);
-          setCurrentSec(targetSec);
-          setCurrentTimePercent(ratio * 100);
-        } catch (err) {}
-      } else if (videoRef.current) {
+          // allowSeekAhead = false while dragging prevents YouTube keyframe buffer thrashing
+          ytPlayerRef.current.seekTo(targetSec, commitSeek);
+        } catch {}
+      } else if (videoRef.current && Number.isFinite(targetSec)) {
         videoRef.current.currentTime = targetSec;
-        setCurrentSec(targetSec);
-        setCurrentTimePercent(ratio * 100);
       }
     },
-    [durationSec, isYouTube]
+    [isYouTube, syncTimelineUI]
   );
 
-  // Fullscreen Toggle
   const handleFullscreen = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (containerRef.current) {
       if (document.fullscreenElement) {
         document.exitFullscreen?.().catch(() => {});
-      } else {
-        containerRef.current.requestFullscreen?.().catch(() => {});
+      } else if (containerRef.current.requestFullscreen) {
+        containerRef.current.requestFullscreen().catch(() => {});
+      } else if ((videoRef.current as any)?.webkitEnterFullscreen) {
+        // Native iPhone Safari video fullscreen fallback
+        (videoRef.current as any).webkitEnterFullscreen();
       }
     }
   };
 
-  // Quality Selection
   const handleSelectQuality = (qKey: string) => {
     setActiveQuality(qKey);
     if (isYouTube && ytPlayerRef.current) {
       try {
         ytPlayerRef.current.setPlaybackQuality(qKey);
-      } catch (err) {}
+      } catch {}
     }
   };
 
-  const formatSeconds = (totalSeconds: number) => {
-    if (isNaN(totalSeconds) || totalSeconds < 0) return '0:00';
-    const m = Math.floor(totalSeconds / 60);
-    const s = Math.floor(totalSeconds % 60);
-    return `${m}:${s.toString().padStart(2, '0')}`;
-  };
+  const showOverlayShield = !isPlaying || isBuffering;
 
   return (
     <div
       ref={containerRef}
       className="relative w-full aspect-video bg-black overflow-visible select-none flex-shrink-0 group/player"
     >
-      {/* 1. Video Render Area — overflow-hidden lives strictly inside here */}
+      {/* 1. Video Render Area */}
       <div className="absolute inset-0 overflow-hidden rounded-xl lg:rounded-t-2xl">
         {isYouTube ? (
           <div className="relative w-full h-full overflow-hidden bg-black">
-            {/* Overscan crop (-mt-[80px], h-[calc(100%+160px)]) hides YouTube title/avatar & bottom logo */}
             <div className="w-full h-[calc(100%+160px)] -mt-[80px] pointer-events-none">
               <div id={playerIdRef.current} className="w-full h-full" />
             </div>
@@ -394,13 +428,17 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           <div onClick={handleTogglePlay} className="relative w-full h-full bg-black cursor-pointer">
             <video
               ref={videoRef}
-              preload="auto"
+              preload="metadata"
               muted={isMuted}
               loop
               playsInline
               onTimeUpdate={handleHtml5TimeUpdate}
               onLoadedMetadata={handleHtml5LoadedMetadata}
-              onPlay={() => setIsPlaying(true)}
+              onWaiting={() => setIsBuffering(true)}
+              onPlaying={() => {
+                setIsPlaying(true);
+                setIsBuffering(false);
+              }}
               onPause={() => setIsPlaying(false)}
               poster={posterUrl}
               className="w-full h-full object-cover transition-transform duration-700 group-hover/player:scale-[1.01] will-change-transform"
@@ -410,21 +448,23 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           </div>
         )}
 
-        {/* 2. Pause / Initial Thumbnail Shield (100% hides unplayed/paused state, pre-mounted for instant playback) */}
+        {/* 2. Pause / Thumbnail Shield (visibility: hidden when playing avoids WebKit blur-over-video pass) */}
         <div
           onClick={handleTogglePlay}
-          className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center transition-opacity duration-300 z-10 cursor-pointer"
+          className="absolute inset-0 bg-black/60 flex items-center justify-center transition-[opacity,visibility] duration-300 z-10 cursor-pointer"
           style={{
-            opacity: !isPlaying || isBuffering ? 1 : 0,
-            pointerEvents: !isPlaying || isBuffering ? 'auto' : 'none',
+            opacity: showOverlayShield ? 1 : 0,
+            visibility: showOverlayShield ? 'visible' : 'hidden',
+            pointerEvents: showOverlayShield ? 'auto' : 'none',
           }}
         >
           {posterUrl && (
             <img
               src={posterUrl}
               alt={title || 'Poster'}
+              decoding="async"
               className="absolute inset-0 w-full h-full object-cover pointer-events-none transition-opacity duration-300"
-              style={{ opacity: currentSec > 0 ? 0.35 : 0.95 }}
+              style={{ opacity: hasStarted ? 0.35 : 0.95 }}
             />
           )}
           <div
@@ -442,7 +482,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
         />
       </div>
 
-      {/* 3. Floating Top Bar with Studio Title & Circular Close Button */}
+      {/* 3. Floating Top Bar */}
       <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between max-lg:p-2 lg:p-6 bg-gradient-to-b from-black/85 via-black/35 to-transparent pointer-events-none">
         {topHeaderContent ? (
           <div className="pointer-events-auto">{topHeaderContent}</div>
@@ -450,58 +490,60 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           <div />
         )}
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             onClose();
           }}
-          className="pointer-events-auto max-lg:w-5 max-lg:h-5 max-lg:top-2 max-lg:right-2 lg:w-9 lg:h-9 rounded-full bg-black/40 backdrop-blur-md hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
+          className="pointer-events-auto max-lg:w-5 max-lg:h-5 max-lg:top-2 max-lg:right-2 lg:w-9 lg:h-9 rounded-full bg-black/55 hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
           title="Close"
         >
           <X className="max-lg:w-2.5 max-lg:h-2.5 lg:w-4 lg:h-4" />
         </button>
       </div>
 
-      {/* 4. Embedded Control Bar (Overlaid inside bottom of 16:9 Video Frame) */}
+      {/* 4. Embedded Control Bar */}
       <div
         onClick={(e) => e.stopPropagation()}
         className="video-player-bottom-bar absolute bottom-0 inset-x-0 z-30 max-lg:px-2.5 max-lg:py-1.5 max-lg:gap-2 lg:px-5 lg:py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex flex-col pointer-events-auto"
       >
-        {/* Scrubber Progress Bar — 100% Touch-Draggable */}
+        {/* Scrubber Progress Bar (Pointer-events only — eliminates double touch+pointer firing) */}
         <div
           ref={scrubTrackRef}
           className="w-full h-5 flex items-center cursor-pointer touch-none select-none group/scrub"
           onPointerDown={(e) => {
             e.stopPropagation();
-            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            e.currentTarget.setPointerCapture(e.pointerId);
             isDraggingScrubRef.current = true;
-            updateScrubFromX(e.clientX);
+            updateScrubFromX(e.clientX, false);
           }}
           onPointerMove={(e) => {
             if (!isDraggingScrubRef.current) return;
             e.stopPropagation();
-            updateScrubFromX(e.clientX);
+            updateScrubFromX(e.clientX, false);
           }}
           onPointerUp={(e) => {
+            if (!isDraggingScrubRef.current) return;
             e.stopPropagation();
             isDraggingScrubRef.current = false;
+            updateScrubFromX(e.clientX, true);
           }}
-          onTouchStart={(e) => {
-            e.stopPropagation();
-            if (e.touches[0]) updateScrubFromX(e.touches[0].clientX);
-          }}
-          onTouchMove={(e) => {
-            e.stopPropagation();
-            if (e.touches[0]) updateScrubFromX(e.touches[0].clientX);
+          onPointerCancel={() => {
+            isDraggingScrubRef.current = false;
           }}
           title="Seek"
         >
-          <div className="w-full h-[2px] lg:h-1 group-hover/scrub:h-1.5 lg:group-hover/scrub:h-2 bg-white/20 relative transition-all rounded-full overflow-hidden">
+          <div className="w-full h-[2px] lg:h-1 group-hover/scrub:h-1.5 lg:group-hover/scrub:h-2 bg-white/20 relative transition-all rounded-full">
             <div
-              className="h-full bg-gradient-to-r from-[#8A0814] via-[#E61E32] to-[#FF5500] relative rounded-full"
-              style={{ width: `${currentTimePercent}%` }}
-            >
-              <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1.5 h-2.5 lg:w-2 lg:h-3.5 bg-white shadow-[0_0_8px_#E61E32] rounded-full" />
-            </div>
+              ref={progressFillRef}
+              className="h-full w-full origin-left bg-gradient-to-r from-[#8A0814] via-[#E61E32] to-[#FF5500] rounded-full will-change-transform"
+              style={{ transform: 'scaleX(0)' }}
+            />
+            <div
+              ref={progressThumbRef}
+              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1.5 h-2.5 lg:w-2 lg:h-3.5 bg-white shadow-[0_0_8px_#E61E32] rounded-full pointer-events-none"
+              style={{ left: '0%' }}
+            />
           </div>
         </div>
 
@@ -509,6 +551,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 lg:gap-4">
             <button
+              type="button"
               onClick={handleTogglePlay}
               className="max-lg:w-4 max-lg:h-4 lg:w-8 lg:h-8 text-white/90 hover:text-[#E61E32] hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
               title={isPlaying ? 'Pause' : 'Play'}
@@ -522,24 +565,28 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
 
             <div className="flex items-center gap-1.5 lg:gap-2">
               <button
+                type="button"
                 onClick={handleToggleMute}
                 className="text-white/80 hover:text-white hover:scale-110 transition-transform cursor-pointer p-0.5 lg:p-1"
                 title={isMuted || volume === 0 ? 'Unmute' : 'Mute'}
               >
                 {isMuted || volume === 0 ? (
-                  <VolumeX className="max-lg:w-3 max-lg:h-3 lg:w-4 lg:h-4 text-[#E61E32]" />
+                  <VolumeX
+                    className="max-lg:w-3 max-lg:h-3 lg:w-4 lg:h-4"
+                    style={{ color: accentColor }}
+                  />
                 ) : (
                   <Volume2 className="max-lg:w-3 max-lg:h-3 lg:w-4 lg:h-4 text-white" />
                 )}
               </button>
 
-              {/* Touch-Draggable Volume Slider with h-7 hit zone */}
+              {/* Touch-Draggable Volume Slider */}
               <div
                 ref={volumeTrackRef}
                 className="relative max-lg:w-10 lg:w-20 max-lg:h-5 lg:h-7 flex items-center cursor-pointer touch-none select-none"
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                  e.currentTarget.setPointerCapture(e.pointerId);
                   isDraggingVolRef.current = true;
                   updateVolFromX(e.clientX);
                 }}
@@ -552,32 +599,35 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
                   e.stopPropagation();
                   isDraggingVolRef.current = false;
                 }}
-                onTouchStart={(e) => {
-                  e.stopPropagation();
-                  if (e.touches[0]) updateVolFromX(e.touches[0].clientX);
-                }}
-                onTouchMove={(e) => {
-                  e.stopPropagation();
-                  if (e.touches[0]) updateVolFromX(e.touches[0].clientX);
+                onPointerCancel={() => {
+                  isDraggingVolRef.current = false;
                 }}
                 title="Volume"
               >
-                {/* Thin visual track */}
                 <div className="w-full h-[2px] lg:h-1 bg-white/25 rounded-full relative">
                   <div
-                    className="h-full bg-[#E61E32] rounded-full"
-                    style={{ width: `${(isMuted ? 0 : volume) * 100}%` }}
+                    className="h-full rounded-full"
+                    style={{
+                      width: `${(isMuted ? 0 : volume) * 100}%`,
+                      backgroundColor: accentColor,
+                    }}
                   />
                   <div
-                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 lg:w-3.5 lg:h-3.5 rounded-full bg-[#E61E32] shadow"
-                    style={{ left: `${(isMuted ? 0 : volume) * 100}%` }}
+                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 lg:w-3.5 lg:h-3.5 rounded-full shadow"
+                    style={{
+                      left: `${(isMuted ? 0 : volume) * 100}%`,
+                      backgroundColor: accentColor,
+                    }}
                   />
                 </div>
               </div>
             </div>
 
-            <span className="max-lg:text-[8px] lg:text-xs whitespace-nowrap font-cabinet font-semibold text-white/90 tracking-wider">
-              {formatSeconds(currentSec)} / {formatSeconds(durationSec)}
+            <span
+              ref={timeTextRef}
+              className="max-lg:text-[8px] lg:text-xs whitespace-nowrap font-cabinet font-semibold text-white/90 tracking-wider"
+            >
+              0:00 / 0:00
             </span>
           </div>
 
@@ -585,9 +635,10 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           <div className="flex items-center gap-1.5 lg:gap-3 relative">
             <div className="relative">
               <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setIsQualityMenuOpen(!isQualityMenuOpen);
+                  setIsQualityMenuOpen((prev) => !prev);
                 }}
                 className="max-lg:w-4 max-lg:h-4 lg:w-8 lg:h-8 text-white/80 hover:text-white hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
                 title="Quality"
@@ -598,7 +649,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
               {isQualityMenuOpen && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute bottom-full mb-1.5 right-0 z-50 w-24 lg:w-36 max-h-36 lg:max-h-52 overflow-y-auto bg-[#0B0B14]/95 border border-white/10 rounded-lg lg:rounded-xl shadow-[0_15px_40px_rgba(0,0,0,0.9)] p-1 lg:p-1.5 flex flex-col space-y-0.5 lg:space-y-1 backdrop-blur-xl"
+                  className="absolute bottom-full mb-1.5 right-0 z-50 w-24 lg:w-36 max-h-36 lg:max-h-52 overflow-y-auto bg-[#0B0B14]/95 border border-white/10 rounded-lg lg:rounded-xl shadow-[0_15px_40px_rgba(0,0,0,0.9)] p-1 lg:p-1.5 flex flex-col space-y-0.5 lg:space-y-1"
                 >
                   <div className="px-2 py-0.5 lg:px-3 lg:py-1 text-[8px] lg:text-[10px] font-cabinet font-bold uppercase tracking-wider text-white/50 border-b border-white/10 mb-0.5">
                     Quality
@@ -607,14 +658,16 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
                     const isSelected = activeQuality === opt.key;
                     return (
                       <button
+                        type="button"
                         key={opt.key}
                         onClick={() => {
                           handleSelectQuality(opt.key);
                           setIsQualityMenuOpen(false);
                         }}
+                        style={isSelected ? { backgroundColor: accentColor } : undefined}
                         className={`w-full flex items-center justify-between px-2 py-0.5 lg:px-3 lg:py-1.5 text-[8.5px] lg:text-xs font-sans text-left transition-colors cursor-pointer rounded-md lg:rounded-lg ${
                           isSelected
-                            ? 'bg-[#E61E32] text-white font-bold'
+                            ? 'text-white font-bold'
                             : 'text-white/80 hover:bg-white/10 hover:text-white'
                         }`}
                       >
@@ -628,6 +681,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
             </div>
 
             <button
+              type="button"
               onClick={handleFullscreen}
               className="max-lg:w-4 max-lg:h-4 lg:w-8 lg:h-8 text-white/80 hover:text-white hover:scale-110 transition-transform flex items-center justify-center cursor-pointer"
               title="Fullscreen"
@@ -640,3 +694,5 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
     </div>
   );
 };
+
+export default CustomVideoPlayer;
