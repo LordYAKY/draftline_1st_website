@@ -364,7 +364,6 @@ function InkEmberVortex({
   );
 
   useFrame((state, delta) => {
-    if (!isVisible) return;
     const dt = Math.min(delta, 0.033);
     if (matRef.current) {
       const mat = matRef.current;
@@ -474,11 +473,13 @@ function SingleWheelSlot({
   const currentScale = useRef(1.0);
   const scratchTarget = useRef(new THREE.Vector3(0, 0, 0));
 
-  const initialItemIndex = slotIdx % totalItems;
-  const initialCard = wheelItems[initialItemIndex] || wheelItems[0];
+  const fallbackCard: FloatingCardData = { id: 0, title: 'Artwork #1', description: '', image: '/wheel/1.png', accent: '#E61E32', isBlank: false };
+  const initialItemIndex = totalItems > 0 ? slotIdx % totalItems : 0;
+  const initialCard = (wheelItems && wheelItems[initialItemIndex]) || (wheelItems && wheelItems[0]) || fallbackCard;
 
   const initialTex = useMemo(() => {
-    return GLOBAL_TEXTURE_CACHE.get(initialCard.image) || getTinyPreviewTexture(initialCard.image);
+    const imgUrl = initialCard.image || '/wheel/1.png';
+    return GLOBAL_TEXTURE_CACHE.get(imgUrl) || getTinyPreviewTexture(imgUrl);
   }, [initialCard.image]);
 
   const cardMaterial = useMemo(() => {
@@ -548,7 +549,6 @@ function SingleWheelSlot({
   }, [slotIdx, totalItems, visibleSlots, wheelItems, pendingInitTexturesRef, maxAnisotropy]);
 
   useFrame((state, delta) => {
-    if (!isVisible) return;
     if (!meshRef.current) return;
 
     const dt = Math.min(delta, 0.033);
@@ -567,12 +567,12 @@ function SingleWheelSlot({
 
     let itemIndex: number;
     if (totalItems <= 24) {
-      itemIndex = slotIdx % totalItems;
+      itemIndex = totalItems > 0 ? slotIdx % totalItems : 0;
     } else {
       const lap = Math.floor((theta + Math.PI) / (Math.PI * 2));
       itemIndex = ((slotIdx - lap * visibleSlots) % totalItems + totalItems) % totalItems;
     }
-    const card = wheelItems[itemIndex] || wheelItems[0];
+    const card = (wheelItems && wheelItems[itemIndex]) || (wheelItems && wheelItems[0]) || fallbackCard;
 
     meshRef.current.userData = { slotIndex: slotIdx, itemIndex, card };
 
@@ -607,7 +607,8 @@ function SingleWheelSlot({
       hitProxyRef.current.updateMatrixWorld();
     }
 
-    const activeTex = GLOBAL_TEXTURE_CACHE.get(card.image);
+    const cardImg = card.image || '/wheel/1.png';
+    const activeTex = GLOBAL_TEXTURE_CACHE.get(cardImg);
     if (activeTex && cardMaterial.uniforms.uTex.value !== activeTex) {
       cardMaterial.uniforms.uTex.value = activeTex;
       cardMaterial.uniformsNeedUpdate = true;
@@ -615,7 +616,7 @@ function SingleWheelSlot({
     cardMaterial.uniforms.uTime.value = state.clock.elapsedTime;
     cardMaterial.uniforms.uWheelVelocity.value = wheelVelocity;
     cardMaterial.uniforms.uDepthNorm.value = depthNorm;
-    cardMaterial.uniforms.uAccentColor.value.set(card.accent);
+    cardMaterial.uniforms.uAccentColor.value.set(card.accent || '#E61E32');
     cardMaterial.uniforms.uOpacity.value = 1.0;
   });
 
@@ -791,7 +792,6 @@ function SingleWheelScene({
   }, [hoveredCardIndexRef, isLightboxOpen]);
 
   useFrame((state, delta) => {
-    if (!isVisible) return;
     const dt = Math.min(delta, 0.033);
 
     // Progressive 1-texture-per-frame GPU upload
@@ -1030,8 +1030,8 @@ export const OrbitalWheelGallery: React.FC = () => {
   const siteWheelItems = data?.bigScreenSection?.wheelItems;
 
   const resolvedWheelItems: FloatingCardData[] = useMemo(() => {
-    if (Array.isArray(siteWheelItems) && siteWheelItems.length > 0) {
-      return siteWheelItems.map((item, idx) => ({
+    if (Array.isArray(siteWheelItems) && siteWheelItems.length > 0 && siteWheelItems.some((w) => Boolean(w && w.image))) {
+      return siteWheelItems.filter((item) => Boolean(item && item.image)).map((item, idx) => ({
         id: typeof item.id === 'number' ? item.id : idx,
         title: item.title || `Artwork #${idx + 1}`,
         description: item.description || GROUNDED_WHEEL_DESCRIPTIONS[idx % GROUNDED_WHEEL_DESCRIPTIONS.length],
@@ -1040,7 +1040,9 @@ export const OrbitalWheelGallery: React.FC = () => {
         isBlank: false,
       }));
     }
-    return WHEEL_ITEMS;
+    return WHEEL_ITEMS.length > 0 ? WHEEL_ITEMS : [
+      { id: 0, title: 'Artwork #1', description: '', image: '/wheel/1.png', accent: '#FF1E38', isBlank: false }
+    ];
   }, [siteWheelItems]);
 
   const totalItems = Math.max(1, resolvedWheelItems.length);
@@ -1092,7 +1094,8 @@ export const OrbitalWheelGallery: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className="absolute inset-0 w-full h-full min-h-[100vh] select-none overflow-visible flex items-center justify-center pointer-events-none z-10"
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', minHeight: '100vh', zIndex: 20 }}
+      className="absolute inset-0 w-full h-full min-h-screen select-none overflow-visible flex items-center justify-center pointer-events-none z-20"
     >
       <SafeCanvasBoundary>
         <Canvas

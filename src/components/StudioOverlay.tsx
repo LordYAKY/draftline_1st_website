@@ -245,15 +245,13 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       {/* ========================================================================= */}
       <section
         id="section-02"
-        className="relative min-h-screen my-0 py-24 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-hidden"
+        className="relative min-h-screen w-full my-0 py-24 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-visible"
       >
         <div className="absolute inset-y-0 left-0 w-full md:w-[52vw] bg-gradient-to-r from-[#050508] via-[#050508]/85 to-transparent pointer-events-none z-[15] [mask-image:linear-gradient(to_bottom,transparent_0%,black_72px,black_calc(100%-72px),transparent_100%)]" />
 
-        <div className="absolute inset-0 w-full h-full z-10 pointer-events-auto">
-          <MemoOrbitalWheelGallery />
-        </div>
+        <MemoOrbitalWheelGallery />
 
-        <div className="relative z-20 max-w-xl pointer-events-auto space-y-4 text-left w-fit pt-0 px-0 max-lg:pt-12">
+        <div className="relative z-30 max-w-xl pointer-events-none space-y-4 text-left w-fit pt-0 px-0 max-lg:pt-12">
           <div className="space-y-2 pointer-events-auto">
             <h2 className="anime-title text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-white tracking-wide">
               {data.bigScreenSection.headline}

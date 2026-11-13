@@ -222,24 +222,24 @@ const WALL_FRAGMENT_SHADER = `
     vec3 gradeColor = mix(crimsonBase, uTintColor, 0.35);
     vec3 col = mono * gradeColor * 1.45;
 
-    // 3. True perspective-divided NDC [-1, 1] locked 1:1 to canvas bounding rect:
+    // 3. Wide, soft ambient cursor glow (3x radius, 65% less intensity):
     vec2 screenP = vClipPos.xy / max(vClipPos.w, 0.0001);
     float cursorDist = length((screenP - uPointer) * vec2(uAspect, 1.0));
-    float cursorCore = exp(-cursorDist * cursorDist * 4.5);
-    float cursorHalo = exp(-cursorDist * cursorDist * 1.35);
+    float cursorCore = exp(-cursorDist * cursorDist * 0.50);
+    float cursorHalo = exp(-cursorDist * cursorDist * 0.15);
 
-    // Reveal manga artwork & warm crimson-gold glow directly under the mouse cursor:
-    vec3 revealTint = mix(gradeColor * 1.6, vec3(1.0, 0.86, 0.78), 0.32);
-    col += col * (cursorHalo * 0.9) + revealTint * ink * (cursorCore * 0.30 + cursorHalo * 0.10);
+    // Subtle ambient reveal & soft crimson warmth:
+    vec3 revealTint = mix(gradeColor * 1.1, vec3(1.0, 0.92, 0.86), 0.25);
+    col += col * (cursorHalo * 0.28) + revealTint * ink * (cursorCore * 0.09 + cursorHalo * 0.035);
 
     // Subtle directional rim accent:
     float rimGlow = smoothstep(-0.3, 1.1, -screenP.x * 0.7 + screenP.y * 0.5) * 0.12;
     col += uRimColor * ink * rimGlow;
 
-    // 4. Screen-edge vignette lifted locally at the mouse pointer:
+    // 4. Screen-edge vignette gently lifted by the ambient glow:
     float vigDist = length(screenP * vec2(0.82, 0.95));
     float baseVignette = smoothstep(1.55, 0.42, vigDist);
-    float effectiveVignette = clamp(baseVignette + cursorHalo * 0.72, 0.0, 1.0);
+    float effectiveVignette = clamp(baseVignette + cursorHalo * 0.28, 0.0, 1.0);
     col = mix(vec3(0.02, 0.02, 0.032), col, mix(0.45, 1.0, effectiveVignette));
 
     gl_FragColor = vec4(col, 1.0);
