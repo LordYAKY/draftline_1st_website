@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { X, Check, ChevronDown } from 'lucide-react';
 import gsap from 'gsap';
-import { PopupWebGLBackdrop } from './PopupWebGLBackdrop';
+import { PopupWebGLBackdrop, setSharedBackdropReveal } from './PopupWebGLBackdrop';
 import { useSiteData } from '../context/SiteDataContext';
 
 interface ContactModalProps {
@@ -22,12 +22,18 @@ const STUDIO_PROJECT_OPTIONS = [
 
 export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) => {
   const { data, themeColors } = useSiteData();
-  const projectOptions = data.contactSection.projectCategories?.length > 0
-    ? data.contactSection.projectCategories
-    : STUDIO_PROJECT_OPTIONS;
+  const secondaryAccent = themeColors?.secondaryAccent || '#FFB800';
+
+  const projectOptions =
+    data.contactSection.projectCategories?.length > 0
+      ? data.contactSection.projectCategories
+      : STUDIO_PROJECT_OPTIONS;
+
   const modalRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const messageInputRef = useRef<HTMLTextAreaElement>(null);
+  const revealObjRef = useRef({ val: 0 });
+  const isClosingRef = useRef(false);
 
   const [projectType, setProjectType] = useState(projectOptions[0]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -36,77 +42,97 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
   const [errors, setErrors] = useState<{ email?: string; message?: string }>({});
   const [submitted, setSubmitted] = useState(false);
 
-  const [revealVal, setRevealVal] = useState(0);
-  const [isClosing, setIsClosing] = useState(false);
+  // Keep selected projectType valid if options update in SetupAdmin
+  useEffect(() => {
+    if (!projectOptions.includes(projectType)) {
+      setProjectType(projectOptions[0]);
+    }
+  }, [projectOptions, projectType]);
 
   // Click outside listener for custom dropdown
   useEffect(() => {
+    if (!isDropdownOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsDropdownOpen(false);
       }
     };
-    if (isDropdownOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
+    document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isDropdownOpen]);
 
-  // Graceful Animated Exit Choreography: Card out first (0.00s-0.20s), background collapse (0.16s-0.45s)
+  // Graceful Animated Exit Choreography (Zero React re-renders during tween)
   const handleClose = useCallback(() => {
-    if (isClosing) return;
-    setIsClosing(true);
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
+    setIsDropdownOpen(false);
 
+    gsap.killTweensOf(revealObjRef.current);
     if (modalRef.current) {
+      gsap.killTweensOf(modalRef.current);
       gsap.to(modalRef.current, {
         opacity: 0,
         scale: 0.94,
-        duration: 0.20,
+        duration: 0.2,
         ease: 'power2.in',
       });
     }
 
-    const revealObj = { val: 1 };
-    gsap.to(revealObj, {
+    gsap.to(revealObjRef.current, {
       val: 0,
       duration: 0.28,
-      delay: 0.16,
+      delay: 0.14,
       ease: 'power3.inOut',
-      onUpdate: () => setRevealVal(revealObj.val),
+      onUpdate: () => setSharedBackdropReveal(revealObjRef.current.val),
       onComplete: () => {
+        isClosingRef.current = false;
         onClose();
-        setIsClosing(false);
       },
     });
-  }, [isClosing, onClose]);
+  }, [onClose]);
 
-  // Graceful Animated Enter Choreography: Background first (0.00s-0.34s), Popup Card second (0.32s-0.68s)
+  // Graceful Animated Enter Choreography + Form Reset
   useEffect(() => {
-    if (isOpen) {
-      setIsClosing(false);
-      setRevealVal(0);
-      setIsDropdownOpen(false);
+    if (!isOpen) return;
 
-      const revealObj = { val: 0 };
-      gsap.to(revealObj, {
-        val: 1,
-        duration: 0.34,
-        ease: 'power3.out',
-        onUpdate: () => setRevealVal(revealObj.val),
-      });
+    isClosingRef.current = false;
+    revealObjRef.current.val = 0;
+    setSharedBackdropReveal(0);
+    setIsDropdownOpen(false);
+    setSubmitted(false);
+    setProjectType(projectOptions[0]);
+    setEmail('');
+    setMessage('');
+    setErrors({});
 
-      if (modalRef.current) {
-        gsap.fromTo(
-          modalRef.current,
-          { opacity: 0, scale: 0.92, y: 16 },
-          { opacity: 1, scale: 1.0, y: 0, duration: 0.36, delay: 0.32, ease: 'back.out(1.3)' }
-        );
-      }
+    gsap.to(revealObjRef.current, {
+      val: 1,
+      duration: 0.34,
+      ease: 'power3.out',
+      onUpdate: () => setSharedBackdropReveal(revealObjRef.current.val),
+    });
+
+    if (modalRef.current) {
+      gsap.fromTo(
+        modalRef.current,
+        { opacity: 0, scale: 0.92, y: 16 },
+        { opacity: 1, scale: 1.0, y: 0, duration: 0.36, delay: 0.28, ease: 'back.out(1.3)' }
+      );
     }
+
+    const revealTarget = revealObjRef.current;
+    const modalEl = modalRef.current;
+    return () => {
+      gsap.killTweensOf(revealTarget);
+      if (modalEl) gsap.killTweensOf(modalEl);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  // Escape key handler & scroll freeze
+  // Escape key handler & unified scroll freeze (Lenis + iOS Safari modal-lock)
   useEffect(() => {
+    if (!isOpen) return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (isDropdownOpen) {
@@ -116,17 +142,19 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
         }
       }
     };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-      setSubmitted(false);
-      setEmail('');
-      setMessage('');
-      setErrors({});
-    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    document.documentElement.classList.add('modal-lock');
+    document.body.classList.add('modal-lock');
+    document.body.style.overflow = 'hidden';
+    (window as any).__lenis?.stop();
+
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      document.documentElement.classList.remove('modal-lock');
+      document.body.classList.remove('modal-lock');
       document.body.style.overflow = '';
+      (window as any).__lenis?.start();
     };
   }, [isOpen, isDropdownOpen, handleClose]);
 
@@ -166,21 +194,23 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
     <div
       data-lenis-prevent="true"
       onWheel={(e) => e.stopPropagation()}
-      onTouchMove={(e) => e.stopPropagation()}
+      onTouchMove={(e) => {
+        if (e.target === e.currentTarget) e.preventDefault();
+      }}
       className="fixed inset-0 z-[300] flex items-center justify-center p-4 sm:p-6 select-none"
     >
       {/* Live Volumetric WebGL Corona & Swirling FBM Smoke Aura Backdrop */}
-      <PopupWebGLBackdrop accentColor="#FFB800" reveal={revealVal} onClose={handleClose} />
+      <PopupWebGLBackdrop accentColor={secondaryAccent} reveal={0} onClose={handleClose} />
 
-      {/* Rock-Steady Flat Modal Window (Translucent Smoked Amber-Obsidian Glass) */}
+      {/* Smoked Obsidian-Amber Glass Modal (Blur disabled on mobile for locked 60 FPS) */}
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        style={{ backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)' }}
-        className="relative z-10 contact-modal-container max-lg:w-[86vw] max-lg:max-w-[720px] max-lg:max-h-[84dvh] max-lg:p-4 w-[94vw] lg:max-w-xl lg:max-h-[85vh] overflow-y-auto overscroll-contain rounded-2xl p-6 sm:p-8 md:p-10 bg-gradient-to-b from-[#1a130b]/80 via-[#0c0a0e]/88 to-[#140d08]/92 backdrop-blur-2xl border border-amber-400/20 shadow-[0_25px_90px_rgba(0,0,0,0.85),0_0_70px_-10px_rgba(245,158,11,0.22),inset_0_1px_24px_rgba(255,190,90,0.08)] select-none will-change-transform"
+        className="relative z-10 contact-modal-container max-lg:w-[86vw] max-lg:max-w-[720px] max-lg:max-h-[84dvh] max-lg:p-4 w-[94vw] lg:max-w-xl lg:max-h-[85vh] overflow-y-auto overscroll-contain rounded-2xl p-6 sm:p-8 md:p-10 bg-gradient-to-b from-[#18120c]/[0.95] via-[#0c0a0e]/[0.96] to-[#130d09]/[0.97] lg:from-[#1a130b]/85 lg:via-[#0c0a0e]/90 lg:to-[#140d08]/94 lg:backdrop-blur-md border border-amber-400/20 shadow-[0_25px_90px_rgba(0,0,0,0.88),0_0_70px_-10px_rgba(245,158,11,0.22),inset_0_1px_24px_rgba(255,190,90,0.08)] select-none will-change-transform"
       >
         {/* Floating Close Button */}
         <button
+          type="button"
           onClick={handleClose}
           className="absolute top-3 right-3 lg:top-6 lg:right-6 w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-white/[0.06] hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-md z-20"
           title="Close"
@@ -201,7 +231,8 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
             </p>
             <div className="pt-4">
               <button
-                onClick={onClose}
+                type="button"
+                onClick={handleClose}
                 className="px-7 py-3 bg-white/10 hover:bg-white text-white hover:text-black font-cabinet font-bold text-xs uppercase tracking-widest transition-colors cursor-pointer rounded-full"
               >
                 Return to Studio
@@ -209,11 +240,18 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
             </div>
           </div>
         ) : (
-          <form noValidate onSubmit={handleSubmit} className="max-lg:grid max-lg:grid-cols-12 max-lg:gap-4 max-lg:items-stretch lg:space-y-5">
+          <form
+            noValidate
+            onSubmit={handleSubmit}
+            className="max-lg:grid max-lg:grid-cols-12 max-lg:gap-4 max-lg:items-stretch lg:space-y-5"
+          >
             {/* Left Column on Phone / Top Section on Desktop */}
             <div className="max-lg:col-span-5 flex flex-col justify-between max-lg:space-y-2 lg:space-y-4">
               <div className="space-y-0.5 lg:space-y-1 lg:pr-8">
-                <div className="brush-text text-base sm:text-lg lg:text-2xl text-amber-400 tracking-wide mb-0.5 lg:mb-1">
+                <div
+                  className="brush-text text-base sm:text-lg lg:text-2xl tracking-wide mb-0.5 lg:mb-1"
+                  style={{ color: secondaryAccent }}
+                >
                   Start a Conversation
                 </div>
                 <h2 className="anime-title text-2xl sm:text-3xl lg:text-5xl text-white tracking-tight leading-none">
@@ -230,7 +268,6 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                   Project Type
                 </label>
 
-                {/* Dropdown Trigger Button */}
                 <button
                   type="button"
                   onClick={() => setIsDropdownOpen((prev) => !prev)}
@@ -248,18 +285,20 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                   />
                 </button>
 
-                {/* Floating Dark Obsidian Glass Dropdown Menu */}
                 {isDropdownOpen && (
                   <div
-                    style={{ backgroundColor: '#0d0a08', opacity: 1 }}
-                    className="absolute top-full left-0 right-0 mt-2 z-50 bg-[#0d0a08] border border-amber-500/30 rounded-xl shadow-[0_25px_70px_rgba(0,0,0,0.98)] py-1.5 overflow-hidden max-h-56 lg:max-h-80 overflow-y-auto scrollbar-thin scrollbar-thumb-white/20 transition-all duration-150"
+                    style={{ backgroundColor: '#0d0a08' }}
+                    className="absolute top-full left-0 right-0 mt-1.5 z-50 bg-[#0d0a08] border border-amber-500/30 rounded-xl shadow-[0_25px_70px_rgba(0,0,0,0.98)] py-1 max-h-40 lg:max-h-72 overflow-y-auto scrollbar-thin scrollbar-thumb-white/20"
                   >
                     {projectOptions.map((opt) => (
                       <button
                         key={opt}
                         type="button"
                         onClick={() => handleSelectOption(opt)}
-                        style={{ backgroundColor: projectType === opt ? 'rgba(245, 158, 11, 0.22)' : 'transparent' }}
+                        style={{
+                          backgroundColor:
+                            projectType === opt ? 'rgba(245, 158, 11, 0.22)' : 'transparent',
+                        }}
                         className={`w-full text-left px-3 py-2 lg:px-4 lg:py-2.5 text-xs lg:text-sm transition-colors cursor-pointer flex items-center justify-between ${
                           projectType === opt
                             ? 'text-amber-200 font-semibold'
@@ -287,7 +326,9 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                     if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
                   }}
                   className={`w-full bg-[#12121E]/90 border rounded-xl text-white font-sans text-xs lg:text-sm p-2.5 lg:p-3.5 outline-none transition-all ${
-                    errors.email ? 'border-[#E61E32]' : 'border-white/15 focus:border-amber-400/70 focus:shadow-[0_0_15px_rgba(251,191,36,0.2)]'
+                    errors.email
+                      ? 'border-[#E61E32]'
+                      : 'border-white/15 focus:border-amber-400/70 focus:shadow-[0_0_15px_rgba(251,191,36,0.2)]'
                   }`}
                 />
                 {errors.email && (
@@ -300,7 +341,6 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
 
             {/* Right Column on Phone / Bottom Section on Desktop */}
             <div className="max-lg:col-span-7 flex flex-col justify-between max-lg:space-y-2 lg:space-y-4 pt-0 lg:pt-2">
-              {/* Tell us about your project */}
               <div className="space-y-1 text-left flex-1 flex flex-col">
                 <label className="block text-[10px] lg:text-xs font-cabinet font-semibold uppercase tracking-wider text-white/70">
                   Tell us about your project
@@ -319,7 +359,9 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                     if (errors.message) setErrors((prev) => ({ ...prev, message: undefined }));
                   }}
                   className={`w-full flex-1 min-h-[85px] lg:min-h-[110px] bg-[#12121E]/90 border rounded-xl text-white font-sans text-xs lg:text-sm p-2.5 lg:p-3.5 outline-none resize-none transition-all ${
-                    errors.message ? 'border-[#E61E32]' : 'border-white/15 focus:border-amber-400/70 focus:shadow-[0_0_15px_rgba(251,191,36,0.2)]'
+                    errors.message
+                      ? 'border-[#E61E32]'
+                      : 'border-white/15 focus:border-amber-400/70 focus:shadow-[0_0_15px_rgba(251,191,36,0.2)]'
                   }`}
                 />
                 {errors.message && (
@@ -329,7 +371,6 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                 )}
               </div>
 
-              {/* Submit Button */}
               <div className="pt-1 lg:pt-2">
                 <button
                   type="submit"
