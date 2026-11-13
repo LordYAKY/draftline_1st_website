@@ -14,6 +14,7 @@ import { ContactModal } from './components/ContactModal';
 import { AboutStudioModal } from './components/AboutStudioModal';
 import { SharedPopupWebGLBackdrop } from './components/PopupWebGLBackdrop';
 import { LandscapeGate } from './components/LandscapeGate';
+import { PageMiniScroller } from './components/PageMiniScroller';
 import { SiteDataProvider, useSiteData } from './context/SiteDataContext';
 import { SetupAdmin } from './components/SetupAdmin';
 import { notifyPreloaderFinished } from './utils/gpuTier';
@@ -290,6 +291,9 @@ function AppContent() {
           onOpenContact={() => setIsContactOpen(true)}
           onHoverSeries={() => {}}
         />
+
+        {/* Sleek Right-Edge Vertical Mini-Scroller (Touchpad & Quick Jump) */}
+        <PageMiniScroller />
       </div>
 
       {/* Shared Pre-Mounted WebGL Popup Backdrop (0ms Click Stutter) */}

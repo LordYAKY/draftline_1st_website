@@ -430,7 +430,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
             onClick={onOpenContact}
             className="group cursor-pointer space-y-3 transition-transform duration-300 hover:scale-[1.02] origin-center select-none flex flex-col items-center text-center"
           >
-            <h2 className="anime-title text-6xl sm:text-8xl md:text-9xl text-white transition-colors drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] text-center">
+            <h2 className="anime-title text-6xl sm:text-8xl md:text-9xl text-white group-hover:text-[#E61E32] transition-colors duration-300 group-hover:scale-[1.02] transition-transform drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] text-center">
               {data.contactSection.headline}
             </h2>
             <div

@@ -66,6 +66,10 @@ canvas {
   text-transform: uppercase;
 }
 
+#section-04 .group:hover .anime-title {
+  color: #E61E32 !important;
+}
+
 /* Authentic Handwritten Brush & Marker */
 .brush-text {
   font-family: 'Permanent Marker', cursive;

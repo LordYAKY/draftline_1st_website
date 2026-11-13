@@ -414,10 +414,10 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative w-full aspect-video bg-black overflow-visible select-none flex-shrink-0 group/player"
+      className="relative w-full aspect-video bg-black rounded-xl overflow-visible select-none flex-shrink-0 group/player"
     >
-      {/* 1. Video Render Area */}
-      <div className="absolute inset-0 overflow-hidden rounded-xl lg:rounded-t-2xl">
+      {/* 1. Video Render Area & Thumbnail (Smooth rounded-xl overflow-hidden) */}
+      <div className="absolute inset-0 overflow-hidden rounded-xl bg-black">
         {isYouTube ? (
           <div className="relative w-full h-full overflow-hidden bg-black">
             <div className="w-full h-[calc(100%+160px)] -mt-[80px] pointer-events-none">
@@ -448,10 +448,10 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           </div>
         )}
 
-        {/* 2. Pause / Thumbnail Shield (visibility: hidden when playing avoids WebKit blur-over-video pass) */}
+        {/* 2. Pause / Thumbnail Shield (100% solid bg-black & full opacity when !isPlaying so fallback text never bleeds through) */}
         <div
           onClick={handleTogglePlay}
-          className="absolute inset-0 bg-black/60 flex items-center justify-center transition-[opacity,visibility] duration-300 z-10 cursor-pointer"
+          className="absolute inset-0 bg-black flex items-center justify-center transition-[opacity,visibility] duration-300 z-10 cursor-pointer"
           style={{
             opacity: showOverlayShield ? 1 : 0,
             visibility: showOverlayShield ? 'visible' : 'hidden',
@@ -464,7 +464,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
               alt={title || 'Poster'}
               decoding="async"
               className="absolute inset-0 w-full h-full object-cover pointer-events-none transition-opacity duration-300"
-              style={{ opacity: hasStarted ? 0.35 : 0.95 }}
+              style={{ opacity: !isPlaying ? 1 : hasStarted ? 0.35 : 0.95 }}
             />
           )}
           <div

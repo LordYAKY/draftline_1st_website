@@ -683,6 +683,12 @@ function SingleWheelScene({
   const wasTouchDraggedRef = useRef(false);
   const touchStartPosRef = useRef({ x: 0, y: 0 });
 
+  // Laptop Trackpad & Mouse Click-and-Drag support
+  const wasPointerDraggedRef = useRef(false);
+  const isPointerDownRef = useRef(false);
+  const pointerStartPosRef = useRef({ x: 0, y: 0 });
+  const lastPointerXRef = useRef(0);
+
   useEffect(() => {
     let lastTouchX = 0;
     const onTouchStart = (e: TouchEvent) => {
@@ -731,6 +737,63 @@ function SingleWheelScene({
     };
   }, [gl, isLightboxOpen]);
 
+  // Click-and-Drag horizontally on the 3D Wheel for Laptop Trackpads & Desktops
+  useEffect(() => {
+    const dom = gl.domElement;
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      isPointerDownRef.current = true;
+      wasPointerDraggedRef.current = false;
+      pointerStartPosRef.current = { x: e.clientX, y: e.clientY };
+      lastPointerXRef.current = e.clientX;
+      try {
+        dom.setPointerCapture(e.pointerId);
+      } catch {}
+    };
+
+    const onPointerMoveDrag = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      if (!isPointerDownRef.current || isLightboxOpen) return;
+
+      const totalDeltaX = e.clientX - pointerStartPosRef.current.x;
+      const totalDeltaY = e.clientY - pointerStartPosRef.current.y;
+      const dist = Math.hypot(totalDeltaX, totalDeltaY);
+
+      if (dist > 6) {
+        wasPointerDraggedRef.current = true;
+      }
+
+      const deltaX = e.clientX - lastPointerXRef.current;
+      lastPointerXRef.current = e.clientX;
+
+      targetScrollOffset.current += deltaX * -0.004;
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      isPointerDownRef.current = false;
+      try {
+        dom.releasePointerCapture(e.pointerId);
+      } catch {}
+      setTimeout(() => {
+        wasPointerDraggedRef.current = false;
+      }, 120);
+    };
+
+    dom.addEventListener('pointerdown', onPointerDown);
+    dom.addEventListener('pointermove', onPointerMoveDrag);
+    dom.addEventListener('pointerup', onPointerUp);
+    dom.addEventListener('pointercancel', onPointerUp);
+
+    return () => {
+      dom.removeEventListener('pointerdown', onPointerDown);
+      dom.removeEventListener('pointermove', onPointerMoveDrag);
+      dom.removeEventListener('pointerup', onPointerUp);
+      dom.removeEventListener('pointercancel', onPointerUp);
+    };
+  }, [gl, isLightboxOpen]);
+
   useEffect(() => {
     wheelItems.forEach((item) => {
       const tex = GLOBAL_TEXTURE_CACHE.get(item.image);
@@ -760,7 +823,7 @@ function SingleWheelScene({
   useEffect(() => {
     const onCanvasClick = () => {
       if (isLightboxOpen) return;
-      if (wasTouchDraggedRef.current) return;
+      if (wasTouchDraggedRef.current || wasPointerDraggedRef.current) return;
       if (hoveredCardIndexRef.current !== null) {
         const slot = hoveredCardIndexRef.current;
         const mesh = cardMeshesRef.current[slot];
@@ -779,11 +842,14 @@ function SingleWheelScene({
 
   useEffect(() => {
     const handleWindowWheel = (e: WheelEvent) => {
-      if (hoveredCardIndexRef.current !== null && !isLightboxOpen) {
+      const isOverWheel = isPointerInBoundsRef.current || hoveredCardIndexRef.current !== null;
+      if (isOverWheel && !isLightboxOpen) {
         hasMouseMovedRef.current = true;
         e.preventDefault();
         e.stopPropagation();
-        const clamped = THREE.MathUtils.clamp(e.deltaY, -25, 25);
+        // Support both vertical wheel and laptop trackpad 2-finger horizontal swipe
+        const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        const clamped = THREE.MathUtils.clamp(delta, -35, 35);
         targetScrollOffset.current += clamped * 0.0025;
       }
     };
