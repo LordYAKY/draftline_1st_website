@@ -442,6 +442,13 @@ html.lenis, html.lenis body {
   }
 }
 
+/* Permanent opacity: 1 on Now Streaming series titles */
+.series-title-btn,
+.series-list-container {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
 /* Phone Showreel Video Popup Size (~15% smaller) */
 @media (max-width: 1023px) {
   .showreel-modal-container {

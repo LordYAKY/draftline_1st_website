@@ -5,6 +5,7 @@ import { ShaderDivider } from './ShaderDivider';
 import { OrbitalWheelGallery } from './OrbitalWheelGallery';
 import { PreviewLinkShader } from './PreviewLinkShader';
 import { useSiteData } from '../context/SiteDataContext';
+import { useLockedScreenHeight } from '../utils/useLockedScreenHeight';
 
 interface StudioOverlayProps {
   onOpenShowreel: () => void;
@@ -44,8 +45,10 @@ const SeriesTitleButton: React.FC<SeriesTitleButtonProps> = React.memo(({
       type="button"
       onMouseEnter={() => onHover(series)}
       onClick={() => onClick(series)}
-      className="series-title-btn group relative w-fit bg-transparent border-0 p-0 m-0 overflow-visible text-left cursor-pointer select-none transition-transform duration-300 ease-out focus:outline-none will-change-transform"
+      className="series-title-btn group relative w-fit bg-transparent border-0 p-0 m-0 overflow-visible text-left cursor-pointer select-none transition-transform duration-300 ease-out focus:outline-none will-change-transform opacity-100"
       style={{
+        opacity: 1,
+        visibility: 'visible',
         transform: isActive ? 'translate3d(16px, 0, 0) skewX(-6deg)' : 'translate3d(0, 0, 0) skewX(0deg)',
       }}
     >
@@ -99,6 +102,41 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
   const [prevSeries, setPrevSeries] = useState<ExtendedSeriesDetail | null>(null);
   const leaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const crossfadeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const lockedHeight = useLockedScreenHeight();
+  const section3ContainerRef = useRef<HTMLElement>(null);
+  const previewColumnRef = useRef<HTMLDivElement>(null);
+
+  // Rock-solid scroll follower for Left Preview Window (zero React setState / no CSS sticky fragility)
+  useEffect(() => {
+    let rafId = 0;
+    const updatePreviewFollow = () => {
+      const secEl = section3ContainerRef.current;
+      const colEl = previewColumnRef.current;
+      if (secEl && colEl) {
+        const secRect = secEl.getBoundingClientRect();
+        const colHeight = colEl.offsetHeight;
+        const topPad = window.innerWidth < 1024 ? 64 : 112; // Clearance below top navbar
+        // How far the section's top has scrolled past the navbar clearance:
+        const rawOffset = Math.max(0, topPad - secRect.top);
+        const maxTravel = Math.max(0, secRect.height - colHeight - 40);
+        const clampedOffset = Math.min(rawOffset, maxTravel);
+        colEl.style.transform = `translate3d(0, ${clampedOffset}px, 0)`;
+      }
+      rafId = 0;
+    };
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(updatePreviewFollow);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    updatePreviewFollow();
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -200,12 +238,19 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         }
       `}</style>
 
-      {/* Continuous Full-Page Dark Atmospheric Backdrop (Explicit -240px overscan prevents address-bar glitch) */}
+      {/* Continuous Full-Page Dark Atmospheric Backdrop (Locked height prevents address-bar jump) */}
       <div
-        className="fixed -top-[240px] -bottom-[240px] -left-[20px] -right-[20px] pointer-events-none bg-gradient-to-b from-[#050508]/30 via-[#050508]/15 to-[#050508]/40 z-0 will-change-transform"
+        className="pointer-events-none bg-gradient-to-b from-[#050508]/30 via-[#050508]/15 to-[#050508]/40 will-change-transform"
         style={{
+          position: 'fixed',
+          top: '-140px',
+          left: '-10px',
+          width: 'calc(100vw + 20px)',
+          height: `${lockedHeight}px`,
+          pointerEvents: 'none',
           transform: 'translateZ(0)',
           WebkitTransform: 'translateZ(0)',
+          zIndex: 0,
         }}
       />
 
@@ -293,15 +338,19 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       {/* SECTION 3: LATEST WORLDS -> 2-Layer Crossfade Preview + Now Streaming      */}
       {/* ========================================================================= */}
       <section
+        ref={section3ContainerRef}
         id="section-03"
-        className="relative min-h-screen my-0 pt-28 pb-24 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-visible overflow-x-clip"
+        className="relative min-h-screen my-0 pt-28 pb-24 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-visible"
       >
         <div className="absolute inset-y-0 right-0 w-full md:w-4/5 lg:w-3/5 bg-gradient-to-l from-[#050508]/95 via-[#050508]/80 to-transparent pointer-events-none [mask-image:linear-gradient(to_bottom,transparent_0%,black_72px,black_calc(100%-72px),transparent_100%)]" />
 
         <div className="relative z-10 w-full flex flex-col md:flex-row items-start justify-between gap-8 md:gap-[5vw] overflow-visible">
-          {/* LEFT SIDE: 2-Layer GPU Preview Showcase Card (Sticky on ALL devices & enlarged on 1920px+) */}
+          {/* LEFT SIDE: 2-Layer GPU Preview Showcase Card (Ref translate3d follow on ALL devices & enlarged on 1920px+) */}
           {activeSeries && (
-            <div className="streaming-preview-col flex flex-col w-full md:w-[38vw] max-w-[560px] min-[1920px]:w-[45vw] min-[1920px]:max-w-[760px] shrink-0 sticky top-16 lg:top-28 self-start select-none z-20">
+            <div
+              ref={previewColumnRef}
+              className="streaming-preview-col flex flex-col w-full md:w-[38vw] max-w-[560px] min-[1920px]:w-[45vw] min-[1920px]:max-w-[760px] shrink-0 relative select-none z-20 will-change-transform"
+            >
               <div
                 onClick={() => onOpenSeries(activeSeries)}
                 className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#07070D] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.95)] cursor-pointer select-none group"
@@ -398,7 +447,8 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
 
             <div
               onMouseLeave={handleListMouseLeave}
-              className="series-list-container flex flex-col gap-3 pt-2"
+              className="series-list-container flex flex-col gap-3 pt-2 opacity-100"
+              style={{ opacity: 1, visibility: 'visible' }}
             >
               {seriesList.map((item) => (
                 <SeriesTitleButton

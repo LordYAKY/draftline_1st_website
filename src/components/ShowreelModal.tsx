@@ -14,7 +14,7 @@ const DEFAULT_SHOWREEL_FALLBACK =
 
 const MemoCustomVideoPlayer = React.memo(CustomVideoPlayer);
 
-export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose }) => {
+export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen, onClose }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   const revealObjRef = useRef({ val: 0 });
   const isClosingRef = useRef(false);
@@ -157,6 +157,6 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
       </div>
     </div>
   );
-};
+});
 
 export default ShowreelModal;

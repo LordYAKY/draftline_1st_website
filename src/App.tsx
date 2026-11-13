@@ -17,6 +17,7 @@ import { LandscapeGate } from './components/LandscapeGate';
 import { PageMiniScroller } from './components/PageMiniScroller';
 import { SiteDataProvider, useSiteData } from './context/SiteDataContext';
 import { SetupAdmin } from './components/SetupAdmin';
+import { useLockedScreenHeight } from './utils/useLockedScreenHeight';
 import { notifyPreloaderFinished } from './utils/gpuTier';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -78,6 +79,22 @@ function AppContent() {
   const [selectedSeries, setSelectedSeries] = useState<SeriesDetail | null>(null);
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+
+  const lockedHeight = useLockedScreenHeight();
+
+  // Memoized modal handlers prevent child re-renders & player recreation
+  const handleCloseShowreel = useCallback(() => setIsShowreelOpen(false), []);
+  const handleCloseSeries = useCallback(() => setSelectedSeries(null), []);
+  const handleOpenContactFromSeries = useCallback(() => {
+    setSelectedSeries(null);
+    setIsContactOpen(true);
+  }, []);
+  const handleCloseContact = useCallback(() => setIsContactOpen(false), []);
+  const handleCloseAbout = useCallback(() => setIsAboutOpen(false), []);
+  const handleOpenContactFromAbout = useCallback(() => {
+    setIsAboutOpen(false);
+    setIsContactOpen(true);
+  }, []);
 
   const lenisRef = useRef<Lenis | null>(null);
 
@@ -191,12 +208,19 @@ function AppContent() {
         />
       </Suspense>
 
-      {/* Full-Screen Subtle Dark Radial Vignette Overlay Between 3D Canvas and UI (Explicit -240px overscan prevents address-bar glitch) */}
+      {/* Full-Screen Subtle Dark Radial Vignette Overlay Between 3D Canvas and UI (Locked height prevents address-bar jump) */}
       <div
-        className="pointer-events-none fixed -top-[240px] -bottom-[240px] -left-[20px] -right-[20px] z-[2] bg-[radial-gradient(circle_at_center,rgba(5,5,8,0.35)_0%,rgba(5,5,8,0.78)_100%)] will-change-transform"
+        className="pointer-events-none bg-[radial-gradient(circle_at_center,rgba(5,5,8,0.35)_0%,rgba(5,5,8,0.78)_100%)] will-change-transform"
         style={{
+          position: 'fixed',
+          top: '-140px',
+          left: '-10px',
+          width: 'calc(100vw + 20px)',
+          height: `${lockedHeight}px`,
+          pointerEvents: 'none',
           transform: 'translateZ(0)',
           WebkitTransform: 'translateZ(0)',
+          zIndex: 2,
         }}
       />
 
@@ -310,7 +334,7 @@ function AppContent() {
       {/* ========================================================================= */}
       <ShowreelModal
         isOpen={isShowreelOpen}
-        onClose={() => setIsShowreelOpen(false)}
+        onClose={handleCloseShowreel}
       />
 
       {/* ========================================================================= */}
@@ -319,11 +343,8 @@ function AppContent() {
       <SeriesModal
         series={selectedSeries}
         isOpen={!!selectedSeries}
-        onClose={() => setSelectedSeries(null)}
-        onOpenContact={() => {
-          setSelectedSeries(null);
-          setIsContactOpen(true);
-        }}
+        onClose={handleCloseSeries}
+        onOpenContact={handleOpenContactFromSeries}
       />
 
       {/* ========================================================================= */}
@@ -331,7 +352,7 @@ function AppContent() {
       {/* ========================================================================= */}
       <ContactModal
         isOpen={isContactOpen}
-        onClose={() => setIsContactOpen(false)}
+        onClose={handleCloseContact}
       />
 
       {/* ========================================================================= */}
@@ -339,11 +360,8 @@ function AppContent() {
       {/* ========================================================================= */}
       <AboutStudioModal
         isOpen={isAboutOpen}
-        onClose={() => setIsAboutOpen(false)}
-        onOpenContact={() => {
-          setIsAboutOpen(false);
-          setIsContactOpen(true);
-        }}
+        onClose={handleCloseAbout}
+        onOpenContact={handleOpenContactFromAbout}
       />
     </div>
   );

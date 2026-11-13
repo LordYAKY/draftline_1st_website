@@ -182,9 +182,17 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
     } catch {}
   }, []);
 
-  // Initialize YouTube Player API
+  const isInitializedRef = useRef(false);
+  const syncYouTubeQualitiesRef = useRef(syncYouTubeQualities);
+  syncYouTubeQualitiesRef.current = syncYouTubeQualities;
+  const syncTimelineUIRef = useRef(syncTimelineUI);
+  syncTimelineUIRef.current = syncTimelineUI;
+
+  // Initialize YouTube Player API - guarded so it initializes strictly once per ytId
   useEffect(() => {
     if (!ytId || useFallback) return;
+    if (isInitializedRef.current && ytPlayerRef.current) return;
+    isInitializedRef.current = true;
     let isCancelled = false;
 
     loadYouTubeIframeApi()
@@ -214,8 +222,8 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
                   e.target.setVolume(volumeRef.current * 100);
                 }
                 const dur = e.target.getDuration?.() || 0;
-                if (dur > 0) syncTimelineUI(0, dur);
-                syncYouTubeQualities(e.target);
+                if (dur > 0) syncTimelineUIRef.current(0, dur);
+                syncYouTubeQualitiesRef.current(e.target);
               },
               onStateChange: (e: any) => {
                 if (isCancelled) return;
@@ -223,7 +231,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
                 if (state === 1) {
                   setIsPlaying(true);
                   setIsBuffering(false);
-                  syncYouTubeQualities(e.target);
+                  syncYouTubeQualitiesRef.current(e.target);
                 } else if (state === 2) {
                   setIsPlaying(false);
                   setIsBuffering(false);
@@ -250,6 +258,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
 
     return () => {
       isCancelled = true;
+      isInitializedRef.current = false;
       if (ytPlayerRef.current && typeof ytPlayerRef.current.destroy === 'function') {
         try {
           ytPlayerRef.current.destroy();
@@ -257,7 +266,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
         ytPlayerRef.current = null;
       }
     };
-  }, [ytId, useFallback, syncYouTubeQualities, syncTimelineUI]);
+  }, [ytId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Poll YouTube playback progress ONLY while playing and not actively dragging scrubber
   useEffect(() => {

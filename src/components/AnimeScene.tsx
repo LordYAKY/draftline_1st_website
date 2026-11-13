@@ -6,6 +6,7 @@ import { getResolvedBackgroundPanels, CUSTOM_PANEL_URLS, IMAGE_TINY_PREVIEWS } f
 import { useSiteData } from '../context/SiteDataContext';
 import { useGpuProfile } from '../utils/gpuTier';
 import { useIsAnyPopupOpen } from './PopupWebGLBackdrop';
+import { useLockedScreenHeight } from '../utils/useLockedScreenHeight';
 
 declare const __PUBLIC_PANEL_IMAGES__: string[];
 
@@ -596,15 +597,23 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
 }) => {
   const profile = useGpuProfile();
   const isPopupOpen = useIsAnyPopupOpen();
+  const lockedHeight = useLockedScreenHeight();
 
   return (
     <div
-      className="fixed -top-[240px] -bottom-[240px] -left-[20px] -right-[20px] bg-[#050508] pointer-events-none z-[1] will-change-transform"
       style={{
+        position: 'fixed',
+        top: '-140px',
+        left: '-10px',
+        width: 'calc(100vw + 20px)',
+        height: `${lockedHeight}px`,
         pointerEvents: 'none',
         transform: 'translateZ(0)',
         WebkitTransform: 'translateZ(0)',
+        backgroundColor: '#050508',
+        zIndex: 1,
       }}
+      className="will-change-transform"
     >
       <Canvas
         frameloop={isPopupOpen ? 'never' : 'always'}

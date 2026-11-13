@@ -41,7 +41,7 @@ const SERIES_TRAILER_VIDEOS: Record<string, string> = {
 
 const MemoCustomVideoPlayer = React.memo(CustomVideoPlayer);
 
-export const SeriesModal: React.FC<SeriesModalProps> = ({
+export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
   series,
   isOpen,
   onClose,
@@ -235,6 +235,6 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
       </div>
     </div>
   );
-};
+});
 
 export default SeriesModal;
