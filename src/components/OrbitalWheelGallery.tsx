@@ -6,7 +6,7 @@ import { X } from 'lucide-react';
 import gsap from 'gsap';
 import { GLOBAL_TEXTURE_CACHE, createFallbackTexture, getTinyPreviewTexture } from '../utils/assetCache';
 import { getResolvedWheelItems, CUSTOM_WHEEL_URLS, GROUNDED_WHEEL_DESCRIPTIONS } from '../config/siteConfig';
-import { PopupWebGLBackdrop, usePopup3DTilt, useIsAnyPopupOpen } from './PopupWebGLBackdrop';
+import { PopupWebGLBackdrop, usePopup3DTilt, useIsAnyPopupOpen, setSharedBackdropReveal } from './PopupWebGLBackdrop';
 import { useSiteData } from '../context/SiteDataContext';
 import { useGpuProfile } from '../utils/gpuTier';
 
@@ -1087,7 +1087,6 @@ function WheelImageLightbox({
   onClose: () => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const [revealVal, setRevealVal] = useState(0);
   const [isClosing, setIsClosing] = useState(false);
   const { tiltStyle, sheenStyle, handleMouseMove, handleMouseLeave } = usePopup3DTilt(2.0);
 
@@ -1111,7 +1110,7 @@ function WheelImageLightbox({
       duration: 0.28,
       delay: 0.16,
       ease: 'power3.inOut',
-      onUpdate: () => setRevealVal(revealObj.val),
+      onUpdate: () => setSharedBackdropReveal(revealObj.val),
       onComplete: () => {
         onClose();
         setIsClosing(false);
@@ -1122,14 +1121,14 @@ function WheelImageLightbox({
   // Graceful Animated Enter Choreography: Background first (0.00s-0.34s), Popup Card second (0.32s-0.68s)
   useEffect(() => {
     setIsClosing(false);
-    setRevealVal(0);
+    setSharedBackdropReveal(0);
 
     const revealObj = { val: 0 };
     gsap.to(revealObj, {
       val: 1,
       duration: 0.34,
       ease: 'power3.out',
-      onUpdate: () => setRevealVal(revealObj.val),
+      onUpdate: () => setSharedBackdropReveal(revealObj.val),
     });
 
     if (cardRef.current) {
@@ -1159,7 +1158,7 @@ function WheelImageLightbox({
       className="fixed inset-0 z-[300] flex items-center justify-center p-4 sm:p-8 select-none"
     >
       {/* Live Volumetric WebGL Corona & Swirling FBM Smoke Aura Backdrop */}
-      <PopupWebGLBackdrop accentColor={card.accent} reveal={revealVal} onClose={handleClose} />
+      <PopupWebGLBackdrop accentColor={card.accent} onClose={handleClose} />
 
       {/* Frameless Floating 3D-Tilting Showcase Card (Zero Wireframe Boxes!) */}
       <div

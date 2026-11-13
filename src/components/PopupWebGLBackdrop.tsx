@@ -3,7 +3,7 @@ import { useGpuProfile } from '../utils/gpuTier';
 
 interface PopupWebGLBackdropProps {
   accentColor?: string;
-  reveal?: number; // 0.0 to 1.0 for synchronized entry/exit
+  reveal?: number;
   onClose?: () => void;
 }
 
@@ -20,6 +20,7 @@ const FRAG_SHADER = `
   uniform float uReveal;
   uniform vec3 uAccentColor;
   uniform vec2 uResolution;
+  uniform float uIsLowEnd;
 
   vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
   vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -51,15 +52,22 @@ const FRAG_SHADER = `
     return 0.65 * (snoise(p) * 0.5 + 0.5) + 0.35 * (snoise(p * 2.03 + vec2(1.7, 9.2)) * 0.5 + 0.5);
   }
 
-  float fbm3(vec2 p) {
+  // Returns vec2(smoothSmoke, ridgedPlasmaFilament) from shared noise octaves
+  vec2 fbmSmokeAndFilament(vec2 p) {
     float f = 0.0;
+    float ridge = 0.0;
     float w = 0.52;
     for (int i = 0; i < 3; i++) {
-      f += w * (snoise(p) * 0.5 + 0.5);
+      if (i == 2 && uIsLowEnd > 0.5) break;
+      float n = snoise(p);
+      f += w * (n * 0.5 + 0.5);
+      if (i < 2) {
+        ridge += w * pow(1.0 - abs(n), 4.2);
+      }
       p = p * 2.03 + vec2(1.7, 9.2);
       w *= 0.48;
     }
-    return f;
+    return vec2(f, ridge);
   }
 
   float flowParticles(vec2 p, vec2 warp, float speed, float scale, float density) {
@@ -71,11 +79,15 @@ const FRAG_SHADER = `
     if (seed < density) return 0.0;
     vec2 offset = (vec2(fract(seed * 17.3), fract(seed * 53.7)) - 0.5) * 0.65;
     float d = length(local - offset);
-    // Crisp bright core + soft punchy halo:
     float core = smoothstep(0.09, 0.01, d);
     float halo = smoothstep(0.26, 0.02, d) * 0.45;
     float twinkle = 0.65 + 0.35 * sin(uTime * 4.0 + seed * 62.8);
     return (core + halo) * twinkle;
+  }
+
+  // Interleaved gradient noise to prevent 8-bit dark OLED banding
+  float ditherNoise(vec2 fragCoord) {
+    return fract(52.9829189 * fract(dot(fragCoord, vec2(0.06711056, 0.00583715)))) - 0.5;
   }
 
   void main() {
@@ -87,60 +99,48 @@ const FRAG_SHADER = `
     float r = length(p);
     vec2 dir = p / (r + 0.0001);
 
-    // 1. Bounded circular orbital drift (never grows with uTime, never stretches!):
     vec2 orbit1 = vec2(cos(uTime * 0.22), sin(uTime * 0.18)) * 0.85;
     vec2 orbit2 = vec2(sin(uTime * 0.16), -cos(uTime * 0.24)) * 0.85;
 
-    // Dual-phase radial flow loop (each phase only moves 0.0 -> 0.55 units, then crossfades seamlessly!):
     float cycle = uTime * 0.11;
     float ph0 = fract(cycle);
     float ph1 = fract(cycle + 0.5);
     float flowBlend = smoothstep(0.0, 1.0, abs(ph0 * 2.0 - 1.0));
-
-    vec2 p0 = p * 2.2 - dir * (ph0 * 0.55) + orbit1 * 0.35;
-    vec2 p1 = p * 2.2 - dir * (ph1 * 0.55) + orbit2 * 0.35 + vec2(4.7, 2.3);
 
     vec2 q = vec2(
       fbm2(p * 1.9 + orbit1 * 0.35),
       fbm2(p * 1.9 + vec2(5.2, 1.3) + orbit2 * 0.35)
     );
 
-    float smoke0 = fbm3(p * 2.4 - dir * (ph0 * 0.55) + q * 1.55);
-    float smoke1 = fbm3(p * 2.4 - dir * (ph1 * 0.55) + q * 1.55 + vec2(4.7, 2.3));
-    float rawSmoke = mix(smoke0, smoke1, flowBlend);
+    vec2 sf0 = fbmSmokeAndFilament(p * 2.35 - dir * (ph0 * 0.55) + q * 1.55);
+    vec2 sf1 = fbmSmokeAndFilament(p * 2.35 - dir * (ph1 * 0.55) + q * 1.55 + vec2(4.7, 2.3));
+    vec2 sf = mix(sf0, sf1, flowBlend);
 
-    // 2. Carve DEEP DARK OBSIDIAN VALLEYS so smoke plumes are distinct & never blinding:
-    float plumes = pow(smoothstep(0.32, 0.86, rawSmoke), 2.2);
-    // Sharp glowing energy filaments inside the flow (bounded dual-phase crossfade):
-    float fil0 = pow(1.0 - abs(snoise(p0 * 1.8 + q * 1.8)), 4.5);
-    float fil1 = pow(1.0 - abs(snoise(p1 * 1.8 + q * 1.8)), 4.5);
-    float filaments = mix(fil0, fil1, flowBlend);
+    float plumes = pow(smoothstep(0.32, 0.86, sf.x), 2.2);
+    float filaments = sf.y * 1.25;
 
-    // 3. Widescreen radial framing: covers 100% of widescreen area edge-to-edge
-    float radialFrame = smoothstep(1.45 * uReveal, 0.10, rScreen);
+    float radialFrame = smoothstep(1.45 * max(uReveal, 0.001), 0.10, rScreen);
     float innerRim = exp(-pow(max(rScreen - 0.20, 0.0) * 1.6, 2.0)) * uReveal;
+    float centerCorona = exp(-rScreen * rScreen * 2.6) * 0.22 * uReveal;
 
-    // 4. Two layers of crisp, visible Flow Particles riding the smoke streams (bounded loop):
-    float pLayer1 = flowParticles(p, q, 0.45, 7.5, 0.55);  // Larger foreground embers
-    float pLayer2 = flowParticles(p + 3.1, q, 0.28, 13.0, 0.62) * 0.75; // Finer mid-depth sparks
+    float pLayer1 = flowParticles(p, q, 0.45, 7.5, 0.55);
+    float pLayer2 = uIsLowEnd > 0.5 ? 0.0 : flowParticles(p + 3.1, q, 0.28, 13.0, 0.62) * 0.75;
     float particles = (pLayer1 + pLayer2) * smoothstep(1.40, 0.10, rScreen) * uReveal;
 
-    // 5. High-contrast color composition over Deep Obsidian (#050508):
     vec3 obsidianBase = vec3(0.02, 0.02, 0.035);
-    vec3 deepTint = uAccentColor * 0.28;
+    vec3 deepTint = uAccentColor * 0.30;
     vec3 punchyAccent = mix(uAccentColor, vec3(1.0, 0.95, 0.9), 0.18);
     vec3 hotCore = mix(uAccentColor, vec3(1.0), 0.75);
 
-    vec3 col = obsidianBase;
-    // Blend sculpted dark-to-punchy smoke plumes:
+    vec3 col = obsidianBase + deepTint * centerCorona;
     col = mix(col, deepTint, plumes * radialFrame * 0.85);
-    col += punchyAccent * (plumes * 0.55 + filaments * 0.65) * innerRim;
-    // Add bright, unmistakable flow particles on top of the dark valleys:
+    col += punchyAccent * (plumes * 0.55 + filaments * 0.68) * innerRim;
     col += mix(punchyAccent, hotCore, 0.65) * particles * 1.65;
 
-    // Solid 100% opaque obsidian base (#040407) modulated by uReveal during open/close transition
     vec3 solidBase = vec3(0.016, 0.016, 0.027);
     vec3 finalCol = mix(solidBase, col, clamp(uReveal, 0.0, 1.0));
+    finalCol += ditherNoise(gl_FragCoord.xy) / 255.0;
+
     gl_FragColor = vec4(finalCol, 1.0);
   }
 `;
@@ -173,10 +173,22 @@ let activeBackdrop: SharedBackdropData = {
 };
 
 const listeners = new Set<(data: SharedBackdropData) => void>();
+const revealListeners = new Set<(reveal: number) => void>();
 
 export function setSharedBackdrop(update: Partial<SharedBackdropData>) {
   activeBackdrop = { ...activeBackdrop, ...update };
   listeners.forEach((l) => l(activeBackdrop));
+}
+
+// Imperative 60fps reveal updater (avoids React tree re-renders during GSAP tweens)
+export function setSharedBackdropReveal(reveal: number) {
+  const prevVisible = activeBackdrop.reveal > 0.001;
+  const nextVisible = reveal > 0.001;
+  activeBackdrop.reveal = reveal;
+  revealListeners.forEach((l) => l(reveal));
+  if (prevVisible !== nextVisible) {
+    listeners.forEach((l) => l({ ...activeBackdrop }));
+  }
 }
 
 export function useIsAnyPopupOpen(): boolean {
@@ -195,7 +207,6 @@ export function isAnyPopupOpenNow(): boolean {
   return activeBackdrop.isOpen;
 }
 
-// Lightweight proxy mounted inside individual modals to register their presence
 export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
   accentColor = '#E61E32',
   reveal = 1.0,
@@ -215,23 +226,26 @@ export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
         onClose: undefined,
       });
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    setSharedBackdrop({
-      accentColor,
-      reveal,
-      onClose,
-    });
-  }, [accentColor, reveal, onClose]);
+    setSharedBackdrop({ accentColor, onClose });
+  }, [accentColor, onClose]);
+
+  useEffect(() => {
+    setSharedBackdropReveal(reveal);
+  }, [reveal]);
 
   return null;
 };
 
-// Permanent shared instance mounted in App.tsx (compiled once at startup, 0ms popup freeze)
 export const SharedPopupWebGLBackdrop: React.FC = () => {
   const profile = useGpuProfile();
+  const isLowEndRef = useRef(profile.isLowEndOrIntelHD || profile.isMobile);
+  isLowEndRef.current = profile.isLowEndOrIntelHD || profile.isMobile;
+
   const [backdrop, setBackdrop] = useState<SharedBackdropData>(activeBackdrop);
+  const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animIdRef = useRef<number>(0);
   const isRunningRef = useRef<boolean>(false);
@@ -240,17 +254,30 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
 
   useEffect(() => {
     listeners.add(setBackdrop);
+    const onReveal = (val: number) => {
+      backdropRef.current.reveal = val;
+      if (containerRef.current) {
+        containerRef.current.style.opacity = val > 0.001 ? String(Math.max(val, 0.001)) : '0';
+      }
+    };
+    revealListeners.add(onReveal);
     return () => {
       listeners.delete(setBackdrop);
+      revealListeners.delete(onReveal);
     };
   }, []);
+
+  // Re-run resize cleanly when GPU profile resolves without recompiling shaders
+  useEffect(() => {
+    window.dispatchEvent(new Event('resize'));
+  }, [profile.isLowEndOrIntelHD, profile.isMobile]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const gl = (canvas.getContext('webgl', {
-      alpha: true,
+      alpha: false,
       antialias: false,
       depth: false,
       stencil: false,
@@ -259,53 +286,81 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
     }) || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
     if (!gl || gl.isContextLost()) return;
 
-    const vert = gl.createShader(gl.VERTEX_SHADER)!;
-    gl.shaderSource(vert, VERT_SHADER);
-    gl.compileShader(vert);
+    let program: WebGLProgram | null = null;
+    let vert: WebGLShader | null = null;
+    let frag: WebGLShader | null = null;
+    let buf: WebGLBuffer | null = null;
+    let uResLoc: WebGLUniformLocation | null = null;
+    let uTimeLoc: WebGLUniformLocation | null = null;
+    let uAccentLoc: WebGLUniformLocation | null = null;
+    let uRevealLoc: WebGLUniformLocation | null = null;
+    let uLowEndLoc: WebGLUniformLocation | null = null;
 
-    const frag = gl.createShader(gl.FRAGMENT_SHADER)!;
-    gl.shaderSource(frag, FRAG_SHADER);
-    gl.compileShader(frag);
+    const initGL = () => {
+      vert = gl.createShader(gl.VERTEX_SHADER)!;
+      gl.shaderSource(vert, VERT_SHADER);
+      gl.compileShader(vert);
 
-    const program = gl.createProgram()!;
-    gl.attachShader(program, vert);
-    gl.attachShader(program, frag);
-    gl.linkProgram(program);
+      frag = gl.createShader(gl.FRAGMENT_SHADER)!;
+      gl.shaderSource(frag, FRAG_SHADER);
+      gl.compileShader(frag);
 
-    gl.useProgram(program);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      program = gl.createProgram()!;
+      gl.attachShader(program, vert);
+      gl.attachShader(program, frag);
+      gl.linkProgram(program);
+      gl.useProgram(program);
 
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-      gl.STATIC_DRAW
-    );
+      buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+        gl.STATIC_DRAW
+      );
 
-    const posAttr = gl.getAttribLocation(program, 'position');
-    gl.enableVertexAttribArray(posAttr);
-    gl.vertexAttribPointer(posAttr, 2, gl.FLOAT, false, 0, 0);
+      const posAttr = gl.getAttribLocation(program, 'position');
+      gl.enableVertexAttribArray(posAttr);
+      gl.vertexAttribPointer(posAttr, 2, gl.FLOAT, false, 0, 0);
 
-    const uResLoc = gl.getUniformLocation(program, 'uResolution');
-    const uTimeLoc = gl.getUniformLocation(program, 'uTime');
-    const uAccentLoc = gl.getUniformLocation(program, 'uAccentColor');
-    const uRevealLoc = gl.getUniformLocation(program, 'uReveal');
+      uResLoc = gl.getUniformLocation(program, 'uResolution');
+      uTimeLoc = gl.getUniformLocation(program, 'uTime');
+      uAccentLoc = gl.getUniformLocation(program, 'uAccentColor');
+      uRevealLoc = gl.getUniformLocation(program, 'uReveal');
+      uLowEndLoc = gl.getUniformLocation(program, 'uIsLowEnd');
+    };
+
+    initGL();
 
     const resize = () => {
-      // 0.5x resolution (0.40x on low-end/mobile) with smooth hardware bilinear filtering
-      const scale = (profile.isLowEndOrIntelHD || profile.isMobile) ? 0.40 : 0.50;
+      if (gl.isContextLost()) return;
+      const scale = isLowEndRef.current ? 0.38 : 0.50;
       canvas.width = Math.max(128, Math.round(window.innerWidth * scale));
       canvas.height = Math.max(128, Math.round(window.innerHeight * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
     resize();
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      isRunningRef.current = false;
+      if (animIdRef.current) cancelAnimationFrame(animIdRef.current);
+      animIdRef.current = 0;
+    };
+
+    const onContextRestored = () => {
+      initGL();
+      resize();
+      checkRunLoop();
+    };
+
+    canvas.addEventListener('webglcontextlost', onContextLost, false);
+    canvas.addEventListener('webglcontextrestored', onContextRestored, false);
     window.addEventListener('resize', resize);
     window.addEventListener('orientationchange', resize);
 
-    const startTime = performance.now();
-    let lastFrameTime = 0;
+    let lastFrameTime = performance.now();
+    let elapsed = 0;
 
     const render = (now: number) => {
       if (document.hidden || !backdropRef.current.isOpen || backdropRef.current.reveal <= 0.001) {
@@ -315,13 +370,12 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
       }
       animIdRef.current = requestAnimationFrame(render);
 
-      // Cap at 60 FPS (15.5ms) so high refresh 144Hz/240Hz monitors do not run redundant smoke passes
-      if (now - lastFrameTime < 15.5) {
-        return;
-      }
+      const rawDt = now - lastFrameTime;
+      if (rawDt < 15.5) return;
       lastFrameTime = now;
 
-      const elapsed = (now - startTime) * 0.001;
+      // Bounded dt prevents precision loss in long-running tabs
+      elapsed = (elapsed + Math.min(rawDt * 0.001, 0.05)) % 600.0;
       const [r, g, b] = hexToRgb(backdropRef.current.accentColor || '#E61E32');
 
       gl.useProgram(program);
@@ -329,72 +383,73 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
       gl.uniform1f(uTimeLoc, elapsed);
       gl.uniform3f(uAccentLoc, r, g, b);
       gl.uniform1f(uRevealLoc, backdropRef.current.reveal);
+      gl.uniform1f(uLowEndLoc, isLowEndRef.current ? 1.0 : 0.0);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
 
+    const startLoop = () => {
+      if (!isRunningRef.current && !gl.isContextLost()) {
+        isRunningRef.current = true;
+        lastFrameTime = performance.now();
+        animIdRef.current = requestAnimationFrame(render);
+      }
+    };
+
+    const stopLoop = () => {
+      if (isRunningRef.current) {
+        isRunningRef.current = false;
+        if (animIdRef.current) cancelAnimationFrame(animIdRef.current);
+        animIdRef.current = 0;
+      }
+    };
+
     const checkRunLoop = () => {
       const shouldRun = backdropRef.current.isOpen && backdropRef.current.reveal > 0.001 && !document.hidden;
-      if (shouldRun && !isRunningRef.current) {
-        isRunningRef.current = true;
-        animIdRef.current = requestAnimationFrame(render);
-      } else if (!shouldRun && isRunningRef.current) {
-        isRunningRef.current = false;
-        if (animIdRef.current) cancelAnimationFrame(animIdRef.current);
-        animIdRef.current = 0;
-      }
+      if (shouldRun) startLoop();
+      else stopLoop();
     };
 
-    const handleVisibility = () => {
-      checkRunLoop();
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    // Initial run check
+    document.addEventListener('visibilitychange', checkRunLoop);
     checkRunLoop();
 
-    // Subscribe to state changes to wake/sleep RAF loop
     const stateUnsub = (data: SharedBackdropData) => {
       const shouldRun = data.isOpen && data.reveal > 0.001 && !document.hidden;
-      if (shouldRun && !isRunningRef.current) {
-        isRunningRef.current = true;
-        animIdRef.current = requestAnimationFrame(render);
-      } else if (!shouldRun && isRunningRef.current) {
-        isRunningRef.current = false;
-        if (animIdRef.current) cancelAnimationFrame(animIdRef.current);
-        animIdRef.current = 0;
-      }
+      if (shouldRun) startLoop();
+      else stopLoop();
     };
     listeners.add(stateUnsub);
 
     return () => {
       listeners.delete(stateUnsub);
-      document.removeEventListener('visibilitychange', handleVisibility);
+      document.removeEventListener('visibilitychange', checkRunLoop);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       window.removeEventListener('resize', resize);
       window.removeEventListener('orientationchange', resize);
-      if (animIdRef.current) cancelAnimationFrame(animIdRef.current);
+      stopLoop();
       if (buf) gl.deleteBuffer(buf);
       if (program) gl.deleteProgram(program);
       if (vert) gl.deleteShader(vert);
       if (frag) gl.deleteShader(frag);
     };
-  }, [profile.isLowEndOrIntelHD, profile.isMobile]);
+  }, []);
 
   const isVisible = backdrop.isOpen && backdrop.reveal > 0.001;
 
   return (
     <div
+      ref={containerRef}
       onClick={backdrop.onClose}
       onWheel={(e) => e.stopPropagation()}
       onTouchMove={(e) => {
         if (e.target === e.currentTarget) e.preventDefault();
       }}
-      className={`fixed inset-0 z-[250] bg-[#040407] overflow-hidden select-none transition-opacity duration-300 ${
-        isVisible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+      className={`fixed inset-0 z-[250] bg-[#040407] overflow-hidden select-none ${
+        isVisible ? 'pointer-events-auto' : 'pointer-events-none'
       }`}
       style={{
         opacity: isVisible ? Math.max(backdrop.reveal, 0.001) : 0,
-        pointerEvents: isVisible ? 'auto' : 'none',
         visibility: isVisible ? 'visible' : 'hidden',
       }}
     >
@@ -406,37 +461,48 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
   );
 };
 
-// Interactive 3D Card Tilt Hook with Dynamic Specular Glass Sheen (Used EXCLUSIVELY for Section 2 Picture Card Lightbox)
+// Zero-Re-Render 3D Card Tilt Hook driven by CSS Custom Properties & RAF
 export function usePopup3DTilt(maxTilt = 2.5) {
-  const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, sheenX: 50, sheenY: 50 });
+  const rafRef = useRef<number>(0);
 
-  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const normX = (x / rect.width) * 2 - 1; // -1 to 1
-    const normY = (y / rect.height) * 2 - 1; // -1 to 1
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      const el = e.currentTarget;
+      const rect = el.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const normX = (x / rect.width) * 2 - 1;
+      const normY = (y / rect.height) * 2 - 1;
 
-    setTilt({
-      rotateX: -normY * maxTilt,
-      rotateY: normX * maxTilt,
-      sheenX: (x / rect.width) * 100,
-      sheenY: (y / rect.height) * 100,
-    });
-  }, [maxTilt]);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      rafRef.current = requestAnimationFrame(() => {
+        el.style.setProperty('--rx', `${(-normY * maxTilt).toFixed(2)}deg`);
+        el.style.setProperty('--ry', `${(normX * maxTilt).toFixed(2)}deg`);
+        el.style.setProperty('--sx', `${((x / rect.width) * 100).toFixed(1)}%`);
+        el.style.setProperty('--sy', `${((y / rect.height) * 100).toFixed(1)}%`);
+      });
+    },
+    [maxTilt]
+  );
 
-  const handleMouseLeave = useCallback(() => {
-    setTilt({ rotateX: 0, rotateY: 0, sheenX: 50, sheenY: 50 });
+  const handleMouseLeave = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    el.style.setProperty('--rx', '0deg');
+    el.style.setProperty('--ry', '0deg');
+    el.style.setProperty('--sx', '50%');
+    el.style.setProperty('--sy', '50%');
   }, []);
 
   return {
     tiltStyle: {
-      transform: `perspective(1200px) rotateX(${tilt.rotateX.toFixed(2)}deg) rotateY(${tilt.rotateY.toFixed(2)}deg)`,
+      transform: 'perspective(1200px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))',
       transition: 'transform 0.12s ease-out',
-    },
+    } as React.CSSProperties,
     sheenStyle: {
-      background: `radial-gradient(circle 420px at ${tilt.sheenX}% ${tilt.sheenY}%, rgba(255, 255, 255, 0.08), transparent 75%)`,
-    },
+      background:
+        'radial-gradient(circle 420px at var(--sx, 50%) var(--sy, 50%), rgba(255, 255, 255, 0.08), transparent 75%)',
+    } as React.CSSProperties,
     handleMouseMove,
     handleMouseLeave,
   };
