@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback } from 'react';
 import gsap from 'gsap';
-import { PopupWebGLBackdrop } from './PopupWebGLBackdrop';
+import { PopupWebGLBackdrop, setSharedBackdropReveal } from './PopupWebGLBackdrop';
 import { CustomVideoPlayer } from './CustomVideoPlayer';
 
 export interface SeriesDetail {
@@ -27,7 +27,7 @@ interface SeriesModalProps {
   series: SeriesDetail | null;
   isOpen: boolean;
   onClose: () => void;
-  onOpenContact: () => void;
+  onOpenContact?: () => void;
 }
 
 const SERIES_TRAILER_VIDEOS: Record<string, string> = {
@@ -39,87 +39,118 @@ const SERIES_TRAILER_VIDEOS: Record<string, string> = {
   'solaris-blade': 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4',
 };
 
-
+const MemoCustomVideoPlayer = React.memo(CustomVideoPlayer);
 
 export const SeriesModal: React.FC<SeriesModalProps> = ({
   series,
   isOpen,
   onClose,
-  onOpenContact,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
-  const [revealVal, setRevealVal] = useState(0);
-  const [isClosing, setIsClosing] = useState(false);
+  const revealObjRef = useRef({ val: 0 });
+  const isClosingRef = useRef(false);
 
-  // Graceful Animated Exit Choreography: Card out first (0.00s-0.20s), background collapse (0.16s-0.45s)
+  // Graceful Animated Exit Choreography (Zero React re-renders during tween)
   const handleClose = useCallback(() => {
-    if (isClosing) return;
-    setIsClosing(true);
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
 
+    gsap.killTweensOf(revealObjRef.current);
     if (modalRef.current) {
+      gsap.killTweensOf(modalRef.current);
+      modalRef.current.style.willChange = 'transform, opacity';
       gsap.to(modalRef.current, {
         opacity: 0,
         scale: 0.94,
-        duration: 0.20,
+        duration: 0.2,
         ease: 'power2.in',
       });
     }
 
-    const revealObj = { val: 1 };
-    gsap.to(revealObj, {
+    gsap.to(revealObjRef.current, {
       val: 0,
       duration: 0.28,
-      delay: 0.16,
+      delay: 0.14,
       ease: 'power3.inOut',
-      onUpdate: () => setRevealVal(revealObj.val),
+      onUpdate: () => setSharedBackdropReveal(revealObjRef.current.val),
       onComplete: () => {
+        isClosingRef.current = false;
         onClose();
-        setIsClosing(false);
       },
     });
-  }, [isClosing, onClose]);
+  }, [onClose]);
 
-  // Graceful Animated Enter Choreography: Background first (0.00s-0.34s), Popup Card second (0.32s-0.68s)
+  // Graceful Animated Enter Choreography
   useEffect(() => {
-    if (isOpen) {
-      setIsClosing(false);
-      setRevealVal(0);
+    if (!isOpen || !series) return;
 
-      const revealObj = { val: 0 };
-      gsap.to(revealObj, {
-        val: 1,
-        duration: 0.34,
-        ease: 'power3.out',
-        onUpdate: () => setRevealVal(revealObj.val),
-      });
+    isClosingRef.current = false;
+    revealObjRef.current.val = 0;
+    setSharedBackdropReveal(0);
 
-      if (modalRef.current) {
-        gsap.fromTo(
-          modalRef.current,
-          { opacity: 0, scale: 0.92, y: 16 },
-          { opacity: 1, scale: 1.0, y: 0, duration: 0.36, delay: 0.32, ease: 'back.out(1.3)' }
-        );
-      }
+    gsap.to(revealObjRef.current, {
+      val: 1,
+      duration: 0.34,
+      ease: 'power3.out',
+      onUpdate: () => setSharedBackdropReveal(revealObjRef.current.val),
+    });
+
+    const modalEl = modalRef.current;
+    if (modalEl) {
+      modalEl.style.willChange = 'transform, opacity';
+      gsap.fromTo(
+        modalEl,
+        { opacity: 0, scale: 0.92, y: 16 },
+        {
+          opacity: 1,
+          scale: 1.0,
+          y: 0,
+          duration: 0.36,
+          delay: 0.28,
+          ease: 'back.out(1.3)',
+          onComplete: () => {
+            // Release compositor layer once settled so video playback uses minimal GPU memory
+            if (modalRef.current) {
+              modalRef.current.style.willChange = 'auto';
+            }
+          },
+        }
+      );
     }
+
+    const revealTarget = revealObjRef.current;
+    return () => {
+      gsap.killTweensOf(revealTarget);
+      if (modalEl) gsap.killTweensOf(modalEl);
+    };
   }, [isOpen, series]);
 
-  // Escape key handler & scroll freeze
+  // Escape key handler & unified scroll freeze (Lenis + iOS Safari modal-lock)
   useEffect(() => {
+    if (!isOpen) return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') handleClose();
     };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    document.documentElement.classList.add('modal-lock');
+    document.body.classList.add('modal-lock');
+    document.body.style.overflow = 'hidden';
+    (window as any).__lenis?.stop();
+
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      document.documentElement.classList.remove('modal-lock');
+      document.body.classList.remove('modal-lock');
       document.body.style.overflow = '';
+      (window as any).__lenis?.start();
     };
   }, [isOpen, handleClose]);
 
   if (!isOpen || !series) return null;
 
+  const accent = series.color || '#E61E32';
   const trailerUrl =
     series.trailerFallbackVideoUrl ||
     SERIES_TRAILER_VIDEOS[series.id] ||
@@ -130,20 +161,25 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
     <div
       data-lenis-prevent="true"
       onWheel={(e) => e.stopPropagation()}
-      onTouchMove={(e) => e.stopPropagation()}
+      onTouchMove={(e) => {
+        if (e.target === e.currentTarget) e.preventDefault();
+      }}
       className="fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-6 select-none"
     >
-      {/* Live Volumetric WebGL Corona (100% Seamless Cartesian Advection) */}
-      <PopupWebGLBackdrop accentColor={series.color || '#E61E32'} reveal={revealVal} onClose={handleClose} />
+      {/* Live Volumetric WebGL Corona & Swirling FBM Smoke Aura Backdrop */}
+      <PopupWebGLBackdrop accentColor={accent} reveal={0} onClose={handleClose} />
 
-      {/* 100% Flat & Rock-Steady Series Video Window (Zero 3D Tilt!) */}
+      {/* Flat & Rock-Steady Series Video Window */}
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 series-modal-container max-lg:flex max-lg:flex-row max-lg:items-stretch max-lg:gap-3 max-lg:w-[88vw] max-lg:max-w-[740px] max-lg:bg-transparent max-lg:border-none max-lg:shadow-none max-lg:p-0 w-[94vw] lg:max-w-3xl max-h-[85vh] lg:bg-[#07070D] lg:border lg:border-white/10 lg:shadow-[0_25px_90px_rgba(0,0,0,0.95)] lg:rounded-2xl lg:flex lg:flex-col lg:overflow-y-auto group will-change-transform scrollbar-thin scrollbar-thumb-white/20"
+        style={{
+          boxShadow: `0 25px 90px rgba(0,0,0,0.95), 0 0 60px -18px ${accent}40`,
+        }}
+        className="relative z-10 series-modal-container max-lg:flex max-lg:flex-row max-lg:items-stretch max-lg:gap-3 max-lg:w-[88vw] max-lg:max-w-[740px] max-lg:bg-transparent max-lg:border-none max-lg:!shadow-none max-lg:p-0 w-[94vw] lg:max-w-3xl max-h-[85vh] lg:bg-[#07070D] lg:border lg:border-white/10 lg:rounded-2xl lg:flex lg:flex-col lg:overflow-y-auto group scrollbar-thin scrollbar-thumb-white/20"
       >
         {/* Left Panel on Phone (Details) / Bottom on Desktop */}
-        <div className="series-modal-details order-1 lg:order-2 max-lg:w-[35%] max-lg:bg-[#08080c]/95 max-lg:backdrop-blur-none max-lg:border max-lg:border-white/10 max-lg:rounded-xl max-lg:p-4 max-lg:flex max-lg:flex-col max-lg:justify-start max-lg:items-start max-lg:overflow-hidden lg:w-full lg:p-6 lg:sm:p-8 lg:space-y-4 lg:-mt-3 lg:relative lg:z-20">
+        <div className="series-modal-details order-1 lg:order-2 max-lg:w-[35%] max-lg:bg-[#08080c]/95 max-lg:border max-lg:border-white/10 max-lg:rounded-xl max-lg:p-4 max-lg:flex max-lg:flex-col max-lg:justify-start max-lg:items-start max-lg:overflow-hidden lg:w-full lg:p-6 lg:sm:p-8 lg:space-y-4 lg:-mt-3 lg:relative lg:z-20">
           <div className="w-full flex-shrink-0">
             <div className="flex flex-wrap items-baseline gap-2">
               <h2 className="series-modal-title anime-title text-lg sm:text-2xl lg:text-6xl text-white tracking-wide drop-shadow-xl leading-tight font-bold">
@@ -152,6 +188,14 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 mt-1 lg:mt-2 text-[10px] sm:text-xs lg:text-sm font-cabinet font-medium text-white/70">
+              {series.category && (
+                <>
+                  <span className="font-bold uppercase tracking-wider" style={{ color: accent }}>
+                    {series.category}
+                  </span>
+                  <span className="text-white/40">·</span>
+                </>
+              )}
               <span className="text-white font-bold tracking-wider">
                 {series.episodes || series.episodesOrLength}
               </span>
@@ -178,12 +222,13 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
 
         {/* Right Panel on Phone (Video Player) / Top on Desktop */}
         <div className="order-2 lg:order-1 max-lg:w-[65%] max-lg:bg-[#08080c]/95 max-lg:border max-lg:border-white/10 max-lg:rounded-xl max-lg:overflow-visible relative lg:w-full flex items-center justify-center">
-          <CustomVideoPlayer
+          <MemoCustomVideoPlayer
+            key={series.id}
             youtubeUrl={series.trailerYoutubeUrl}
             fallbackVideoUrl={trailerUrl}
             posterUrl={posterUrl}
             title={series.title}
-            accentColor={series.color || '#E61E32'}
+            accentColor={accent}
             onClose={handleClose}
           />
         </div>
