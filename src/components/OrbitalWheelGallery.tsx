@@ -89,13 +89,14 @@ export const CARDS_DATA = WHEEL_ITEMS;
 // 3D FILM-STRIP INERTIA BEND & CURSOR 3D SWELL VERTEX SHADER
 // =============================================================================
 const CARD_VERTEX_SHADER = `
-  uniform float uTime;
-  uniform float uHover;
-  uniform float uWheelVelocity;
-  uniform vec2 uMouseUv;
-  varying vec2 vUv;
-  varying vec3 vViewPos;
-  varying float vCursorDist;
+  precision highp float;
+  uniform highp float uTime;
+  uniform highp float uHover;
+  uniform highp float uWheelVelocity;
+  uniform highp vec2 uMouseUv;
+  varying highp vec2 vUv;
+  varying highp vec3 vViewPos;
+  varying highp float vCursorDist;
 
   void main() {
     vUv = uv;
@@ -129,19 +130,19 @@ const CARD_VERTEX_SHADER = `
 // LIQUID CURSOR RIPPLE, HOLOGRAPHIC FOIL GLINT & WINDOW PARALLAX FRAGMENT SHADER
 // =============================================================================
 const CARD_FRAGMENT_SHADER = `
-  precision mediump float;
+  precision highp float;
   uniform sampler2D uTex;
-  uniform float uTime;
-  uniform float uHover;
-  uniform float uWheelVelocity;
-  uniform float uDepthNorm;
-  uniform float uOpacity;
-  uniform vec2 uMouseUv;
-  uniform vec3 uAccentColor;
-  uniform float uIsBlank;
-  varying vec2 vUv;
-  varying vec3 vViewPos;
-  varying float vCursorDist;
+  uniform highp float uTime;
+  uniform highp float uHover;
+  uniform highp float uWheelVelocity;
+  uniform highp float uDepthNorm;
+  uniform highp float uOpacity;
+  uniform highp vec2 uMouseUv;
+  uniform highp vec3 uAccentColor;
+  uniform highp float uIsBlank;
+  varying highp vec2 vUv;
+  varying highp vec3 vViewPos;
+  varying highp float vCursorDist;
 
   void main() {
     if (uIsBlank > 0.5) {
@@ -200,16 +201,18 @@ const CARD_FRAGMENT_SHADER = `
 // MILKY WAY GALAXY VORTEX SHADER (3D Bumped-Out Core + Outward Scroll Wave)
 // =============================================================================
 const VORTEX_VERTEX_SHADER = `
+  precision highp float;
   attribute vec4 aParams; // [u, v, radialSeed, sizeSeed]
-  uniform float uTime;
-  uniform float uOrbSpin;
-  uniform float uWaveSpread;
-  uniform float uCardHover;
-  uniform float uPixelRatio;
-  varying float vRadiusNorm;
-  varying float vAlpha;
-  varying float vDepthCue;
-  varying float vIsCore;
+  uniform highp float uTime;
+  uniform highp float uOrbSpin;
+  uniform highp float uWaveSpread;
+  uniform highp float uCardHover;
+  uniform highp float uHoveredTheta;
+  uniform highp float uPixelRatio;
+  varying highp float vRadiusNorm;
+  varying highp float vAlpha;
+  varying highp float vDepthCue;
+  varying highp float vIsCore;
 
   void main() {
     float u = aParams.x;
@@ -276,13 +279,13 @@ const VORTEX_VERTEX_SHADER = `
 `;
 
 const VORTEX_FRAGMENT_SHADER = `
-  precision mediump float;
-  uniform float uWaveSpread;
-  uniform float uAlphaMultiplier;
-  varying float vRadiusNorm;
-  varying float vAlpha;
-  varying float vDepthCue;
-  varying float vIsCore;
+  precision highp float;
+  uniform highp float uWaveSpread;
+  uniform highp float uAlphaMultiplier;
+  varying highp float vRadiusNorm;
+  varying highp float vAlpha;
+  varying highp float vDepthCue;
+  varying highp float vIsCore;
 
   void main() {
     float d = length(gl_PointCoord - vec2(0.5));
@@ -1094,8 +1097,8 @@ export const OrbitalWheelGallery: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', minHeight: '100vh', zIndex: 20 }}
-      className="absolute inset-0 w-full h-full min-h-screen select-none overflow-visible flex items-center justify-center pointer-events-none z-20"
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', minHeight: '100vh', zIndex: 30 }}
+      className="absolute inset-0 w-full h-full min-h-screen select-none overflow-visible flex items-center justify-center pointer-events-none z-30"
     >
       <SafeCanvasBoundary>
         <Canvas

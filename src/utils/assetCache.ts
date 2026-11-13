@@ -95,6 +95,9 @@ export function getTinyPreviewTexture(imageUrl: string): THREE.Texture {
       tex.needsUpdate = true;
     };
     img.src = b64;
+    if (img.complete) {
+      tex.needsUpdate = true;
+    }
 
     BASE64_TEXTURE_CACHE.set(imageUrl, tex);
     return tex;

@@ -217,10 +217,10 @@ const WALL_FRAGMENT_SHADER = `
     float ink = smoothstep(0.06, 0.88, luma);
     vec3 mono = mix(raw, vec3(ink), 0.88) * 0.76;
 
-    // 2. Crimson manga multiply + dynamic hover tint:
+    // 2. Crimson manga multiply + dynamic hover tint (Softened & widened 3x):
     vec3 crimsonBase = vec3(0.76, 0.09, 0.16);
-    vec3 gradeColor = mix(crimsonBase, uTintColor, 0.35);
-    vec3 col = mono * gradeColor * 1.45;
+    vec3 gradeColor = mix(crimsonBase, uTintColor, 0.10);
+    vec3 col = mono * gradeColor * 1.15;
 
     // 3. Wide, soft ambient cursor glow (3x radius, 65% less intensity):
     vec2 screenP = vClipPos.xy / max(vClipPos.w, 0.0001);
@@ -229,8 +229,8 @@ const WALL_FRAGMENT_SHADER = `
     float cursorHalo = exp(-cursorDist * cursorDist * 0.15);
 
     // Subtle ambient reveal & soft crimson warmth:
-    vec3 revealTint = mix(gradeColor * 1.1, vec3(1.0, 0.92, 0.86), 0.25);
-    col += col * (cursorHalo * 0.28) + revealTint * ink * (cursorCore * 0.09 + cursorHalo * 0.035);
+    vec3 revealTint = mix(gradeColor * 1.05, vec3(0.95, 0.90, 0.85), 0.18);
+    col += col * (cursorHalo * 0.22) + revealTint * ink * (cursorCore * 0.07 + cursorHalo * 0.025);
 
     // Subtle directional rim accent:
     float rimGlow = smoothstep(-0.3, 1.1, -screenP.x * 0.7 + screenP.y * 0.5) * 0.12;
@@ -293,8 +293,8 @@ function FlatMangaBackground({
     return () => window.removeEventListener('pointermove', onMove);
   }, [gl]);
 
-  const isLowEndOrMobile = profile.isMobile || profile.isLowEndOrIntelHD;
-  const S = isLowEndOrMobile ? 1024 : 2048;
+  const isLowEndLaptop = profile.isLowEndOrIntelHD && !profile.isMobile;
+  const S = isLowEndLaptop ? 1024 : 2048;
 
   // Initial Placeholder Texture (Frame 0: painted instantly so preloader never stalls)
   const initialTexture = useMemo(() => {
@@ -368,7 +368,7 @@ function FlatMangaBackground({
         ? CUSTOM_PANEL_URLS
         : getResolvedBackgroundPanels();
 
-    const gutter = isLowEndOrMobile ? 10 : 18;
+    const gutter = isLowEndLaptop ? 10 : 18;
     const scale = S / 2048;
 
     const loadImages = async () => {
@@ -432,7 +432,7 @@ function FlatMangaBackground({
       newTexture.generateMipmaps = true;
       newTexture.minFilter = THREE.LinearMipmapLinearFilter;
       newTexture.magFilter = THREE.LinearFilter;
-      newTexture.anisotropy = Math.min(isLowEndOrMobile ? 2 : 8, gl.capabilities.getMaxAnisotropy());
+      newTexture.anisotropy = Math.min(profile.isMobile ? 4 : isLowEndLaptop ? 2 : 8, gl.capabilities.getMaxAnisotropy());
       newTexture.needsUpdate = true;
 
       if (textureRef.current && textureRef.current !== initialTexture) {
@@ -460,7 +460,7 @@ function FlatMangaBackground({
     return () => {
       isCancelled = true;
     };
-  }, [gl, isLowEndOrMobile, S, repeatX, sitePanels, wallMaterial, initialTexture]);
+  }, [gl, isLowEndLaptop, S, repeatX, sitePanels, wallMaterial, initialTexture, profile.isMobile]);
 
   useEffect(() => {
     return () => {
