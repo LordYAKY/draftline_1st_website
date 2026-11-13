@@ -668,6 +668,9 @@ function SingleWheelScene({
   const velocityRef = useRef(0);
   const currentAngleRef = useRef(0);
 
+  const isSection2VisibleRef = useRef(isVisible);
+  isSection2VisibleRef.current = isVisible;
+
   const cardMeshesRef = useRef<(THREE.Mesh | null)[]>([]);
   const shaderMatRefs = useRef<(THREE.ShaderMaterial | null)[]>([]);
   const pendingInitTexturesRef = useRef<Set<THREE.Texture>>(new Set());
@@ -807,18 +810,41 @@ function SingleWheelScene({
   }, [wheelItems]);
 
   useEffect(() => {
+    const dom = gl.domElement;
     const onMove = (e: PointerEvent) => {
       hasMouseMovedRef.current = true;
-      const rect = gl.domElement.getBoundingClientRect();
+      const rect = dom.getBoundingClientRect();
       if (!rect) return;
-      mouseNDC.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      mouseNDC.current.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      isPointerInBoundsRef.current =
+      const inBounds =
         e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+      isPointerInBoundsRef.current = inBounds;
+      if (inBounds) {
+        mouseNDC.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouseNDC.current.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      } else {
+        mouseNDC.current.set(-999, -999);
+        hoveredCardIndexRef.current = null;
+      }
     };
+
+    const onLeave = () => {
+      isPointerInBoundsRef.current = false;
+      mouseNDC.current.set(-999, -999);
+      hoveredCardIndexRef.current = null;
+      document.body.style.cursor = 'auto';
+    };
+
     window.addEventListener('pointermove', onMove, { passive: true });
-    return () => window.removeEventListener('pointermove', onMove);
-  }, [gl]);
+    dom.addEventListener('pointerleave', onLeave);
+    window.addEventListener('mouseout', (e) => {
+      if (!e.relatedTarget) onLeave();
+    });
+
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      dom.removeEventListener('pointerleave', onLeave);
+    };
+  }, [gl, hoveredCardIndexRef]);
 
   useEffect(() => {
     const onCanvasClick = () => {
@@ -842,16 +868,19 @@ function SingleWheelScene({
 
   useEffect(() => {
     const handleWindowWheel = (e: WheelEvent) => {
-      const isOverWheel = isPointerInBoundsRef.current || hoveredCardIndexRef.current !== null;
-      if (isOverWheel && !isLightboxOpen) {
-        hasMouseMovedRef.current = true;
-        e.preventDefault();
-        e.stopPropagation();
-        // Support both vertical wheel and laptop trackpad 2-finger horizontal swipe
-        const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-        const clamped = THREE.MathUtils.clamp(delta, -35, 35);
-        targetScrollOffset.current += clamped * 0.0025;
+      // 1. Strictly check that Section 2 is visible AND cursor is physically touching one of the cards!
+      if (!isSection2VisibleRef.current || hoveredCardIndexRef.current === null || isLightboxOpen) {
+        // 2. DO NOT call e.preventDefault() or e.stopPropagation() — let the browser & Lenis scroll past Section 2 100% freely!
+        return;
       }
+
+      hasMouseMovedRef.current = true;
+      e.preventDefault();
+      e.stopPropagation();
+      // Support both vertical wheel and laptop trackpad 2-finger horizontal swipe
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const clamped = THREE.MathUtils.clamp(delta, -35, 35);
+      targetScrollOffset.current += clamped * 0.0025;
     };
 
     window.addEventListener('wheel', handleWindowWheel, { passive: false, capture: true });
@@ -897,7 +926,7 @@ function SingleWheelScene({
     velocityRef.current = THREE.MathUtils.damp(velocityRef.current, angleDelta * 0.16, 7.0, dt);
 
     let hitSlot: number | null = null;
-    if (isPointerInBoundsRef.current && !isLightboxOpen) {
+    if (isVisible && isPointerInBoundsRef.current && !isLightboxOpen) {
       state.raycaster.setFromCamera(mouseNDC.current, state.camera);
       const activeMeshes = cardMeshesRef.current.filter(Boolean) as THREE.Mesh[];
       const hits = state.raycaster.intersectObjects(activeMeshes, false);
@@ -915,6 +944,8 @@ function SingleWheelScene({
           shaderMatRefs.current[hitSlot]!.uniforms.uTargetMouseUv.value.copy(topHit.uv);
         }
       }
+    } else {
+      hitSlot = null;
     }
     hoveredCardIndexRef.current = hitSlot;
     if (hitSlot !== prevHitSlotRef.current) {
