@@ -45,41 +45,59 @@ const SeriesTitleButton: React.FC<SeriesTitleButtonProps> = React.memo(({
       type="button"
       onMouseEnter={() => onHover(series)}
       onClick={() => onClick(series)}
-      className="series-title-btn group relative w-fit bg-transparent border-0 p-0 m-0 overflow-visible text-left cursor-pointer select-none transition-transform duration-300 ease-out focus:outline-none will-change-transform opacity-100"
+      className={`series-title-btn group relative w-fit bg-transparent border-0 p-0 m-0 overflow-visible text-left cursor-pointer select-none transition-transform duration-300 ease-out focus:outline-none will-change-transform opacity-100 ${isActive ? 'active' : ''}`}
       style={{
         opacity: 1,
         visibility: 'visible',
+        color: '#FFFFFF',
         transform: isActive ? 'translate3d(16px, 0, 0) skewX(-6deg)' : 'translate3d(0, 0, 0) skewX(0deg)',
       }}
     >
-      {/* GPU-composited outer glow layer (opacity-only transition avoids glyph re-rasterization) */}
-      <span
-        aria-hidden="true"
-        className="font-shoulders text-[3.5vw] leading-[1.05] lg:text-6xl lg:leading-[1.0] font-extrabold tracking-wide uppercase inline-block pr-8 py-1 absolute inset-0 pointer-events-none transition-opacity duration-300"
-        style={{
-          color: 'transparent',
-          textShadow: `0 0 22px ${series.color}, 0 0 42px ${series.color}88`,
-          opacity: isActive ? 1 : 0,
-        }}
-      >
-        {series.title}
-      </span>
+      {/* Outer glow layer - only rendered when active */}
+      {isActive && (
+        <span
+          aria-hidden="true"
+          className="font-shoulders text-[3.5vw] leading-[1.05] lg:text-6xl lg:leading-[1.0] font-extrabold tracking-wide uppercase inline-block pr-8 py-1 absolute inset-0 pointer-events-none transition-opacity duration-300"
+          style={{
+            color: 'transparent',
+            WebkitTextFillColor: 'transparent',
+            textShadow: `0 0 22px ${series.color}, 0 0 42px ${series.color}88`,
+            opacity: 1,
+          }}
+        >
+          {series.title}
+        </span>
+      )}
 
       {/* Crisp foreground text + sheen */}
       <span
-        className="relative font-shoulders text-[3.5vw] leading-[1.05] lg:text-6xl lg:leading-[1.0] font-extrabold tracking-wide uppercase inline-block transition-colors duration-300 select-none pr-8 py-1"
-        style={{
-          color: isActive ? '#FFFFFF' : 'rgba(255, 255, 255, 0.88)',
-          backgroundImage: isActive
-            ? `linear-gradient(110deg, #FFFFFF 0%, ${series.color} 35%, #FFFFFF 65%, ${series.color} 100%)`
-            : 'none',
-          backgroundSize: '200% auto',
-          WebkitBackgroundClip: isActive ? 'text' : undefined,
-          backgroundClip: isActive ? 'text' : undefined,
-          WebkitTextFillColor: isActive ? 'transparent' : 'white',
-          textShadow: isActive ? 'none' : '0 2px 6px rgba(0, 0, 0, 0.9)',
-          animation: isActive ? 'anime-title-sheen 2.2s linear infinite' : 'none',
-        }}
+        className="relative font-shoulders text-[3.5vw] leading-[1.05] lg:text-6xl lg:leading-[1.0] font-extrabold tracking-wide uppercase inline-block transition-colors duration-300 select-none pr-8 py-1 text-white opacity-100"
+        style={
+          isActive
+            ? {
+                color: '#FFFFFF',
+                opacity: 1,
+                visibility: 'visible',
+                backgroundImage: `linear-gradient(110deg, #FFFFFF 0%, ${series.color} 35%, #FFFFFF 65%, ${series.color} 100%)`,
+                backgroundSize: '200% auto',
+                WebkitBackgroundClip: 'text',
+                backgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                textShadow: 'none',
+                animation: 'anime-title-sheen 2.2s linear infinite',
+              }
+            : {
+                color: '#FFFFFF',
+                opacity: 1,
+                visibility: 'visible',
+                WebkitTextFillColor: '#FFFFFF',
+                textShadow: '0 2px 6px rgba(0, 0, 0, 0.9)',
+                backgroundImage: 'none',
+                WebkitBackgroundClip: 'border-box',
+                backgroundClip: 'border-box',
+                animation: 'none',
+              }
+        }
       >
         {series.title}
       </span>
@@ -106,8 +124,10 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
   const lockedHeight = useLockedScreenHeight();
   const section3ContainerRef = useRef<HTMLElement>(null);
   const previewColumnRef = useRef<HTMLDivElement>(null);
+  const rightListRef = useRef<HTMLDivElement>(null);
+  const updatePreviewFollowRef = useRef<(() => void) | null>(null);
 
-  // Rock-solid scroll follower for Left Preview Window (zero React setState / no CSS sticky fragility)
+  // Rock-solid scroll follower for Left Preview Window: clamped strictly above right list bottom & red ShaderDivider
   useEffect(() => {
     let rafId = 0;
     const updatePreviewFollow = () => {
@@ -115,16 +135,21 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       const colEl = previewColumnRef.current;
       if (secEl && colEl) {
         const secRect = secEl.getBoundingClientRect();
+        const listRect = rightListRef.current?.getBoundingClientRect();
         const colHeight = colEl.offsetHeight;
         const topPad = window.innerWidth < 1024 ? 64 : 112; // Clearance below top navbar
         // How far the section's top has scrolled past the navbar clearance:
         const rawOffset = Math.max(0, topPad - secRect.top);
-        const maxTravel = Math.max(0, secRect.height - colHeight - 40);
+        // Stop cleanly at the bottom of the series list (well above the red ShaderDivider!):
+        const listBottomRelative = listRect ? listRect.bottom - secRect.top : secRect.height - 90;
+        const maxTravel = Math.max(0, listBottomRelative - colHeight - 24);
         const clampedOffset = Math.min(rawOffset, maxTravel);
         colEl.style.transform = `translate3d(0, ${clampedOffset}px, 0)`;
       }
       rafId = 0;
     };
+    updatePreviewFollowRef.current = updatePreviewFollow;
+
     const onScroll = () => {
       if (!rafId) rafId = requestAnimationFrame(updatePreviewFollow);
     };
@@ -164,6 +189,11 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
     if (!hoveredSeriesId) return seriesList[0];
     return seriesList.find((s) => s.id === hoveredSeriesId) || seriesList[0];
   }, [seriesList, hoveredSeriesId]);
+
+  // Update preview travel whenever activeSeries changes (since 2-line vs 4-line descriptions change colHeight)
+  useEffect(() => {
+    updatePreviewFollowRef.current?.();
+  }, [activeSeries]);
 
   const activeSeriesRef = useRef<ExtendedSeriesDetail | undefined>(activeSeries);
   activeSeriesRef.current = activeSeries;
@@ -340,7 +370,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       <section
         ref={section3ContainerRef}
         id="section-03"
-        className="relative min-h-screen my-0 pt-28 pb-24 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-visible"
+        className="relative min-h-screen my-0 pt-28 pb-36 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-visible"
       >
         <div className="absolute inset-y-0 right-0 w-full md:w-4/5 lg:w-3/5 bg-gradient-to-l from-[#050508]/95 via-[#050508]/80 to-transparent pointer-events-none [mask-image:linear-gradient(to_bottom,transparent_0%,black_72px,black_calc(100%-72px),transparent_100%)]" />
 
@@ -349,7 +379,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
           {activeSeries && (
             <div
               ref={previewColumnRef}
-              className="streaming-preview-col flex flex-col w-full md:w-[38vw] max-w-[560px] min-[1920px]:w-[45vw] min-[1920px]:max-w-[760px] shrink-0 relative select-none z-20 will-change-transform"
+              className="streaming-preview-col flex flex-col max-lg:w-[32vw] max-lg:max-w-[260px] md:w-[38vw] md:max-w-[560px] min-[1920px]:w-[45vw] min-[1920px]:max-w-[760px] shrink-0 relative select-none z-20 will-change-transform"
             >
               <div
                 onClick={() => onOpenSeries(activeSeries)}
@@ -402,7 +432,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                   key={activeSeries.id}
                   className="relative z-10 bg-gradient-to-b from-[#050508]/95 via-[#050508]/82 to-transparent backdrop-blur-md max-lg:backdrop-blur-none px-5 py-4 pointer-events-none transition-all duration-300 animate-fadeIn rounded-b-xl"
                 >
-                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[8px] lg:text-[11px] tracking-[0.06em] lg:tracking-wider leading-tight font-bold uppercase mb-1 font-outfit">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[7.5px] max-lg:text-[7.5px] lg:text-[11px] tracking-[0.06em] lg:tracking-wider leading-tight font-bold uppercase mb-1 font-outfit">
                     <span style={{ color: activeSeries.color }}>
                       {activeSeries.category}
                     </span>
@@ -419,7 +449,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                       </>
                     )}
                   </div>
-                  <p className="preview-synopsis text-white/85 text-[10px] lg:text-sm min-[1920px]:text-base min-[1920px]:max-w-lg leading-relaxed font-outfit max-w-md">
+                  <p className="preview-synopsis max-lg:hidden text-white/85 text-[10px] lg:text-sm min-[1920px]:text-base min-[1920px]:max-w-lg leading-relaxed font-outfit max-w-md">
                     {activeSeries.synopsis}
                   </p>
                 </div>
@@ -446,6 +476,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
             </p>
 
             <div
+              ref={rightListRef}
               onMouseLeave={handleListMouseLeave}
               className="series-list-container flex flex-col gap-3 pt-2 opacity-100"
               style={{ opacity: 1, visibility: 'visible' }}

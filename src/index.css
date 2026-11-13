@@ -442,11 +442,25 @@ html.lenis, html.lenis body {
   }
 }
 
-/* Permanent opacity: 1 on Now Streaming series titles */
+/* Permanent opacity: 1 and white text on Now Streaming series titles */
 .series-title-btn,
+.series-title-btn span,
 .series-list-container {
   opacity: 1 !important;
   visibility: visible !important;
+}
+
+.series-title-btn:not(.active) span:not([aria-hidden="true"]) {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Phone Now Streaming Compact Preview (15% smaller) */
+@media (max-width: 1023px) {
+  .streaming-preview-col {
+    width: 32vw !important;
+    max-width: 260px !important;
+  }
 }
 
 /* Phone Showreel Video Popup Size (~15% smaller) */
