@@ -1,9 +1,9 @@
 import React, { useRef, useMemo, useEffect } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { GLOBAL_TEXTURE_CACHE } from '../utils/assetCache';
 import { getResolvedBackgroundPanels, CUSTOM_PANEL_URLS, IMAGE_TINY_PREVIEWS } from '../config/siteConfig';
+import { useSiteData } from '../context/SiteDataContext';
 import { useGpuProfile } from '../utils/gpuTier';
 import { useIsAnyPopupOpen } from './PopupWebGLBackdrop';
 
@@ -38,7 +38,6 @@ export function buildUniformBentoGrid(
   const NUM_ROWS = 4;
   const rowH = Math.floor((S - (NUM_ROWS + 1) * gutter) / NUM_ROWS);
 
-  // Group items into 4 rows with 3 to 4 images per row
   const rows: LoadedPanelItem[][] = [[], [], [], []];
   let itemIdx = 0;
   for (let r = 0; r < NUM_ROWS; r++) {
@@ -53,7 +52,7 @@ export function buildUniformBentoGrid(
 
   rows.forEach((row, rIdx) => {
     const curY = gutter + rIdx * (rowH + gutter);
-    const actualRowH = rIdx === NUM_ROWS - 1 ? (S - gutter) - curY : rowH;
+    const actualRowH = rIdx === NUM_ROWS - 1 ? S - gutter - curY : rowH;
     const rowRatioSum = row.reduce((acc, it) => acc + (it.cappedRatio || 1.0), 0);
     const usableW = S - (row.length + 1) * gutter;
     let curX = gutter;
@@ -94,32 +93,45 @@ function drawImageCover(
     sx = (imgW - sw) * 0.5;
   } else {
     sh = imgW / slotRatio;
-    sy = (imgH - sh) * 0.28; // Keep upper-center character faces in frame!
+    sy = (imgH - sh) * 0.28; // Keep upper-center character faces in frame
   }
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
-function drawSlotWithEffects(
+// Pre-cached 1-tile halftone pattern (replaces 16,384 CPU arc() calls with 14 fillRects)
+function createHalftonePattern(ctx: CanvasRenderingContext2D, scale: number): CanvasPattern | null {
+  const spacing = Math.max(12, Math.round(16 * scale));
+  const tile = document.createElement('canvas');
+  tile.width = spacing;
+  tile.height = spacing;
+  const tCtx = tile.getContext('2d');
+  if (!tCtx) return null;
+
+  tCtx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+  tCtx.beginPath();
+  tCtx.arc(spacing * 0.38, spacing * 0.38, Math.max(1.1, 1.6 * scale), 0, Math.PI * 2);
+  tCtx.fill();
+
+  return ctx.createPattern(tile, 'repeat');
+}
+
+function drawSlotClean(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
   slot: { x: number; y: number; w: number; h: number },
   sIdx: number,
   panelUrls: string[],
+  halftonePattern: CanvasPattern | null,
   scale: number
 ) {
-  const sx = slot.x;
-  const sy = slot.y;
-  const sw = slot.w;
-  const sh = slot.h;
+  const { x: sx, y: sy, w: sw, h: sh } = slot;
 
   ctx.save();
-  // Sharp 0px rectangular manga clip
   ctx.beginPath();
   ctx.rect(sx, sy, sw, sh);
   ctx.clip();
 
-  // Step 1: Desaturate original colors & boost manga ink contrast:
-  ctx.filter = 'grayscale(88%) contrast(118%) brightness(72%)';
+  // Raw artwork draw (grayscale + contrast + crimson grading runs on GPU shader, fixing iOS Safari!)
   if (img.complete && img.naturalWidth > 0) {
     drawImageCover(ctx, img, sx, sy, sw, sh);
   } else {
@@ -133,98 +145,143 @@ function drawSlotWithEffects(
       }
     } else {
       const pGrad = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh);
-      pGrad.addColorStop(0, '#0E0E16');
-      pGrad.addColorStop(0.5, '#151522');
+      pGrad.addColorStop(0, '#141420');
       pGrad.addColorStop(1, '#0A0A10');
       ctx.fillStyle = pGrad;
       ctx.fillRect(sx, sy, sw, sh);
     }
   }
-  ctx.filter = 'none';
 
-  // Step 2: Multiply rich Crimson Red (#B81224) over the grayscale manga art:
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.fillStyle = '#B81224';
-  ctx.fillRect(sx, sy, sw, sh);
-
-  // Step 3: Subtle dark obsidian atmospheric wash
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = 'rgba(5, 5, 8, 0.48)';
-  ctx.fillRect(sx, sy, sw, sh);
-
-  // Subtle comic halftone screen-tone overlay
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
-  const dotSpacing = Math.max(12, 16 * scale);
-  for (let dx = sx; dx < sx + sw; dx += dotSpacing) {
-    for (let dy = sy; dy < sy + sh; dy += dotSpacing) {
-      ctx.beginPath();
-      ctx.arc(dx + 6 * scale, dy + 6 * scale, 1.6 * scale, 0, Math.PI * 2);
-      ctx.fill();
-    }
+  // Fast pattern halftone overlay
+  if (halftonePattern) {
+    ctx.fillStyle = halftonePattern;
+    ctx.fillRect(sx, sy, sw, sh);
   }
 
   // Subtle inner panel vignette
   const vigGrad = ctx.createRadialGradient(
-    sx + sw / 2,
-    sy + sh / 2,
+    sx + sw * 0.5,
+    sy + sh * 0.5,
     Math.min(sw, sh) * 0.28,
-    sx + sw / 2,
-    sy + sh / 2,
+    sx + sw * 0.5,
+    sy + sh * 0.5,
     Math.max(sw, sh) * 0.75
   );
   vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  vigGrad.addColorStop(1, 'rgba(5, 5, 8, 0.65)');
+  vigGrad.addColorStop(1, 'rgba(0, 0, 0, 0.58)');
   ctx.fillStyle = vigGrad;
   ctx.fillRect(sx, sy, sw, sh);
 
   ctx.restore();
 
-  // Step 4: Subtle 2px inner border
+  // Crisp 2px panel border
   ctx.save();
-  ctx.strokeStyle = 'rgba(230, 30, 50, 0.18)';
+  ctx.strokeStyle = 'rgba(255, 65, 85, 0.28)';
   ctx.lineWidth = Math.max(1.5, 2 * scale);
   ctx.strokeRect(sx, sy, sw, sh);
   ctx.restore();
 }
 
 // ---------------------------------------------------------------------------
-// 2. Single Flat Full-Screen Endless Scrolling Background Plane (100% GPU quad)
+// 2. GPU Manga Wall Shader (iOS-Safe Desaturation, Crimson Grade & Vignette)
+// ---------------------------------------------------------------------------
+const WALL_VERTEX_SHADER = `
+  varying vec2 vUv;
+  varying vec2 vScreenUv;
+
+  void main() {
+    vUv = uv;
+    vec4 clipPos = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vScreenUv = (clipPos.xy / max(clipPos.w, 0.0001)) * 0.5 + 0.5;
+    gl_Position = clipPos;
+  }
+`;
+
+const WALL_FRAGMENT_SHADER = `
+  precision mediump float;
+  uniform sampler2D uMap;
+  uniform vec2 uRepeat;
+  uniform vec2 uOffset;
+  uniform vec3 uTintColor;
+  uniform vec3 uRimColor;
+  uniform vec2 uPointer;
+  varying vec2 vUv;
+  varying vec2 vScreenUv;
+
+  void main() {
+    vec2 tiledUv = vUv * uRepeat + uOffset;
+    vec3 raw = texture2D(uMap, tiledUv).rgb;
+
+    // 1. Hardware Rec.709 desaturation + S-curve manga ink contrast (works on iOS Safari!):
+    float luma = dot(raw, vec3(0.2126, 0.7152, 0.0722));
+    float ink = smoothstep(0.06, 0.88, luma);
+    vec3 mono = mix(raw, vec3(ink), 0.88) * 0.76;
+
+    // 2. Crimson manga multiply + dynamic hover tint:
+    vec3 crimsonBase = vec3(0.76, 0.09, 0.16);
+    vec3 gradeColor = mix(crimsonBase, uTintColor, 0.35);
+    vec3 col = mono * gradeColor * 1.45;
+
+    // 3. Subtle interactive light sweep & rim accent (replaces 4 scene lights):
+    vec2 screenP = (vScreenUv - 0.5) * 2.0;
+    float lightDist = length(screenP - uPointer * 0.45);
+    float keyLight = exp(-lightDist * lightDist * 1.1) * 0.24;
+    float rimGlow = smoothstep(-0.3, 1.1, -screenP.x * 0.7 + screenP.y * 0.5) * 0.16;
+
+    col += col * keyLight + uRimColor * ink * rimGlow;
+
+    // 4. Built-in smooth screen-edge vignette (replaces heavy EffectComposer):
+    float vigDist = length(screenP * vec2(0.82, 0.95));
+    float vignette = smoothstep(1.55, 0.42, vigDist);
+    col = mix(vec3(0.02, 0.02, 0.032), col, mix(0.45, 1.0, vignette));
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+// ---------------------------------------------------------------------------
+// 3. Single Flat Full-Screen Endless Scrolling Background Plane
 // ---------------------------------------------------------------------------
 interface FlatMangaBackgroundProps {
   scrollProgress: number;
   tintColor: string;
+  rimColor: string;
 }
 
 function FlatMangaBackground({
   scrollProgress,
   tintColor = '#8A0814',
+  rimColor = '#E61E32',
 }: FlatMangaBackgroundProps) {
   const profile = useGpuProfile();
+  const { data } = useSiteData();
   const { gl } = useThree();
+
   const meshRef = useRef<THREE.Mesh>(null);
-  const materialRef = useRef<THREE.MeshBasicMaterial | THREE.MeshStandardMaterial>(null);
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
-  const currentWallColor = useRef(new THREE.Color('#FFFFFF'));
   const pointerRef = useRef({ x: 0, y: 0 });
 
-  // Large wall plane: 120 wide x 90 high
+  // Pre-allocated scratch colors & vectors (zero per-frame GC allocations)
+  const scratchTint = useRef(new THREE.Color(tintColor || '#8A0814'));
+  const scratchRim = useRef(new THREE.Color(rimColor || '#E61E32'));
+
   const PLANE_W = 120;
   const PLANE_H = 90;
   const WALL_DIST = 10.5;
 
   const fovRad = THREE.MathUtils.degToRad(45);
   const visibleH = 2 * WALL_DIST * Math.tan(fovRad / 2);
-  const referenceVisibleW = visibleH * 1.778; // 16:9 reference width so PC & landscape phone match proportions
+  const referenceVisibleW = visibleH * 1.778;
   const repeatX = PLANE_W / (referenceVisibleW / 1.32);
   const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
 
   useEffect(() => {
-    const onMove = (e: MouseEvent) => {
+    const onMove = (e: PointerEvent) => {
       pointerRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointerRef.current.y = -(e.clientY / window.innerHeight) * 2 + 1;
     };
-    window.addEventListener('mousemove', onMove, { passive: true });
-    return () => window.removeEventListener('mousemove', onMove);
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onMove);
   }, []);
 
   const isLowEndOrMobile = profile.isMobile || profile.isLowEndOrIntelHD;
@@ -233,25 +290,15 @@ function FlatMangaBackground({
   // Initial Placeholder Texture (Frame 0: painted instantly so preloader never stalls)
   const initialTexture = useMemo(() => {
     const canvas = document.createElement('canvas');
-    canvas.width = S;
-    canvas.height = S;
+    canvas.width = 64;
+    canvas.height = 64;
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = '#050508';
-    ctx.fillRect(0, 0, S, S);
-
-    const canvasWidth = canvas.width;
-    const totalLogicalHeight = canvas.height;
-    const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvasWidth / Math.max(totalLogicalHeight, 1));
-    repeatYRef.current = repeatY;
+    ctx.fillRect(0, 0, 64, 64);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(repeatX, repeatY);
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.anisotropy = isLowEndOrMobile ? 2 : 8;
     textureRef.current = tex;
 
     if (typeof window !== 'undefined') {
@@ -259,15 +306,57 @@ function FlatMangaBackground({
       (window as any).__FBX_READY = true;
     }
     return tex;
-  }, [isLowEndOrMobile, S, repeatX]);
+  }, []);
+
+  // Single ShaderMaterial instance
+  const wallMaterial = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      vertexShader: WALL_VERTEX_SHADER,
+      fragmentShader: WALL_FRAGMENT_SHADER,
+      uniforms: {
+        uMap: { value: initialTexture },
+        uRepeat: { value: new THREE.Vector2(repeatX, repeatYRef.current) },
+        uOffset: { value: new THREE.Vector2(0, 0) },
+        uTintColor: { value: new THREE.Color(tintColor || '#8A0814') },
+        uRimColor: { value: new THREE.Color(rimColor || '#E61E32') },
+        uPointer: { value: new THREE.Vector2(0, 0) },
+      },
+      depthWrite: false,
+      depthTest: false,
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    return () => {
+      wallMaterial.dispose();
+    };
+  }, [wallMaterial]);
+
+  // Re-flag texture upload if WebGL context is restored
+  useEffect(() => {
+    const canvasEl = gl.domElement;
+    const onRestored = () => {
+      if (textureRef.current) {
+        textureRef.current.needsUpdate = true;
+      }
+    };
+    canvasEl.addEventListener('webglcontextrestored', onRestored, false);
+    return () => canvasEl.removeEventListener('webglcontextrestored', onRestored);
+  }, [gl]);
+
+  const sitePanels = data?.backgroundWall?.panels;
 
   // Load images and paint the Power-of-Two Bento Canvas Texture
   useEffect(() => {
     let isCancelled = false;
     const panelUrls =
-      typeof __PUBLIC_PANEL_IMAGES__ !== 'undefined' && __PUBLIC_PANEL_IMAGES__.length > 0
+      Array.isArray(sitePanels) && sitePanels.length > 0
+        ? sitePanels
+        : typeof __PUBLIC_PANEL_IMAGES__ !== 'undefined' && __PUBLIC_PANEL_IMAGES__.length > 0
         ? __PUBLIC_PANEL_IMAGES__
-        : (CUSTOM_PANEL_URLS.length > 0 ? CUSTOM_PANEL_URLS : getResolvedBackgroundPanels());
+        : CUSTOM_PANEL_URLS.length > 0
+        ? CUSTOM_PANEL_URLS
+        : getResolvedBackgroundPanels();
 
     const gutter = isLowEndOrMobile ? 10 : 18;
     const scale = S / 2048;
@@ -292,6 +381,7 @@ function FlatMangaBackground({
 
             const img = new Image();
             img.crossOrigin = 'anonymous';
+            img.decoding = 'async';
             img.src = url;
             img.onload = () => {
               const raw = img.naturalWidth / Math.max(img.naturalHeight, 1);
@@ -317,35 +407,32 @@ function FlatMangaBackground({
       ctx.fillStyle = '#050508';
       ctx.fillRect(0, 0, S, S);
 
+      const halftonePattern = createHalftonePattern(ctx, scale);
+
       slots.forEach((slot, sIdx) => {
-        drawSlotWithEffects(ctx, slot.img, slot, sIdx, panelUrls, scale);
+        drawSlotClean(ctx, slot.img, slot, sIdx, panelUrls, halftonePattern, scale);
       });
 
-      const canvasWidth = canvas.width;
-      const totalLogicalHeight = canvas.height;
-      const repeatY = (PLANE_H / PLANE_W) * repeatX * (canvasWidth / Math.max(totalLogicalHeight, 1));
+      const repeatY = (PLANE_H / PLANE_W) * repeatX;
       repeatYRef.current = repeatY;
 
       const newTexture = new THREE.CanvasTexture(canvas);
       newTexture.wrapS = THREE.RepeatWrapping;
       newTexture.wrapT = THREE.RepeatWrapping;
-      newTexture.repeat.set(repeatX, repeatY);
       newTexture.generateMipmaps = true;
       newTexture.minFilter = THREE.LinearMipmapLinearFilter;
       newTexture.magFilter = THREE.LinearFilter;
-      newTexture.anisotropy = isLowEndOrMobile ? 2 : 8;
+      newTexture.anisotropy = Math.min(isLowEndOrMobile ? 2 : 8, gl.capabilities.getMaxAnisotropy());
+      newTexture.needsUpdate = true;
 
-      if (textureRef.current) {
-        newTexture.offset.copy(textureRef.current.offset);
+      if (textureRef.current && textureRef.current !== initialTexture) {
         textureRef.current.dispose();
       }
-      newTexture.needsUpdate = true;
       textureRef.current = newTexture;
 
-      if (materialRef.current) {
-        materialRef.current.map = newTexture;
-        materialRef.current.needsUpdate = true;
-      }
+      wallMaterial.uniforms.uMap.value = newTexture;
+      wallMaterial.uniforms.uRepeat.value.set(repeatX, repeatY);
+
       if (gl) {
         try {
           gl.initTexture(newTexture);
@@ -362,31 +449,34 @@ function FlatMangaBackground({
 
     return () => {
       isCancelled = true;
-      if (textureRef.current) {
+    };
+  }, [gl, isLowEndOrMobile, S, repeatX, sitePanels, wallMaterial, initialTexture]);
+
+  useEffect(() => {
+    return () => {
+      if (textureRef.current && textureRef.current !== initialTexture) {
         textureRef.current.dispose();
       }
       initialTexture.dispose();
     };
-  }, [gl, isLowEndOrMobile, S, repeatX]);
+  }, [initialTexture]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.033);
     const lerpAlpha = 1.0 - Math.exp(-6.0 * dt);
 
     if (meshRef.current) {
-      // Keep wall centered directly in front of the camera at WALL_DIST = 10.5:
       meshRef.current.position.set(
         state.camera.position.x,
         state.camera.position.y,
         state.camera.position.z - 10.5
       );
 
-      // Slight, cinematic 3D tilt (clamped gently so the 120x90 plane edges NEVER appear on screen):
       const pointerX = pointerRef.current.x;
       const pointerY = pointerRef.current.y;
       const targetTiltX = THREE.MathUtils.clamp(-scrollProgress * 0.08 + 0.04 - pointerY * 0.035, -0.085, 0.085);
       const targetTiltY = THREE.MathUtils.clamp(Math.sin(scrollProgress * Math.PI) * 0.07 + pointerX * 0.045, -0.095, 0.095);
-      const targetTiltZ = -0.025; // Very slight dynamic cant
+      const targetTiltZ = -0.025;
 
       const tiltLerp = 1.0 - Math.exp(-4.5 * dt);
       meshRef.current.rotation.x = THREE.MathUtils.lerp(meshRef.current.rotation.x, targetTiltX, tiltLerp);
@@ -394,51 +484,46 @@ function FlatMangaBackground({
       meshRef.current.rotation.z = THREE.MathUtils.lerp(meshRef.current.rotation.z, targetTiltZ, tiltLerp);
     }
 
-    // Scroll offset on GPU texture coordinates (0.0% CPU usage)
-    const activeTexture = textureRef.current;
-    if (activeTexture) {
-      const scrollBoost = scrollProgress * 0.04;
-      activeTexture.offset.x += dt * (0.016 + scrollBoost);
-      activeTexture.offset.y += dt * (0.011 + scrollBoost * 0.65) * (repeatYRef.current / repeatX);
-    }
+    // Wrap UV offset modulo 1.0 so floating-point precision never degrades on mobile GPUs
+    const scrollBoost = scrollProgress * 0.04;
+    const uOffset = wallMaterial.uniforms.uOffset.value;
+    uOffset.x = (uOffset.x + dt * (0.016 + scrollBoost)) % 1.0;
+    uOffset.y = (uOffset.y + dt * (0.011 + scrollBoost * 0.65) * (repeatYRef.current / repeatX)) % 1.0;
 
-    // Atmospheric hover tint color lerp
-    const baseColor = new THREE.Color(tintColor || '#8A0814');
-    const target = new THREE.Color(1, 1, 1).lerp(baseColor, 0.22);
-    currentWallColor.current.lerp(target, lerpAlpha);
-    if (materialRef.current) {
-      materialRef.current.color.copy(currentWallColor.current);
-    }
+    // Zero-GC color & pointer uniform interpolation
+    scratchTint.current.set(tintColor || '#8A0814');
+    wallMaterial.uniforms.uTintColor.value.lerp(scratchTint.current, lerpAlpha);
+
+    scratchRim.current.set(rimColor || '#E61E32');
+    wallMaterial.uniforms.uRimColor.value.lerp(scratchRim.current, lerpAlpha);
+
+    wallMaterial.uniforms.uPointer.value.x = THREE.MathUtils.lerp(
+      wallMaterial.uniforms.uPointer.value.x,
+      pointerRef.current.x,
+      lerpAlpha
+    );
+    wallMaterial.uniforms.uPointer.value.y = THREE.MathUtils.lerp(
+      wallMaterial.uniforms.uPointer.value.y,
+      pointerRef.current.y,
+      lerpAlpha
+    );
   });
 
   return (
     <mesh
       ref={meshRef}
+      material={wallMaterial}
       position={[0, 0, -10.5]}
       rotation={[0, 0, -0.025]}
+      frustumCulled={false}
     >
       <planeGeometry args={[120, 90]} />
-      {profile.isLowEndOrIntelHD ? (
-        <meshBasicMaterial
-          ref={materialRef as any}
-          map={initialTexture}
-          color="#FFFFFF"
-        />
-      ) : (
-        <meshStandardMaterial
-          ref={materialRef as any}
-          map={initialTexture}
-          color="#FFFFFF"
-          roughness={0.7}
-          metalness={0.05}
-        />
-      )}
     </mesh>
   );
 }
 
 // ---------------------------------------------------------------------------
-// 3. Camera Director (Keeps camera locked straight at origin for flat wall)
+// 4. Camera Director & Visibility Watcher
 // ---------------------------------------------------------------------------
 function CameraDirector() {
   const { camera } = useThree();
@@ -467,7 +552,7 @@ function SceneVisibilityWatcher() {
 }
 
 // ---------------------------------------------------------------------------
-// 4. Master 3D Canvas Scene
+// 5. Master 3D Canvas Scene
 // ---------------------------------------------------------------------------
 interface AnimeSceneProps {
   scrollProgress: number;
@@ -487,7 +572,7 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
 
   return (
     <div
-      className="fixed -top-[15lvh] -bottom-[15lvh] left-0 right-0 w-screen h-[130lvh] bg-[#050508] pointer-events-none z-[1]"
+      className="fixed inset-0 w-screen h-[100lvh] bg-[#050508] pointer-events-none z-[1]"
       style={{ pointerEvents: 'none' }}
     >
       <Canvas
@@ -497,12 +582,11 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
         performance={{ min: 0.5 }}
         style={{ pointerEvents: 'none', touchAction: 'pan-y' }}
         gl={{
-          antialias: !profile.isLowEndOrIntelHD && !profile.isMobile,
+          antialias: false,
           powerPreference: 'high-performance',
           stencil: false,
-          alpha: true,
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.15,
+          depth: false,
+          alpha: false,
         }}
         onCreated={({ gl }) => {
           const canvasEl = gl.domElement;
@@ -520,28 +604,14 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
         camera={{ position: [0, 0, 5.0], fov: 45, near: 0.1, far: 250 }}
       >
         <SceneVisibilityWatcher />
-        <ambientLight intensity={2.2} />
-        <directionalLight position={[2, 5, 8]} intensity={3.8} color="#fff5eb" />
-        <directionalLight position={[-4, 3, -4]} intensity={3.0} color={rimColor} />
-        <pointLight position={[0, 2, 4]} intensity={2.5} color="#ffffff" />
 
         <FlatMangaBackground
           scrollProgress={scrollProgress}
           tintColor={tintColor}
+          rimColor={rimColor}
         />
 
         <CameraDirector />
-
-        {profile.enablePostProcessing && (
-          <EffectComposer multisampling={0} enableNormalPass={false}>
-            <Bloom
-              luminanceThreshold={1.0}
-              mipmapBlur
-              intensity={0.65}
-            />
-            <Vignette darkness={0.5} offset={0.3} />
-          </EffectComposer>
-        )}
       </Canvas>
     </div>
   );
