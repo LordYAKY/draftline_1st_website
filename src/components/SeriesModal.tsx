@@ -176,13 +176,13 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
         style={{
           boxShadow: `0 25px 90px rgba(0,0,0,0.95), 0 0 60px -18px ${accent}40`,
         }}
-        className="relative z-10 series-modal-container max-lg:flex max-lg:flex-row max-lg:items-stretch max-lg:gap-3 max-lg:w-[88vw] max-lg:max-w-[740px] max-lg:bg-transparent max-lg:border-none max-lg:!shadow-none max-lg:p-0 w-[94vw] lg:max-w-3xl max-h-[85vh] lg:bg-[#07070D] lg:border lg:border-white/10 lg:rounded-2xl lg:flex lg:flex-col lg:overflow-y-auto group scrollbar-thin scrollbar-thumb-white/20"
+        className="relative z-10 series-modal-container flex flex-row items-stretch gap-3 w-[92vw] max-w-[1080px] bg-transparent border-none !shadow-none p-0 max-h-[86vh] min-[1500px]:flex-col min-[1500px]:w-[94vw] min-[1500px]:max-w-3xl min-[1500px]:bg-[#07070D] min-[1500px]:border min-[1500px]:border-white/10 min-[1500px]:rounded-2xl min-[1500px]:overflow-y-auto group scrollbar-thin scrollbar-thumb-white/20"
       >
-        {/* Left Panel on Phone (Details) / Bottom on Desktop */}
-        <div className="series-modal-details order-1 lg:order-2 max-lg:w-[35%] max-lg:bg-[#08080c]/95 max-lg:border max-lg:border-white/10 max-lg:rounded-xl max-lg:p-4 max-lg:flex max-lg:flex-col max-lg:justify-start max-lg:items-start max-lg:overflow-hidden lg:w-full lg:p-6 lg:sm:p-8 lg:space-y-4 lg:-mt-3 lg:relative lg:z-20">
+        {/* Left Panel on <= 1500px / Laptop (Details) / Bottom on 1920px+ Desktop */}
+        <div className="series-modal-details order-1 min-[1500px]:order-2 w-[38%] bg-[#08080c]/95 border border-white/10 rounded-xl p-4 sm:p-5 flex flex-col justify-start items-start overflow-hidden min-[1500px]:w-full min-[1500px]:bg-transparent min-[1500px]:border-none min-[1500px]:rounded-none min-[1500px]:p-6 min-[1500px]:sm:p-8 min-[1500px]:space-y-4 min-[1500px]:-mt-3 min-[1500px]:relative min-[1500px]:z-20">
           <div className="w-full flex-shrink-0">
             <div className="flex flex-wrap items-baseline gap-2">
-              <h2 className="series-modal-title anime-title text-lg sm:text-2xl lg:text-6xl text-white tracking-wide drop-shadow-xl leading-tight font-bold">
+              <h2 className="series-modal-title anime-title text-lg sm:text-2xl min-[1500px]:text-6xl text-white tracking-wide drop-shadow-xl leading-tight font-bold">
                 {series.title}
               </h2>
             </div>
@@ -204,15 +204,15 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
             </div>
           </div>
 
-          {/* Subtle divider on phone */}
-          <div className="w-full h-px bg-white/10 my-2 max-lg:block hidden flex-shrink-0" />
+          {/* Subtle divider on 2-column split */}
+          <div className="w-full h-px bg-white/10 my-2 block min-[1500px]:hidden flex-shrink-0" />
 
           {/* Grounded Story Summary - Full & Scrollable */}
           <div
             data-lenis-prevent="true"
             onWheel={(e) => e.stopPropagation()}
             onTouchMove={(e) => e.stopPropagation()}
-            className="flex-1 w-full max-lg:overflow-y-auto max-lg:pr-1.5 max-lg:mt-0.5 max-lg:touch-pan-y scrollbar-thin scrollbar-thumb-white/20 mt-2 lg:mt-0"
+            className="flex-1 w-full overflow-y-auto pr-1.5 mt-0.5 touch-pan-y scrollbar-thin scrollbar-thumb-white/20 min-[1500px]:overflow-visible min-[1500px]:mt-0"
           >
             <p className="font-outfit text-xs sm:text-sm lg:text-base text-white/85 leading-relaxed">
               {series.synopsis}
@@ -220,8 +220,8 @@ export const SeriesModal: React.FC<SeriesModalProps> = ({
           </div>
         </div>
 
-        {/* Right Panel on Phone (Video Player) / Top on Desktop */}
-        <div className="order-2 lg:order-1 max-lg:w-[65%] max-lg:bg-[#08080c]/95 max-lg:border max-lg:border-white/10 max-lg:rounded-xl max-lg:overflow-visible relative lg:w-full flex items-center justify-center">
+        {/* Right Panel on <= 1500px / Laptop (Video Player) / Top on 1920px+ Desktop */}
+        <div className="series-modal-video-panel order-2 min-[1500px]:order-1 w-[62%] bg-[#08080c]/95 border border-white/10 rounded-xl overflow-visible relative flex items-center justify-center min-[1500px]:w-full min-[1500px]:bg-transparent min-[1500px]:border-none min-[1500px]:rounded-none">
           <MemoCustomVideoPlayer
             key={series.id}
             youtubeUrl={series.trailerYoutubeUrl}

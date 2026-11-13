@@ -191,8 +191,14 @@ function AppContent() {
         />
       </Suspense>
 
-      {/* Full-Screen Subtle Dark Radial Vignette Overlay Between 3D Canvas and UI (Explicit -180px overscan prevents address-bar glitch) */}
-      <div className="pointer-events-none fixed -top-[180px] -bottom-[180px] -left-[20px] -right-[20px] z-[2] bg-[radial-gradient(circle_at_center,rgba(5,5,8,0.35)_0%,rgba(5,5,8,0.78)_100%)]" />
+      {/* Full-Screen Subtle Dark Radial Vignette Overlay Between 3D Canvas and UI (Explicit -240px overscan prevents address-bar glitch) */}
+      <div
+        className="pointer-events-none fixed -top-[240px] -bottom-[240px] -left-[20px] -right-[20px] z-[2] bg-[radial-gradient(circle_at_center,rgba(5,5,8,0.35)_0%,rgba(5,5,8,0.78)_100%)] will-change-transform"
+        style={{
+          transform: 'translateZ(0)',
+          WebkitTransform: 'translateZ(0)',
+        }}
+      />
 
       {/* ========================================================================= */}
       {/* 2. ISOLATED SOLID BLACK PRELOADER (100% Solid Opaque -> 0.7s GSAP Burst)   */}

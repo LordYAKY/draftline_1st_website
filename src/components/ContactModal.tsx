@@ -267,7 +267,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                 >
                   Start a Conversation
                 </div>
-                <h2 className="anime-title text-2xl sm:text-3xl lg:text-4xl xl:text-5xl text-white tracking-tight leading-none">
+                <h2 className="contact-modal-title anime-title text-2xl sm:text-3xl lg:text-3xl xl:text-4xl 2xl:text-5xl text-white tracking-tight leading-none">
                   {data.contactSection.modalTitle}
                 </h2>
                 <p className="font-outfit text-[11px] lg:text-xs xl:text-sm text-white/70 line-clamp-1 lg:line-clamp-none mt-1">

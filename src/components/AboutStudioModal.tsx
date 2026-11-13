@@ -141,8 +141,8 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
           />
         </div>
 
-        {/* Right Side (w-[58%]): Studio Headline, Story, Location, & CTA */}
-        <div className="w-[58%] flex-1 relative max-lg:bg-[#08080c]/95 max-lg:backdrop-blur-none max-lg:border max-lg:border-white/10 max-lg:rounded-xl p-4 lg:p-8 flex flex-col justify-center">
+        {/* Right Side (w-[58%]): Studio Headline, Story, & Location */}
+        <div className="w-[58%] flex-1 relative max-lg:bg-[#08080c]/95 max-lg:backdrop-blur-none max-lg:border max-lg:border-white/10 max-lg:rounded-xl p-4 lg:p-8 flex flex-col justify-between">
           {/* Close Button */}
           <button
             onClick={handleClose}
@@ -153,7 +153,7 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
           </button>
 
           {/* Headline & Brush Subtitle */}
-          <div>
+          <div className="flex-shrink-0 pr-8">
             <h2 className="font-['Big_Shoulders_Display'] text-xl lg:text-5xl font-black uppercase tracking-wider text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] leading-none">
               {about.title}
             </h2>
@@ -165,29 +165,21 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
             </div>
           </div>
 
-          {/* Studio Story Paragraph */}
-          <p className="text-[11px] lg:text-base leading-relaxed text-white/85 mt-2 lg:mt-4 font-outfit">
-            {about.story}
-          </p>
-
-          {/* Grounded Location Line */}
-          <div className="text-[10px] lg:text-sm text-white/55 mt-2 lg:mt-4 font-cabinet font-medium">
-            {about.locationText || 'Based in Tokyo — Working with studios and creators worldwide.'}
+          {/* Studio Story Paragraph (Expanded to fill space comfortably) */}
+          <div
+            data-lenis-prevent="true"
+            onWheel={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
+            className="flex-1 overflow-y-auto my-2 lg:my-4 pr-1.5 scrollbar-thin scrollbar-thumb-white/20 touch-pan-y"
+          >
+            <p className="text-[11px] lg:text-base leading-relaxed text-white/85 font-outfit">
+              {about.story}
+            </p>
           </div>
 
-          {/* Start a Project Button */}
-          <div className="mt-3 lg:mt-6">
-            <button
-              onClick={handleStartProject}
-              className="inline-flex items-center gap-2 px-4 py-1.5 lg:px-6 lg:py-2.5 text-xs lg:text-sm font-bold uppercase tracking-wider text-white rounded-lg transition-all duration-300 cursor-pointer shadow-lg hover:scale-105"
-              style={{
-                backgroundColor: themeColors.primaryAccent,
-                boxShadow: `0 0 20px ${themeColors.primaryAccent}66`,
-              }}
-            >
-              <span>{about.ctaButtonText || 'Start a Project'}</span>
-              <span>→</span>
-            </button>
+          {/* Grounded Location Line */}
+          <div className="text-[10px] lg:text-sm text-white/55 font-cabinet font-medium flex-shrink-0 pt-2 border-t border-white/5">
+            {about.locationText || 'Based in Tokyo — Working with studios and creators worldwide.'}
           </div>
         </div>
       </div>

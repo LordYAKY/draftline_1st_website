@@ -186,6 +186,7 @@ function drawSlotClean(
 // 2. GPU Manga Wall Shader (iOS-Safe Desaturation, Crimson Grade & Vignette)
 // ---------------------------------------------------------------------------
 const WALL_VERTEX_SHADER = `
+  precision highp float;
   varying vec2 vUv;
   varying vec4 vClipPos;
 
@@ -197,7 +198,7 @@ const WALL_VERTEX_SHADER = `
 `;
 
 const WALL_FRAGMENT_SHADER = `
-  precision mediump float;
+  precision highp float;
   uniform sampler2D uMap;
   uniform vec2 uRepeat;
   uniform vec2 uOffset;
@@ -268,6 +269,7 @@ function FlatMangaBackground({
 
   const meshRef = useRef<THREE.Mesh>(null);
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
+  const paintedKeyRef = useRef<string>('');
   const pointerRef = useRef({ x: 0, y: 0 });
 
   // Pre-allocated scratch colors & vectors (zero per-frame GC allocations)
@@ -295,8 +297,8 @@ function FlatMangaBackground({
     return () => window.removeEventListener('pointermove', onMove);
   }, [gl]);
 
-  const isLowEnd = profile.isLowEndOrIntelHD;
-  const S = isLowEnd ? 1024 : 2048;
+  // Strict Power-of-Two 2048 x 2048 canvas dimension for crisp mipmapped texture
+  const S = 2048;
 
   // Initial Placeholder Texture (Frame 0: painted instantly so preloader never stalls)
   const initialTexture = useMemo(() => {
@@ -324,6 +326,7 @@ function FlatMangaBackground({
     return new THREE.ShaderMaterial({
       vertexShader: WALL_VERTEX_SHADER,
       fragmentShader: WALL_FRAGMENT_SHADER,
+      toneMapped: false,
       uniforms: {
         uMap: { value: initialTexture },
         uRepeat: { value: new THREE.Vector2(repeatX, repeatYRef.current) },
@@ -370,10 +373,19 @@ function FlatMangaBackground({
         ? CUSTOM_PANEL_URLS
         : getResolvedBackgroundPanels();
 
-    const gutter = isLowEnd ? 10 : 18;
-    const scale = S / 2048;
+    const gutter = 18;
+    const scale = 1.0;
 
     const loadImages = async () => {
+      const currentKey = panelUrls.join('|') + `_${S}`;
+      if (
+        paintedKeyRef.current === currentKey &&
+        textureRef.current &&
+        textureRef.current !== initialTexture
+      ) {
+        return;
+      }
+
       const items: LoadedPanelItem[] = await Promise.all(
         panelUrls.map((url) => {
           return new Promise<LoadedPanelItem>((resolve) => {
@@ -412,12 +424,12 @@ function FlatMangaBackground({
       const { slots } = buildUniformBentoGrid(items, S, gutter);
 
       const canvas = document.createElement('canvas');
-      canvas.width = S;
-      canvas.height = S;
+      canvas.width = 2048;
+      canvas.height = 2048;
       const ctx = canvas.getContext('2d')!;
 
       ctx.fillStyle = '#050508';
-      ctx.fillRect(0, 0, S, S);
+      ctx.fillRect(0, 0, 2048, 2048);
 
       const halftonePattern = createHalftonePattern(ctx, scale);
 
@@ -434,8 +446,10 @@ function FlatMangaBackground({
       newTexture.generateMipmaps = true;
       newTexture.minFilter = THREE.LinearMipmapLinearFilter;
       newTexture.magFilter = THREE.LinearFilter;
-      newTexture.anisotropy = 4;
+      newTexture.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
       newTexture.needsUpdate = true;
+
+      paintedKeyRef.current = currentKey;
 
       if (textureRef.current && textureRef.current !== initialTexture) {
         textureRef.current.dispose();
@@ -462,7 +476,7 @@ function FlatMangaBackground({
     return () => {
       isCancelled = true;
     };
-  }, [gl, isLowEnd, S, repeatX, sitePanels, wallMaterial, initialTexture]);
+  }, [gl, S, repeatX, sitePanels, wallMaterial, initialTexture]);
 
   useEffect(() => {
     return () => {
@@ -585,13 +599,17 @@ export const AnimeScene: React.FC<AnimeSceneProps> = ({
 
   return (
     <div
-      className="fixed -top-[180px] -bottom-[180px] -left-[20px] -right-[20px] bg-[#050508] pointer-events-none z-[1]"
-      style={{ pointerEvents: 'none' }}
+      className="fixed -top-[240px] -bottom-[240px] -left-[20px] -right-[20px] bg-[#050508] pointer-events-none z-[1] will-change-transform"
+      style={{
+        pointerEvents: 'none',
+        transform: 'translateZ(0)',
+        WebkitTransform: 'translateZ(0)',
+      }}
     >
       <Canvas
         frameloop={isPopupOpen ? 'never' : 'always'}
         shadows={false}
-        dpr={profile.isLowEndOrIntelHD ? [0.85, 1.0] : [1.25, 2.0]}
+        dpr={[1.25, 2.0]}
         performance={{ min: 0.5 }}
         style={{ pointerEvents: 'none', touchAction: 'pan-y' }}
         gl={{

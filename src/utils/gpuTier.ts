@@ -75,13 +75,13 @@ export function detectHardwareProfile(): GpuQualityProfile {
   }
 
   // Modern phones have window.devicePixelRatio >= 2 and powerful GPUs.
-  // Never force low DPR or jagged rendering on phones by default!
+  // Never force low DPR or low-end profile on phones by default!
   if (isMobile) {
     return {
-      isLowEndOrIntelHD: isLowEndGPU,
+      isLowEndOrIntelHD: false,
       isMobile: true,
-      canvasDpr: isLowEndGPU ? [0.85, 1.0] : dpr >= 2 ? [1.5, 2.0] : [1.2, 1.5],
-      shaderScale: isLowEndGPU ? 0.5 : 1.0,
+      canvasDpr: dpr >= 2 ? [1.5, 2.0] : [1.25, 1.75],
+      shaderScale: 1.0,
       enablePostProcessing: true,
     };
   }

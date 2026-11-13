@@ -200,8 +200,14 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         }
       `}</style>
 
-      {/* Continuous Full-Page Dark Atmospheric Backdrop (Explicit -180px overscan prevents address-bar glitch) */}
-      <div className="fixed -top-[180px] -bottom-[180px] -left-[20px] -right-[20px] pointer-events-none bg-gradient-to-b from-[#050508]/30 via-[#050508]/15 to-[#050508]/40 z-0" />
+      {/* Continuous Full-Page Dark Atmospheric Backdrop (Explicit -240px overscan prevents address-bar glitch) */}
+      <div
+        className="fixed -top-[240px] -bottom-[240px] -left-[20px] -right-[20px] pointer-events-none bg-gradient-to-b from-[#050508]/30 via-[#050508]/15 to-[#050508]/40 z-0 will-change-transform"
+        style={{
+          transform: 'translateZ(0)',
+          WebkitTransform: 'translateZ(0)',
+        }}
+      />
 
       {/* ========================================================================= */}
       {/* SECTION 1: HERO -> Dead-Center Framing (Watch Showreel Modal)             */}
@@ -288,14 +294,14 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       {/* ========================================================================= */}
       <section
         id="section-03"
-        className="relative min-h-screen my-0 pt-28 pb-24 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-visible"
+        className="relative min-h-screen my-0 pt-28 pb-24 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-visible overflow-x-clip"
       >
         <div className="absolute inset-y-0 right-0 w-full md:w-4/5 lg:w-3/5 bg-gradient-to-l from-[#050508]/95 via-[#050508]/80 to-transparent pointer-events-none [mask-image:linear-gradient(to_bottom,transparent_0%,black_72px,black_calc(100%-72px),transparent_100%)]" />
 
         <div className="relative z-10 w-full flex flex-col md:flex-row items-start justify-between gap-8 md:gap-[5vw] overflow-visible">
-          {/* LEFT SIDE: 2-Layer GPU Preview Showcase Card (Sticky for long lists & enlarged on 1920px+) */}
+          {/* LEFT SIDE: 2-Layer GPU Preview Showcase Card (Sticky on ALL devices & enlarged on 1920px+) */}
           {activeSeries && (
-            <div className="streaming-preview-col flex flex-col w-full md:w-[38vw] max-w-[560px] min-[1920px]:w-[45vw] min-[1920px]:max-w-[760px] shrink-0 relative select-none md:sticky md:top-28 md:self-start z-20">
+            <div className="streaming-preview-col flex flex-col w-full md:w-[38vw] max-w-[560px] min-[1920px]:w-[45vw] min-[1920px]:max-w-[760px] shrink-0 sticky top-16 lg:top-28 self-start select-none z-20">
               <div
                 onClick={() => onOpenSeries(activeSeries)}
                 className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#07070D] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.95)] cursor-pointer select-none group"
@@ -347,7 +353,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                   key={activeSeries.id}
                   className="relative z-10 bg-gradient-to-b from-[#050508]/95 via-[#050508]/82 to-transparent backdrop-blur-md max-lg:backdrop-blur-none px-5 py-4 pointer-events-none transition-all duration-300 animate-fadeIn rounded-b-xl"
                 >
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider mb-1 font-outfit">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[8px] lg:text-[11px] tracking-[0.06em] lg:tracking-wider leading-tight font-bold uppercase mb-1 font-outfit">
                     <span style={{ color: activeSeries.color }}>
                       {activeSeries.category}
                     </span>
@@ -364,7 +370,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                       </>
                     )}
                   </div>
-                  <p className="preview-synopsis text-white/85 text-xs lg:text-sm min-[1920px]:text-base min-[1920px]:max-w-lg leading-relaxed font-outfit max-w-md">
+                  <p className="preview-synopsis text-white/85 text-[10px] lg:text-sm min-[1920px]:text-base min-[1920px]:max-w-lg leading-relaxed font-outfit max-w-md">
                     {activeSeries.synopsis}
                   </p>
                 </div>
