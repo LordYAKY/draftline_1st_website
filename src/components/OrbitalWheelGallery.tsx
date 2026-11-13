@@ -4,9 +4,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { X } from 'lucide-react';
 import gsap from 'gsap';
-import { GLOBAL_TEXTURE_CACHE, createFallbackTexture, getTinyPreviewTexture } from '../utils/assetCache';
-import { getResolvedWheelItems, CUSTOM_WHEEL_URLS, GROUNDED_WHEEL_DESCRIPTIONS } from '../config/siteConfig';
-import { PopupWebGLBackdrop, usePopup3DTilt, useIsAnyPopupOpen, setSharedBackdropReveal } from './PopupWebGLBackdrop';
+import { GLOBAL_TEXTURE_CACHE, getTinyPreviewTexture } from '../utils/assetCache';
+import { CUSTOM_WHEEL_URLS, GROUNDED_WHEEL_DESCRIPTIONS } from '../config/siteConfig';
+import { PopupWebGLBackdrop, setSharedBackdropReveal, usePopup3DTilt, useIsAnyPopupOpen } from './PopupWebGLBackdrop';
 import { useSiteData } from '../context/SiteDataContext';
 import { useGpuProfile } from '../utils/gpuTier';
 
@@ -57,7 +57,6 @@ const rawWheelImages =
     : CUSTOM_WHEEL_URLS;
 
 const wheelImageCount = rawWheelImages.length;
-// Dynamic slot count supporting 8 to 60+ pictures seamlessly
 export const TOTAL_CARDS = wheelImageCount;
 export const VISIBLE_SLOTS = wheelImageCount <= 24 ? Math.max(8, wheelImageCount) : 22;
 
@@ -71,7 +70,6 @@ const defaultWheelAccents = [
   '#38BDF8',
 ];
 
-// Fallback wheel items strictly from __PUBLIC_WHEEL_IMAGES__
 export const WHEEL_ITEMS: FloatingCardData[] = rawWheelImages.map((imgUrl, i) => {
   const filename = imgUrl.split('/').pop()?.split('.')[0] || `Artwork #${i + 1}`;
   const cleanTitle = decodeURIComponent(filename).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -88,7 +86,7 @@ export const WHEEL_ITEMS: FloatingCardData[] = rawWheelImages.map((imgUrl, i) =>
 export const CARDS_DATA = WHEEL_ITEMS;
 
 // =============================================================================
-// UPGRADED CARD VERTEX SHADER (Orbital Arc + Analytical 3D Morph Normals)
+// 3D FILM-STRIP INERTIA BEND & ANALYTICAL 3D GLASS BULGE VERTEX SHADER
 // =============================================================================
 const CARD_VERTEX_SHADER = `
   uniform float uTime;
@@ -108,21 +106,21 @@ const CARD_VERTEX_SHADER = `
     float sinU = sin(uv.x * 3.14159265);
     float sinV = sin(uv.y * 3.14159265);
 
-    // 1. Cylindrical orbital wrap + subtle pillow lens:
+    // 1. Cylindrical orbital wrap + subtle curved glass lens profile:
     float orbitalWrap = -cx * cx * 0.14;
     float arch = sinU * sinV * 0.05;
 
-    // 2. Film-strip inertia curl & flutter:
+    // 2. 3D Film-Strip Inertia Curl when scrolling the wheel:
     float inertia = sinV * cx * uWheelVelocity * 1.8;
     float flutter = sin(uv.x * 5.0 + uTime * 6.0) * abs(uWheelVelocity) * 0.10;
 
-    // 3. Localized 3D magnetic bulge under cursor:
+    // 3. Localized 3D Magnetic Bulge right under the mouse cursor (uMouseUv):
     vec2 dUv = uv - uMouseUv;
     float distSq = dot(dUv, dUv);
     float bulgeGauss = exp(-distSq * 10.0) * uHover;
     float cursorBulge = bulgeGauss * 0.11;
 
-    // 4. Cursor tilt:
+    // 4. 3D Tilt toward cursor on hover:
     float tilt = (dUv.x + dUv.y) * uHover * -0.06;
 
     pos.z += orbitalWrap + arch + inertia + flutter + cursorBulge + tilt;
@@ -149,7 +147,7 @@ const CARD_VERTEX_SHADER = `
 `;
 
 // =============================================================================
-// UPGRADED CARD FRAGMENT SHADER (SDF Rounded Corners + 3D Specular + Fast Path)
+// LIQUID CURSOR RIPPLE, 3D SPECULAR GLINT & EXTENSION-FREE SDF ROUNDED CORNERS
 // =============================================================================
 const CARD_FRAGMENT_SHADER = `
   precision mediump float;
@@ -165,18 +163,16 @@ const CARD_FRAGMENT_SHADER = `
   varying vec3 vNormalView;
   varying vec3 vViewPos;
 
-  // Anti-aliased rounded rectangle SDF in UV space
   float roundedBoxSDF(vec2 p, vec2 halfSize, float radius) {
     vec2 q = abs(p) - halfSize + radius;
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
   }
 
   void main() {
-    // Aspect-corrected rounded glass corners (0.64 x 0.40 -> 1.6 : 1.0)
+    // Aspect-corrected rounded corners (no fwidth extension required)
     vec2 aspectUv = (vUv - 0.5) * vec2(1.6, 1.0);
     float cornerDist = roundedBoxSDF(aspectUv, vec2(0.8, 0.5), 0.045);
-    float aa = fwidth(cornerDist);
-    float cornerAlpha = 1.0 - smoothstep(-aa, aa, cornerDist);
+    float cornerAlpha = smoothstep(0.008, -0.008, cornerDist);
     if (cornerAlpha < 0.01) discard;
 
     if (uIsBlank > 0.5) {
@@ -186,11 +182,11 @@ const CARD_FRAGMENT_SHADER = `
       return;
     }
 
-    // 1. Interior window parallax:
+    // 1. 3D Interior Window Parallax:
     vec2 parallaxOffset = (uMouseUv - 0.5) * uHover * 0.035;
     vec2 uv = (vUv - 0.5) * (1.0 - 0.06 * uHover) + 0.5 + parallaxOffset;
 
-    // 2. Liquid cursor ripple (skipped when unhovered):
+    // 2. Interactive Liquid Ripple radiating from cursor position:
     vec2 toCursor = uv - uMouseUv;
     float d = length(toCursor);
     if (uHover > 0.005) {
@@ -198,7 +194,7 @@ const CARD_FRAGMENT_SHADER = `
       uv += normalize(toCursor + 0.0001) * ripple;
     }
 
-    // 3. Conditional RGB chromatic dispersion (saves 2 texture reads when idle):
+    // 3. Motion + Hover RGB Chromatic Dispersion & Back-Arc Softness:
     float chromaShift = abs(uWheelVelocity) * 0.04 + uHover * 0.004 + (1.0 - uDepthNorm) * 0.003;
     float dofOffset = (1.0 - smoothstep(0.3, 0.85, uDepthNorm)) * 0.0045;
     float totalShift = chromaShift + dofOffset;
@@ -212,7 +208,7 @@ const CARD_FRAGMENT_SHADER = `
       col.b = texture2D(uTex, uv - vec2(chromaShift, dofOffset)).b;
     }
 
-    // 4. True 3D specular highlight from deformed glass bulge + Fresnel rim:
+    // 4. 3D Specular Highlight from Deformed Glass Bulge + Fresnel Rim:
     vec3 viewDir = normalize(vViewPos);
     vec3 lightDir = normalize(vec3(uMouseUv.x - 0.5, uMouseUv.y - 0.5, 0.85));
     vec3 halfVec = normalize(lightDir + viewDir);
@@ -222,10 +218,10 @@ const CARD_FRAGMENT_SHADER = `
     vec3 foilColor = mix(vec3(1.0, 0.92, 0.82), uAccentColor, 0.45);
     col += foilColor * (spec * (0.18 + uHover * 0.35) + fresnel * 0.14);
 
-    // 5. Atmospheric depth tint + warm back-arc core scatter:
+    // 5. Atmospheric depth tint for cards on the deep back arc:
     col = mix(vec3(0.08, 0.05, 0.06), col, smoothstep(0.0, 1.0, uDepthNorm * 0.8 + 0.2));
 
-    // 6. Crisp SDF glowing glass rim:
+    // 6. Crisp glowing edge frame tracking cursor proximity:
     float borderMask = smoothstep(-0.024, -0.004, cornerDist);
     float cursorEdgeGlow = exp(-d * 2.2) * uHover + 0.35;
     col = mix(col, mix(uAccentColor, vec3(1.0), uHover * 0.5), borderMask * cursorEdgeGlow);
@@ -239,7 +235,6 @@ const CARD_FRAGMENT_SHADER = `
 // =============================================================================
 const VORTEX_VERTEX_SHADER = `
   attribute vec4 aParams; // [u, v, radialSeed, sizeSeed]
-  uniform float uTime;
   uniform float uOrbSpin;
   uniform float uWaveSpread;
   uniform float uCardHover;
@@ -260,7 +255,6 @@ const VORTEX_VERTEX_SHADER = `
     float isCoreWave = step(0.55, radialSeed);
     vIsCore = isCoreWave;
 
-    // 1. Static base radius per particle (NEVER oscillates with uTime!):
     float baseR;
     float effR;
     if (isCoreWave > 0.5) {
@@ -271,15 +265,15 @@ const VORTEX_VERTEX_SHADER = `
     } else {
       float discSeed = max(radialSeed / 0.55, 0.0001);
       baseR = 0.16 + 0.84 * pow(discSeed, 0.78);
-      effR = baseR; // 100% steady — NO sin(uTime) back-and-forth wave!
+      effR = baseR;
     }
 
-    // 2. Pure unidirectional rotation: multiply uOrbSpin ONLY by static baseR so theta NEVER rocks back and forth!
+    // 2. Pure unidirectional spiral rotation:
     float armOffset = floor(sizeSeed * 2.0) * 3.14159;
     float spiralAngle = u * 6.28318 + armOffset - log(baseR + 0.08) * 2.2;
     float theta = spiralAngle + uOrbSpin * mix(1.15, 0.48, baseR);
 
-    // 3. Steady vertical profile (zero time oscillation):
+    // 3. Steady vertical profile:
     float coreBumpHeight = exp(-baseR * baseR * 12.0) * 0.32;
     float flatDiscHeight = 0.065 * (1.0 - effR * 0.4);
     float totalThickness = coreBumpHeight + flatDiscHeight;
@@ -287,11 +281,11 @@ const VORTEX_VERTEX_SHADER = `
     float verticalDist = (v - 0.5) * 2.0;
     float discY = verticalDist * abs(verticalDist) * totalThickness;
 
-    // 4. Subtle gravitational tidal reach toward hovered card:
+    // 4. Subtle tidal reach toward hovered card:
     float angleDiff = atan(sin(theta - uHoveredTheta), cos(theta - uHoveredTheta));
     float hoverAlignment = exp(-angleDiff * angleDiff * 3.5) * uCardHover;
-
     float pullR = effR + hoverAlignment * 0.14 * smoothstep(0.2, 0.9, effR);
+
     float discX = sin(theta) * pullR * 1.76;
     float discZ = cos(theta) * pullR * 1.44;
 
@@ -305,7 +299,6 @@ const VORTEX_VERTEX_SHADER = `
     vRadiusNorm = clamp(pullR, 0.0, 1.0);
     vDepthCue = clamp((discZ / 1.44) * 0.5 + 0.5, 0.0, 1.0);
 
-    // Spiral arm brightness modulation + smooth outer edge fade:
     float armDensity = 0.72 + 0.28 * cos(u * 12.566);
     float outerFade = smoothstep(1.04, 0.72, pullR);
     float coreBoost = mix(0.68, 0.92, isCoreWave * (1.0 - pullR));
@@ -315,8 +308,8 @@ const VORTEX_VERTEX_SHADER = `
     gl_Position = projectionMatrix * mvPosition;
 
     float depthScale = mix(0.68, 1.28, vDepthCue);
-    float ptSize = mix(34.0, 16.0, vRadiusNorm) * (0.55 + sizeSeed * 0.75) * depthScale * (1.0 + hoverAlignment * 0.25);
-    gl_PointSize = min(ptSize * uPixelRatio * (1.0 / max(-mvPosition.z, 1.0)), 42.0 * uPixelRatio);
+    float ptSize = mix(36.0, 16.0, vRadiusNorm) * (0.55 + sizeSeed * 0.75) * depthScale * (1.0 + hoverAlignment * 0.22);
+    gl_PointSize = min(ptSize * uPixelRatio * (1.0 / max(-mvPosition.z, 1.0)), 44.0 * uPixelRatio);
   }
 `;
 
@@ -336,7 +329,6 @@ const VORTEX_FRAGMENT_SHADER = `
     float core = smoothstep(0.16, 0.0, d);
     float halo = exp(-d * d * 9.5) * smoothstep(0.5, 0.02, d);
 
-    // Milky Way color gradient: Warm Cream-Gold Bulge -> Molten Amber Inner Arms -> Deep Crimson Outer Dust:
     vec3 bulgeGold = vec3(1.0, 0.92, 0.74);
     vec3 armAmber = vec3(1.0, 0.44, 0.12);
     vec3 outerCrimson = vec3(0.86, 0.10, 0.22);
@@ -355,56 +347,31 @@ const VORTEX_FRAGMENT_SHADER = `
   }
 `;
 
-// Single soft-glow core haze quad (PlaneGeometry(3.6, 3.0)) reducing overdraw by ~80%
-const CORE_HAZE_VERTEX_SHADER = `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-const CORE_HAZE_FRAGMENT_SHADER = `
-  precision mediump float;
-  varying vec2 vUv;
-  uniform float uAlpha;
-  void main() {
-    float d = length(vUv - vec2(0.5)) * 2.0;
-    if (d > 1.0) discard;
-    float haze = exp(-d * d * 4.2) * smoothstep(1.0, 0.04, d);
-    vec3 bulgeGold = vec3(1.0, 0.88, 0.65);
-    vec3 armAmber = vec3(0.95, 0.38, 0.10);
-    vec3 col = mix(bulgeGold, armAmber, d * 0.75);
-    gl_FragColor = vec4(col, haze * 0.38 * uAlpha);
-  }
-`;
-
 function InkEmberVortex({
   wheelAngleRef,
   wheelVelocityRef,
   hoveredCardIndexRef,
-  visibleSlots = 21,
+  visibleSlots,
   isMobile = false,
   isVisible = true,
 }: {
   wheelAngleRef: React.MutableRefObject<number>;
   wheelVelocityRef: React.MutableRefObject<number>;
   hoveredCardIndexRef?: React.MutableRefObject<number | null>;
-  visibleSlots?: number;
+  visibleSlots: number;
   isMobile?: boolean;
   isVisible?: boolean;
 }) {
   const profile = useGpuProfile();
   const pointsRef = useRef<THREE.Points>(null);
   const matRef = useRef<THREE.ShaderMaterial>(null);
-  const hazeMatRef = useRef<THREE.ShaderMaterial>(null);
 
   const orbSpinRef = useRef(0.0);
   const waveSpreadRef = useRef(0.0);
   const cardHoverRef = useRef(0.0);
   const hoveredThetaRef = useRef(0.0);
 
-  const count = profile.isLowEndOrIntelHD ? 1500 : (isMobile ? 1800 : 4200);
+  const count = profile.isLowEndOrIntelHD ? 1500 : isMobile ? 1800 : 4200;
 
   const [positions, params] = useMemo(() => {
     const pos = new Float32Array(count * 3);
@@ -414,7 +381,6 @@ function InkEmberVortex({
       pos[i * 3 + 1] = 0;
       pos[i * 3 + 2] = 0;
 
-      // aParams: [u, v, radialSeed, sizeSeed]
       par[i * 4] = Math.random();
       par[i * 4 + 1] = Math.random();
       par[i * 4 + 2] = Math.random();
@@ -425,7 +391,6 @@ function InkEmberVortex({
 
   const uniforms = useMemo(
     () => ({
-      uTime: { value: 0 },
       uOrbSpin: { value: 0 },
       uWaveSpread: { value: 0 },
       uCardHover: { value: 0 },
@@ -433,24 +398,22 @@ function InkEmberVortex({
       uAlphaMultiplier: { value: profile.isLowEndOrIntelHD ? 1.35 : 1.0 },
       uPixelRatio: { value: typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1 },
     }),
-    [profile.isLowEndOrIntelHD]
-  );
-
-  const hazeUniforms = useMemo(
-    () => ({
-      uAlpha: { value: 1.0 },
-    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
+
+  useEffect(() => {
+    if (matRef.current) {
+      matRef.current.uniforms.uAlphaMultiplier.value = profile.isLowEndOrIntelHD ? 1.35 : 1.0;
+    }
+  }, [profile.isLowEndOrIntelHD]);
 
   useFrame((state, delta) => {
     if (!isVisible) return;
     const dt = Math.min(delta, 0.033);
     if (matRef.current) {
       const mat = matRef.current;
-      mat.uniforms.uTime.value = state.clock.elapsedTime;
 
-      // Strict Number.isFinite guards prevent NaN poisoning
       if (!Number.isFinite(orbSpinRef.current)) orbSpinRef.current = 0;
       if (!Number.isFinite(waveSpreadRef.current)) waveSpreadRef.current = 0;
       if (!Number.isFinite(cardHoverRef.current)) cardHoverRef.current = 0;
@@ -458,131 +421,95 @@ function InkEmberVortex({
 
       const rawSpeed = wheelVelocityRef.current;
       const speed = Number.isFinite(rawSpeed) ? rawSpeed : 0;
-      // Slower, calmer rotation speed & much gentler scroll spin coupling:
-      orbSpinRef.current += dt * 0.10 + speed * 0.24;
+      orbSpinRef.current = (orbSpinRef.current + dt * 0.10 + speed * 0.24) % 628.3185;
 
       const isHoveringPic = hoveredCardIndexRef ? hoveredCardIndexRef.current !== null : false;
       const targetHover = isHoveringPic ? 1.0 : 0.0;
-      cardHoverRef.current = THREE.MathUtils.lerp(cardHoverRef.current, targetHover, 0.08);
+      cardHoverRef.current = THREE.MathUtils.lerp(cardHoverRef.current, targetHover, 1.0 - Math.exp(-5.0 * dt));
 
       const finalWheelAngle = wheelAngleRef.current;
       if (isHoveringPic && hoveredCardIndexRef && hoveredCardIndexRef.current !== null) {
         const hoveredSlot = hoveredCardIndexRef.current;
-        hoveredThetaRef.current = (hoveredSlot / (visibleSlots || 21)) * Math.PI * 2 + finalWheelAngle;
+        hoveredThetaRef.current = (hoveredSlot / Math.max(visibleSlots, 1)) * Math.PI * 2 + finalWheelAngle;
       }
 
-      // 3.5x lower scroll sensitivity + slow, non-bouncing 0.022 lerp (glides slowly out and slowly back in):
       const targetWave = THREE.MathUtils.clamp(Math.abs(speed) * 7.5, 0.0, 0.75);
-      waveSpreadRef.current = THREE.MathUtils.lerp(waveSpreadRef.current, targetWave, 0.022);
+      waveSpreadRef.current = THREE.MathUtils.lerp(waveSpreadRef.current, targetWave, 1.0 - Math.exp(-1.4 * dt));
 
       mat.uniforms.uOrbSpin.value = orbSpinRef.current;
       mat.uniforms.uWaveSpread.value = waveSpreadRef.current;
       mat.uniforms.uCardHover.value = cardHoverRef.current;
       mat.uniforms.uHoveredTheta.value = hoveredThetaRef.current;
-      mat.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, 2);
-    }
-
-    if (hazeMatRef.current) {
-      hazeMatRef.current.uniforms.uAlpha.value = 1.0 + waveSpreadRef.current * 0.35;
+      mat.uniforms.uPixelRatio.value = state.viewport.dpr;
     }
   });
 
   return (
-    <group position={[0, -0.03, -0.7]}>
-      {/* 1 single soft-glow quad to carry the warm Milky Way core haze (~80% less fragment overdraw!) */}
-      <mesh
-        renderOrder={9290}
-        raycast={() => null}
-        frustumCulled={false}
-      >
-        <planeGeometry args={[3.6, 3.0]} />
-        <shaderMaterial
-          ref={hazeMatRef}
-          vertexShader={CORE_HAZE_VERTEX_SHADER}
-          fragmentShader={CORE_HAZE_FRAGMENT_SHADER}
-          uniforms={hazeUniforms}
-          transparent={true}
-          depthTest={false}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
+    <points
+      ref={pointsRef}
+      position={[0, -0.03, -0.7]}
+      renderOrder={9300}
+      raycast={() => null}
+      frustumCulled={false}
+    >
+      <bufferGeometry>
+        <bufferAttribute
+          attach="attributes-position"
+          count={count}
+          array={positions}
+          itemSize={3}
         />
-      </mesh>
-
-      <points
-        ref={pointsRef}
-        renderOrder={9300}
-        raycast={() => null}
-        frustumCulled={false}
-      >
-        <bufferGeometry>
-          <bufferAttribute
-            attach="attributes-position"
-            count={count}
-            array={positions}
-            itemSize={3}
-          />
-          <bufferAttribute
-            attach="attributes-aParams"
-            count={count}
-            array={params}
-            itemSize={4}
-          />
-        </bufferGeometry>
-        <shaderMaterial
-          ref={matRef}
-          vertexShader={VORTEX_VERTEX_SHADER}
-          fragmentShader={VORTEX_FRAGMENT_SHADER}
-          uniforms={uniforms}
-          transparent={true}
-          depthTest={false}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
+        <bufferAttribute
+          attach="attributes-aParams"
+          count={count}
+          array={params}
+          itemSize={4}
         />
-      </points>
-    </group>
+      </bufferGeometry>
+      <shaderMaterial
+        ref={matRef}
+        vertexShader={VORTEX_VERTEX_SHADER}
+        fragmentShader={VORTEX_FRAGMENT_SHADER}
+        uniforms={uniforms}
+        transparent={true}
+        depthTest={false}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+      />
+    </points>
   );
 }
 
-// 3D Card Slot with Subdivided 32x32 Plane (Dynamic scaling based on slot count)
+// 3D Card Slot with Shared Geometries (Updated by SingleWheelScene loop for zero GC churn)
 function SingleWheelSlot({
   slotIdx,
   visibleSlots,
-  wheelAngleRef,
-  wheelVelocityRef,
   totalItems,
   wheelItems,
-  sizeFactor,
-  onSelect,
+  visualGeometry,
+  hitGeometry,
   cardMeshesRef,
+  hitMeshesRef,
   shaderMatRefs,
-  visualGeo,
-  hitProxyGeo,
+  targetMouseUvsRef,
   pendingInitTexturesRef,
-  isMobile = false,
-  isVisible = true,
+  maxAnisotropy,
 }: {
   slotIdx: number;
   visibleSlots: number;
-  wheelAngleRef: React.MutableRefObject<number>;
-  wheelVelocityRef: React.MutableRefObject<number>;
   totalItems: number;
   wheelItems: FloatingCardData[];
-  sizeFactor: number;
-  onSelect: (card: FloatingCardData) => void;
+  visualGeometry: THREE.PlaneGeometry;
+  hitGeometry: THREE.PlaneGeometry;
   cardMeshesRef: React.MutableRefObject<(THREE.Mesh | null)[]>;
+  hitMeshesRef: React.MutableRefObject<(THREE.Mesh | null)[]>;
   shaderMatRefs: React.MutableRefObject<(THREE.ShaderMaterial | null)[]>;
-  visualGeo: THREE.BufferGeometry;
-  hitProxyGeo: THREE.BufferGeometry;
+  targetMouseUvsRef: React.MutableRefObject<THREE.Vector2[]>;
   pendingInitTexturesRef: React.MutableRefObject<Set<THREE.Texture>>;
-  isMobile?: boolean;
-  isVisible?: boolean;
+  maxAnisotropy: number;
 }) {
-  const { gl } = useThree();
   const meshRef = useRef<THREE.Mesh>(null);
   const hitProxyRef = useRef<THREE.Mesh>(null);
-  const currentPos = useRef(new THREE.Vector3(0, 0, 0));
-  const currentScale = useRef(1.0);
-  const scratchTargetPos = useRef(new THREE.Vector3(0, 0, 0));
 
   const initialItemIndex = slotIdx % totalItems;
   const initialCard = wheelItems[initialItemIndex] || wheelItems[0];
@@ -591,7 +518,6 @@ function SingleWheelSlot({
     return GLOBAL_TEXTURE_CACHE.get(initialCard.image) || getTinyPreviewTexture(initialCard.image);
   }, [initialCard.image]);
 
-  // Instantiate each card's THREE.ShaderMaterial ONCE inside useMemo with an empty [] dependency array
   const cardMaterial = useMemo(() => {
     return new THREE.ShaderMaterial({
       vertexShader: CARD_VERTEX_SHADER,
@@ -603,9 +529,7 @@ function SingleWheelSlot({
         uHover: { value: 0.0 },
         uWheelVelocity: { value: 0.0 },
         uDepthNorm: { value: 0.0 },
-        uOpacity: { value: 1.0 },
         uMouseUv: { value: new THREE.Vector2(0.5, 0.5) },
-        uTargetMouseUv: { value: new THREE.Vector2(0.5, 0.5) },
         uAccentColor: { value: new THREE.Color(initialCard.accent) },
       },
       transparent: true,
@@ -621,148 +545,72 @@ function SingleWheelSlot({
     };
   }, [cardMaterial]);
 
-  // Register hit-proxy mesh and shader material refs for ultra-fast raycasting & hover driving
   useEffect(() => {
-    cardMeshesRef.current[slotIdx] = hitProxyRef.current;
+    hitMeshesRef.current[slotIdx] = hitProxyRef.current;
+    cardMeshesRef.current[slotIdx] = meshRef.current;
     shaderMatRefs.current[slotIdx] = cardMaterial;
-    if (hitProxyRef.current) {
-      hitProxyRef.current.userData = { slotIndex: slotIdx, itemIndex: initialItemIndex, card: initialCard };
+    if (!targetMouseUvsRef.current[slotIdx]) {
+      targetMouseUvsRef.current[slotIdx] = new THREE.Vector2(0.5, 0.5);
     }
-    if (meshRef.current) {
-      meshRef.current.userData = { slotIndex: slotIdx, itemIndex: initialItemIndex, card: initialCard };
-    }
+    const initData = { slotIndex: slotIdx, itemIndex: initialItemIndex, card: initialCard };
+    if (hitProxyRef.current) hitProxyRef.current.userData = initData;
+    if (meshRef.current) meshRef.current.userData = initData;
+
     return () => {
+      hitMeshesRef.current[slotIdx] = null;
       cardMeshesRef.current[slotIdx] = null;
       shaderMatRefs.current[slotIdx] = null;
     };
-  }, [slotIdx, initialItemIndex, initialCard, cardMeshesRef, shaderMatRefs, cardMaterial]);
+  }, [slotIdx, initialItemIndex, initialCard, cardMeshesRef, hitMeshesRef, shaderMatRefs, targetMouseUvsRef, cardMaterial]);
 
-  // Preload textures with mipmaps enabled & clamped anisotropy
+  // Preload mipmapped textures for all items assigned to this slot
   useEffect(() => {
+    let isCancelled = false;
     for (let i = slotIdx; i < totalItems; i += visibleSlots) {
       const it = wheelItems[i];
       if (it?.image && !GLOBAL_TEXTURE_CACHE.has(it.image)) {
         const loader = new THREE.TextureLoader();
         loader.setCrossOrigin('anonymous');
         loader.load(it.image, (tex) => {
+          if (isCancelled) {
+            tex.dispose();
+            return;
+          }
           tex.colorSpace = THREE.SRGBColorSpace;
           tex.generateMipmaps = true;
           tex.minFilter = THREE.LinearMipmapLinearFilter;
           tex.magFilter = THREE.LinearFilter;
-          const maxAniso = gl ? gl.capabilities.getMaxAnisotropy() : 4;
-          tex.anisotropy = Math.min(4, maxAniso);
+          tex.anisotropy = Math.min(4, maxAnisotropy);
           tex.needsUpdate = true;
           GLOBAL_TEXTURE_CACHE.set(it.image, tex);
-          if (!(tex as any).__gpuInitDone) {
-            pendingInitTexturesRef.current.add(tex);
-          }
+          pendingInitTexturesRef.current.add(tex);
         });
       }
     }
-  }, [slotIdx, totalItems, visibleSlots, wheelItems, gl, pendingInitTexturesRef]);
-
-  useFrame((state, delta) => {
-    if (!isVisible) return;
-    if (!meshRef.current) return;
-
-    const dt = Math.min(delta, 0.033);
-    const lerpAlpha = 1.0 - Math.exp(-6.0 * dt);
-
-    const finalWheelAngle = wheelAngleRef.current;
-    const wheelVelocity = wheelVelocityRef.current;
-
-    const theta = (slotIdx / visibleSlots) * Math.PI * 2 + finalWheelAngle;
-    const x = Math.sin(theta) * 2.32;
-    const y = -Math.cos(theta) * 0.88;
-    const z = Math.cos(theta) * 2.2 - 0.7;
-
-    const depthNorm = THREE.MathUtils.clamp((z + 2.9) / 4.4, 0.0, 1.0);
-    const baseScale = THREE.MathUtils.mapLinear(z, -2.9, 1.5, 0.46, 1.02);
-
-    let itemIndex: number;
-    if (totalItems <= 24) {
-      itemIndex = slotIdx % totalItems;
-    } else {
-      const lap = Math.floor((theta + Math.PI) / (Math.PI * 2));
-      itemIndex = ((slotIdx - lap * visibleSlots) % totalItems + totalItems) % totalItems;
-    }
-    const card = wheelItems[itemIndex] || wheelItems[0];
-
-    meshRef.current.userData = { slotIndex: slotIdx, itemIndex, card };
-
-    // Smoothly lerp uMouseUv toward uTargetMouseUv
-    cardMaterial.uniforms.uMouseUv.value.lerp(
-      cardMaterial.uniforms.uTargetMouseUv.value,
-      0.12
-    );
-
-    // Position with hover lift using reusable scratch vector (0 GC allocations/sec)
-    const currentHover = cardMaterial.uniforms.uHover.value;
-    const hoverLiftZ = z + 0.32 * currentHover;
-    scratchTargetPos.current.set(x, y, hoverLiftZ);
-    currentPos.current.lerp(scratchTargetPos.current, lerpAlpha);
-    meshRef.current.position.copy(currentPos.current);
-
-    // Scale with hover boost
-    const targetScaleVal = baseScale * (1.0 + 0.10 * currentHover);
-    currentScale.current = THREE.MathUtils.damp(currentScale.current, targetScaleVal, 8.0, dt);
-    meshRef.current.scale.setScalar(currentScale.current);
-
-    // Smooth 3D cylindrical turn at the left and right edges of the oval:
-    meshRef.current.rotation.set(0, -Math.sin(theta) * 0.48, 0);
-
-    // 2. Strict Z-Depth renderOrder (whole-card sorting, depthTest={false} prevents any diagonal slicing):
-    meshRef.current.renderOrder =
-      Math.round((z + 10.0) * 1000) + (currentHover > 0.1 ? 50 : 0);
-
-    // Update world matrix so central raycaster always has exact, up-to-date matrix:
-    meshRef.current.updateMatrixWorld();
-
-    // Keep lightweight hit-proxy mesh perfectly synchronized for fast 2-triangle CPU raycasting
-    if (hitProxyRef.current) {
-      hitProxyRef.current.position.copy(meshRef.current.position);
-      hitProxyRef.current.scale.copy(meshRef.current.scale);
-      hitProxyRef.current.rotation.copy(meshRef.current.rotation);
-      hitProxyRef.current.renderOrder = meshRef.current.renderOrder;
-      hitProxyRef.current.userData = meshRef.current.userData;
-      hitProxyRef.current.updateMatrixWorld();
-    }
-
-    // Update shader uniforms imperatively (ensuring real full-color pictures display immediately!)
-    const activeTex = GLOBAL_TEXTURE_CACHE.get(card.image);
-    if (activeTex && cardMaterial.uniforms.uTex.value !== activeTex) {
-      cardMaterial.uniforms.uTex.value = activeTex;
-      cardMaterial.uniformsNeedUpdate = true;
-    }
-    cardMaterial.uniforms.uTime.value = state.clock.elapsedTime;
-    cardMaterial.uniforms.uWheelVelocity.value = wheelVelocity;
-    cardMaterial.uniforms.uDepthNorm.value = depthNorm;
-    cardMaterial.uniforms.uAccentColor.value.set(card.accent);
-    cardMaterial.uniforms.uOpacity.value = 1.0;
-  });
+    return () => {
+      isCancelled = true;
+    };
+  }, [slotIdx, totalItems, visibleSlots, wheelItems, pendingInitTexturesRef, maxAnisotropy]);
 
   return (
     <>
-      {/* Shared 2-triangle lightweight proxy mesh for fast CPU raycasting (skips render traversal) */}
-      <mesh
-        ref={hitProxyRef}
-        geometry={hitProxyGeo}
-        visible={false}
-      >
+      {/* 2-triangle proxy mesh (hidden from render traversal, toggled on during raycast) */}
+      <mesh ref={hitProxyRef} geometry={hitGeometry} visible={false}>
         <meshBasicMaterial transparent opacity={0} depthWrite={false} depthTest={false} />
       </mesh>
 
-      {/* Shared visual card mesh with upgraded glass shader (zero onClick overhead) */}
+      {/* Shared subdivided visual card mesh with custom shader */}
       <mesh
         ref={meshRef}
-        geometry={visualGeo}
+        geometry={visualGeometry}
         material={cardMaterial}
+        frustumCulled={false}
       />
     </>
   );
 }
 
-// 3D Scene containing the Dynamic Wheel Loop (Supports 8 to 60+ cards)
+// 3D Scene containing the Dynamic Wheel Loop
 function SingleWheelScene({
   hoveredCardIndexRef,
   isLightboxOpen,
@@ -784,6 +632,7 @@ function SingleWheelScene({
   isVisible?: boolean;
   isMobile?: boolean;
 }) {
+  const profile = useGpuProfile();
   const autoAngle = useRef(0);
   const currentScrollOffset = useRef(0);
   const targetScrollOffset = useRef(0);
@@ -792,45 +641,51 @@ function SingleWheelScene({
   const currentAngleRef = useRef(0);
 
   const cardMeshesRef = useRef<(THREE.Mesh | null)[]>([]);
+  const hitMeshesRef = useRef<(THREE.Mesh | null)[]>([]);
   const shaderMatRefs = useRef<(THREE.ShaderMaterial | null)[]>([]);
+  const targetMouseUvsRef = useRef<THREE.Vector2[]>(
+    Array.from({ length: visibleSlots }, () => new THREE.Vector2(0.5, 0.5))
+  );
+  const slotPosCacheRef = useRef<THREE.Vector3[]>([]);
+  const slotScaleCacheRef = useRef<number[]>([]);
+  const scratchTargetPos = useRef(new THREE.Vector3());
+  const pendingInitTexturesRef = useRef<Set<THREE.Texture>>(new Set());
+
   const mouseNDC = useRef(new THREE.Vector2(-999, -999));
   const isPointerInBoundsRef = useRef(false);
   const hasMouseMovedRef = useRef(false);
   const prevHitSlotRef = useRef<number | null>(null);
 
   const { gl } = useThree();
+  const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
 
-  // Shared geometry instances for all slots (0 redundant vertex buffers in GPU VRAM)
-  const visualGeo = useMemo(() => {
-    const segs = isMobile ? 12 : 20;
-    return new THREE.PlaneGeometry(0.64 * sizeFactor, 0.40 * sizeFactor, segs, segs);
-  }, [sizeFactor, isMobile]);
-
-  const hitProxyGeo = useMemo(() => {
-    return new THREE.PlaneGeometry(0.64 * sizeFactor, 0.40 * sizeFactor, 1, 1);
-  }, [sizeFactor]);
+  // Shared geometries across all visible slots
+  const segments = profile.isLowEndOrIntelHD || isMobile ? 12 : 20;
+  const visualGeometry = useMemo(
+    () => new THREE.PlaneGeometry(0.64 * sizeFactor, 0.40 * sizeFactor, segments, segments),
+    [sizeFactor, segments]
+  );
+  const hitGeometry = useMemo(
+    () => new THREE.PlaneGeometry(0.64 * sizeFactor, 0.40 * sizeFactor, 1, 1),
+    [sizeFactor]
+  );
 
   useEffect(() => {
     return () => {
-      visualGeo.dispose();
-      hitProxyGeo.dispose();
+      visualGeometry.dispose();
+      hitGeometry.dispose();
     };
-  }, [visualGeo, hitProxyGeo]);
-
-  // Texture init queue: drain max 1 texture per frame to eliminate GC & main-thread hiccups
-  const pendingInitTexturesRef = useRef<Set<THREE.Texture>>(new Set());
+  }, [visualGeometry, hitGeometry]);
 
   const wasTouchDraggedRef = useRef(false);
   const touchStartPosRef = useRef({ x: 0, y: 0 });
 
-  // Touch-Swipe Support on 3D Wheel for mobile phones
+  // Touch-Swipe Support on 3D Wheel
   useEffect(() => {
     let lastTouchX = 0;
-    let lastTouchY = 0;
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length > 0) {
         lastTouchX = e.touches[0].clientX;
-        lastTouchY = e.touches[0].clientY;
         touchStartPosRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         wasTouchDraggedRef.current = false;
         const rect = gl.domElement.getBoundingClientRect();
@@ -852,10 +707,7 @@ function SingleWheelScene({
         }
         const deltaX = touch.clientX - lastTouchX;
         lastTouchX = touch.clientX;
-        lastTouchY = touch.clientY;
 
-        // If user swipes horizontally (Math.abs(deltaX) > Math.abs(deltaY)), spin the 3D Wheel:
-        // If user swipes vertically (Math.abs(deltaY) > Math.abs(deltaX)), let browser scroll up & down 100% natively!
         if (Math.abs(totalDeltaX) > Math.abs(totalDeltaY)) {
           targetScrollOffset.current += deltaX * -0.005;
         }
@@ -877,14 +729,20 @@ function SingleWheelScene({
     };
   }, [gl, isLightboxOpen]);
 
-  // Synchronize GPU texture readiness for the Preloader gatekeeper
+  // Enqueue initial cached textures for progressive 1-per-frame GPU upload
   useEffect(() => {
+    wheelItems.forEach((item) => {
+      const tex = GLOBAL_TEXTURE_CACHE.get(item.image);
+      if (tex) {
+        pendingInitTexturesRef.current.add(tex);
+      }
+    });
     if (typeof window !== 'undefined') {
       (window as any).__WHEEL_READY = true;
     }
-  }, []);
+  }, [wheelItems]);
 
-  // Track canvas-normalized pointer coordinates via window listener (never get stuck!)
+  // Track canvas-normalized pointer coordinates
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       hasMouseMovedRef.current = true;
@@ -899,14 +757,14 @@ function SingleWheelScene({
     return () => window.removeEventListener('pointermove', onMove);
   }, [gl]);
 
-  // Handle click on canvas to open the currently hovered card's lightbox popup
+  // Single click listener on canvas (eliminates duplicate R3F mesh raycast clicks)
   useEffect(() => {
     const onCanvasClick = () => {
       if (isLightboxOpen) return;
       if (wasTouchDraggedRef.current) return;
       if (hoveredCardIndexRef.current !== null) {
         const slot = hoveredCardIndexRef.current;
-        const mesh = cardMeshesRef.current[slot];
+        const mesh = hitMeshesRef.current[slot] || cardMeshesRef.current[slot];
         if (mesh && mesh.userData) {
           const item =
             (mesh.userData.card as FloatingCardData) ||
@@ -920,7 +778,7 @@ function SingleWheelScene({
     return () => dom.removeEventListener('click', onCanvasClick);
   }, [gl, isLightboxOpen, onSelectCard, hoveredCardIndexRef, wheelItems]);
 
-  // 1. STRICT MESH-ONLY RAYCASTING: ONLY intercept scroll when directly touching a Picture Card mesh!
+  // Intercept wheel scroll only when hovering a card
   useEffect(() => {
     const handleWindowWheel = (e: WheelEvent) => {
       if (hoveredCardIndexRef.current !== null && !isLightboxOpen) {
@@ -938,12 +796,25 @@ function SingleWheelScene({
     };
   }, [hoveredCardIndexRef, isLightboxOpen]);
 
-  // 2. Wheel Movement & Central Raycaster Loop
+  // Consolidated Wheel Update, Raycaster & Progressive Texture Upload Loop
   useFrame((state, delta) => {
     if (!isVisible) return;
     const dt = Math.min(delta, 0.033);
+    const lerpAlpha = 1.0 - Math.exp(-6.0 * dt);
+    const hoverAlpha = 1.0 - Math.exp(-12.0 * dt);
+    const uvAlpha = 1.0 - Math.exp(-8.0 * dt);
 
-    // Strict Number.isFinite guards prevent NaN poisoning
+    // Progressive GPU texture upload: max 1 texture per frame to prevent main-thread spikes
+    if (pendingInitTexturesRef.current.size > 0) {
+      const nextTex = pendingInitTexturesRef.current.values().next().value;
+      if (nextTex) {
+        pendingInitTexturesRef.current.delete(nextTex);
+        try {
+          gl.initTexture(nextTex);
+        } catch {}
+      }
+    }
+
     if (!Number.isFinite(autoAngle.current)) autoAngle.current = 0;
     if (!Number.isFinite(currentScrollOffset.current)) currentScrollOffset.current = 0;
     if (!Number.isFinite(targetScrollOffset.current)) targetScrollOffset.current = 0;
@@ -951,12 +822,10 @@ function SingleWheelScene({
     if (!Number.isFinite(velocityRef.current)) velocityRef.current = 0;
     if (!Number.isFinite(currentAngleRef.current)) currentAngleRef.current = 0;
 
-    // Calm auto-rotation when not hovered or looking at lightbox
     if (hoveredCardIndexRef.current === null && !isLightboxOpen) {
       autoAngle.current += dt * 0.06;
     }
 
-    // Smoothly lerp scroll offset
     const diff = targetScrollOffset.current - currentScrollOffset.current;
     const step = THREE.MathUtils.clamp(diff * 0.08, -0.015, 0.015);
     currentScrollOffset.current += step;
@@ -966,25 +835,9 @@ function SingleWheelScene({
     const angleDelta = (currentTotalAngle - prevAngle.current) / Math.max(dt, 0.001);
     prevAngle.current = currentTotalAngle;
 
-    // Smoothly damp velocity
     velocityRef.current = THREE.MathUtils.damp(velocityRef.current, angleDelta * 0.16, 7.0, dt);
 
-    // Drain texture init queue smoothly: upload max 1 texture per frame to eliminate GC & main-thread hiccups
-    if (gl && pendingInitTexturesRef.current.size > 0) {
-      const it = pendingInitTexturesRef.current.values().next();
-      if (!it.done && it.value) {
-        const tex = it.value;
-        pendingInitTexturesRef.current.delete(tex);
-        if (!(tex as any).__gpuInitDone) {
-          try {
-            gl.initTexture(tex);
-            (tex as any).__gpuInitDone = true;
-          } catch (e) {}
-        }
-      }
-    }
-
-    // Continuous Raycasting & Hover Driving directly inside useFrame:
+    // Raycast against lightweight 2-triangle proxy meshes
     let hitSlot: number | null = null;
     const shouldRaycast =
       (hasMouseMovedRef.current || Math.abs(velocityRef.current) > 0.003) &&
@@ -994,11 +847,19 @@ function SingleWheelScene({
     if (shouldRaycast) {
       hasMouseMovedRef.current = false;
       state.raycaster.setFromCamera(mouseNDC.current, state.camera);
-      const activeMeshes = cardMeshesRef.current.filter(Boolean) as THREE.Mesh[];
-      // Temporarily toggle visible=true for raycast only, then back to false to skip R3F pointer render traversal
-      activeMeshes.forEach((m) => { m.visible = true; });
-      const hits = state.raycaster.intersectObjects(activeMeshes, false);
-      activeMeshes.forEach((m) => { m.visible = false; });
+      const activeProxies: THREE.Mesh[] = [];
+      for (let i = 0; i < visibleSlots; i++) {
+        const proxy = hitMeshesRef.current[i];
+        if (proxy) {
+          proxy.visible = true;
+          activeProxies.push(proxy);
+        }
+      }
+      const hits = state.raycaster.intersectObjects(activeProxies, false);
+      for (let i = 0; i < activeProxies.length; i++) {
+        activeProxies[i].visible = false;
+      }
+
       if (hits.length > 0) {
         hits.sort((a, b) => (b.object.renderOrder || 0) - (a.object.renderOrder || 0));
         hitSlot = hits[0].object.userData?.slotIndex ?? null;
@@ -1009,39 +870,100 @@ function SingleWheelScene({
           }
         }
         const topHit = hits.find((h) => h.object.userData?.slotIndex === hitSlot);
-        if (topHit?.uv && hitSlot !== null && shaderMatRefs.current[hitSlot]) {
-          shaderMatRefs.current[hitSlot]!.uniforms.uTargetMouseUv.value.copy(topHit.uv);
+        if (topHit?.uv && hitSlot !== null && targetMouseUvsRef.current[hitSlot]) {
+          targetMouseUvsRef.current[hitSlot].copy(topHit.uv);
         }
       }
     }
+
     hoveredCardIndexRef.current = hitSlot;
     if (hitSlot !== prevHitSlotRef.current) {
       prevHitSlotRef.current = hitSlot;
       document.body.style.cursor = hitSlot !== null ? 'pointer' : 'auto';
     }
 
-    // Drive uHover for all visible cards directly here
+    const elapsedTime = state.clock.elapsedTime;
+    const wheelVel = velocityRef.current;
+
+    // Consolidated per-slot transform & uniform update (zero per-frame allocations)
     for (let i = 0; i < visibleSlots; i++) {
+      const mesh = cardMeshesRef.current[i];
       const mat = shaderMatRefs.current[i];
-      if (!mat) continue;
+      if (!mesh || !mat) continue;
+
       const targetHover = hitSlot === i ? 1.0 : 0.0;
-      mat.uniforms.uHover.value = THREE.MathUtils.lerp(mat.uniforms.uHover.value, targetHover, 0.2);
+      const currentHover = THREE.MathUtils.lerp(mat.uniforms.uHover.value, targetHover, hoverAlpha);
+      mat.uniforms.uHover.value = currentHover;
+
+      const targetUv = targetMouseUvsRef.current[i];
+      if (targetUv) {
+        mat.uniforms.uMouseUv.value.lerp(targetUv, uvAlpha);
+      }
+
+      const theta = (i / visibleSlots) * Math.PI * 2 + currentTotalAngle;
+      const x = Math.sin(theta) * 2.32;
+      const y = -Math.cos(theta) * 0.88;
+      const z = Math.cos(theta) * 2.2 - 0.7;
+
+      const depthNorm = THREE.MathUtils.clamp((z + 2.9) / 4.4, 0.0, 1.0);
+      const baseScale = THREE.MathUtils.mapLinear(z, -2.9, 1.5, 0.46, 1.02);
+
+      let itemIndex: number;
+      if (totalItems <= 24) {
+        itemIndex = i % totalItems;
+      } else {
+        const lap = Math.floor((theta + Math.PI) / (Math.PI * 2));
+        itemIndex = ((i - lap * visibleSlots) % totalItems + totalItems) % totalItems;
+      }
+      const card = wheelItems[itemIndex] || wheelItems[0];
+
+      if (!slotPosCacheRef.current[i]) {
+        slotPosCacheRef.current[i] = new THREE.Vector3(x, y, z);
+        slotScaleCacheRef.current[i] = baseScale;
+      }
+
+      const hoverLiftZ = z + 0.32 * currentHover;
+      scratchTargetPos.current.set(x, y, hoverLiftZ);
+      slotPosCacheRef.current[i].lerp(scratchTargetPos.current, lerpAlpha);
+      mesh.position.copy(slotPosCacheRef.current[i]);
+
+      const targetScaleVal = baseScale * (1.0 + 0.10 * currentHover);
+      slotScaleCacheRef.current[i] = THREE.MathUtils.damp(slotScaleCacheRef.current[i], targetScaleVal, 8.0, dt);
+      mesh.scale.setScalar(slotScaleCacheRef.current[i]);
+
+      mesh.rotation.set(0, -Math.sin(theta) * 0.48, 0);
+      mesh.renderOrder = Math.round((z + 10.0) * 1000) + (currentHover > 0.1 ? 50 : 0);
+      mesh.userData = { slotIndex: i, itemIndex, card };
+      mesh.updateMatrixWorld();
+
+      const proxy = hitMeshesRef.current[i];
+      if (proxy) {
+        proxy.position.copy(mesh.position);
+        proxy.scale.copy(mesh.scale);
+        proxy.rotation.copy(mesh.rotation);
+        proxy.renderOrder = mesh.renderOrder;
+        proxy.userData = mesh.userData;
+        proxy.updateMatrixWorld();
+      }
+
+      const activeTex = GLOBAL_TEXTURE_CACHE.get(card.image);
+      if (activeTex && mat.uniforms.uTex.value !== activeTex) {
+        mat.uniforms.uTex.value = activeTex;
+      }
+      mat.uniforms.uTime.value = elapsedTime;
+      mat.uniforms.uWheelVelocity.value = wheelVel;
+      mat.uniforms.uDepthNorm.value = depthNorm;
+      mat.uniforms.uAccentColor.value.set(card.accent);
     }
   });
 
   return (
     <>
-      <ambientLight intensity={1.8} />
-      <directionalLight position={[4, 5, 6]} intensity={2.2} color="#FFFFFF" />
-      <directionalLight position={[-4, -3, 3]} intensity={1.2} color="#FF5500" />
-
-      {/* Dynamic 3D Wheel Cards + Center Core Orb Particle System */}
       <group
         position={[1.48, 0.34, 0]}
         rotation={[0, 0, -0.18]}
         scale={1.0}
       >
-        {/* 3D GPU Particle Vortex at 3D center of the ring (renderOrder={9300}) */}
         <InkEmberVortex
           wheelAngleRef={currentAngleRef}
           wheelVelocityRef={velocityRef}
@@ -1056,19 +978,16 @@ function SingleWheelScene({
             key={slotIdx}
             slotIdx={slotIdx}
             visibleSlots={visibleSlots}
-            wheelAngleRef={currentAngleRef}
-            wheelVelocityRef={velocityRef}
             totalItems={totalItems}
             wheelItems={wheelItems}
-            sizeFactor={sizeFactor}
-            onSelect={onSelectCard}
+            visualGeometry={visualGeometry}
+            hitGeometry={hitGeometry}
             cardMeshesRef={cardMeshesRef}
+            hitMeshesRef={hitMeshesRef}
             shaderMatRefs={shaderMatRefs}
-            visualGeo={visualGeo}
-            hitProxyGeo={hitProxyGeo}
+            targetMouseUvsRef={targetMouseUvsRef}
             pendingInitTexturesRef={pendingInitTexturesRef}
-            isMobile={isMobile}
-            isVisible={isVisible}
+            maxAnisotropy={maxAnisotropy}
           />
         ))}
       </group>
@@ -1077,7 +996,7 @@ function SingleWheelScene({
 }
 
 // -----------------------------------------------------------------------------
-// REDESIGNED FULL-BLEED 3D-TILTING SHOWCASE CARD (SCREENSHOT 1 FIX)
+// FULL-BLEED 3D-TILTING SHOWCASE CARD
 // -----------------------------------------------------------------------------
 function WheelImageLightbox({
   card,
@@ -1087,15 +1006,17 @@ function WheelImageLightbox({
   onClose: () => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const [isClosing, setIsClosing] = useState(false);
+  const revealObjRef = useRef({ val: 0 });
+  const isClosingRef = useRef(false);
   const { tiltStyle, sheenStyle, handleMouseMove, handleMouseLeave } = usePopup3DTilt(2.0);
 
-  // Graceful Animated Exit Choreography: Card out first (0.00s-0.20s), background collapse (0.16s-0.45s)
   const handleClose = useCallback(() => {
-    if (isClosing) return;
-    setIsClosing(true);
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
 
+    gsap.killTweensOf(revealObjRef.current);
     if (cardRef.current) {
+      gsap.killTweensOf(cardRef.current);
       gsap.to(cardRef.current, {
         opacity: 0,
         scale: 0.94,
@@ -1104,45 +1025,46 @@ function WheelImageLightbox({
       });
     }
 
-    const revealObj = { val: 1 };
-    gsap.to(revealObj, {
+    gsap.to(revealObjRef.current, {
       val: 0,
       duration: 0.28,
-      delay: 0.16,
+      delay: 0.14,
       ease: 'power3.inOut',
-      onUpdate: () => setSharedBackdropReveal(revealObj.val),
+      onUpdate: () => setSharedBackdropReveal(revealObjRef.current.val),
       onComplete: () => {
+        isClosingRef.current = false;
         onClose();
-        setIsClosing(false);
       },
     });
-  }, [isClosing, onClose]);
+  }, [onClose]);
 
-  // Graceful Animated Enter Choreography: Background first (0.00s-0.34s), Popup Card second (0.32s-0.68s)
   useEffect(() => {
-    setIsClosing(false);
+    isClosingRef.current = false;
+    revealObjRef.current.val = 0;
     setSharedBackdropReveal(0);
 
-    const revealObj = { val: 0 };
-    gsap.to(revealObj, {
+    gsap.to(revealObjRef.current, {
       val: 1,
       duration: 0.34,
       ease: 'power3.out',
-      onUpdate: () => setSharedBackdropReveal(revealObj.val),
+      onUpdate: () => setSharedBackdropReveal(revealObjRef.current.val),
     });
 
-    if (cardRef.current) {
+    const cardEl = cardRef.current;
+    if (cardEl) {
       gsap.fromTo(
-        cardRef.current,
+        cardEl,
         { opacity: 0, scale: 0.92, y: 16 },
-        { opacity: 1, scale: 1.0, y: 0, duration: 0.36, delay: 0.32, ease: 'back.out(1.3)' }
+        { opacity: 1, scale: 1.0, y: 0, duration: 0.36, delay: 0.28, ease: 'back.out(1.3)' }
       );
     }
 
-    // Modal background scroll lock
     document.documentElement.classList.add('modal-lock');
     document.body.classList.add('modal-lock');
+    const revealTarget = revealObjRef.current;
     return () => {
+      gsap.killTweensOf(revealTarget);
+      if (cardEl) gsap.killTweensOf(cardEl);
       document.documentElement.classList.remove('modal-lock');
       document.body.classList.remove('modal-lock');
     };
@@ -1157,10 +1079,8 @@ function WheelImageLightbox({
       }}
       className="fixed inset-0 z-[300] flex items-center justify-center p-4 sm:p-8 select-none"
     >
-      {/* Live Volumetric WebGL Corona & Swirling FBM Smoke Aura Backdrop */}
-      <PopupWebGLBackdrop accentColor={card.accent} onClose={handleClose} />
+      <PopupWebGLBackdrop accentColor={card.accent} reveal={0} onClose={handleClose} />
 
-      {/* Frameless Floating 3D-Tilting Showcase Card (Zero Wireframe Boxes!) */}
       <div
         ref={cardRef}
         onMouseMove={handleMouseMove}
@@ -1169,14 +1089,13 @@ function WheelImageLightbox({
         style={tiltStyle}
         className="relative aspect-video max-lg:h-[78dvh] max-lg:w-auto max-lg:max-w-[84vw] lg:w-full lg:max-w-4xl overflow-hidden rounded-xl bg-[#09090f] border border-white/15 shadow-2xl group select-none will-change-transform z-10"
       >
-        {/* Soft Diagonal Glass Sheen Sweeping Across Surface */}
         <div
           className="absolute inset-0 pointer-events-none z-30 transition-opacity duration-300 opacity-60 group-hover:opacity-100 rounded-xl"
           style={sheenStyle}
         />
 
-        {/* Floating Circular Glass Close Button */}
         <button
+          type="button"
           onClick={handleClose}
           className="absolute top-3 right-3 lg:top-4 lg:right-4 z-40 w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-black/60 backdrop-blur-md hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
           title="Close"
@@ -1184,14 +1103,13 @@ function WheelImageLightbox({
           <X className="w-4 h-4 lg:w-5 lg:h-5" />
         </button>
 
-        {/* 100% Full-Bleed Edge-to-Edge Artwork (Zero clipping) */}
         <img
           src={card.image}
           alt={card.title}
+          decoding="async"
           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
         />
 
-        {/* Anchored Clean Bottom Overlay */}
         <div className="wheel-popup-text-overlay absolute bottom-0 inset-x-0 z-20 bg-gradient-to-t from-black/95 via-black/75 to-transparent p-3.5 lg:p-7 flex flex-col justify-end">
           <h3 className="wheel-popup-title font-shoulders font-bold text-base lg:text-3xl text-white tracking-wider uppercase drop-shadow-lg leading-tight">
             {card.title}
@@ -1205,7 +1123,6 @@ function WheelImageLightbox({
   );
 }
 
-// Master Component with Native Full-Screen Lightbox Outside the Container
 export const OrbitalWheelGallery: React.FC = () => {
   const { data } = useSiteData();
   const siteWheelItems = data?.bigScreenSection?.wheelItems;
@@ -1256,7 +1173,6 @@ export const OrbitalWheelGallery: React.FC = () => {
     return () => observer.disconnect();
   }, []);
 
-  // Manage Lenis and Keyboard Listener during Full-Screen Lightbox Popup
   useEffect(() => {
     if (lightboxCard) {
       (window as any).__lenis?.stop();
@@ -1277,7 +1193,6 @@ export const OrbitalWheelGallery: React.FC = () => {
       className="relative w-full h-full select-none overflow-visible flex items-center justify-center pointer-events-none"
     >
       <SafeCanvasBoundary>
-        {/* Camera Framing: full-screen [0, 0, 5.8], fov 42 */}
         <Canvas
           frameloop={isPopupOpen ? 'never' : 'always'}
           camera={{ position: [0, 0, 5.8], fov: 42 }}
@@ -1327,7 +1242,6 @@ export const OrbitalWheelGallery: React.FC = () => {
         </Canvas>
       </SafeCanvasBoundary>
 
-      {/* FULL-SCREEN CENTERED LIGHTBOX POPUP WITH LIVING WEBGL CORONA (ZERO CLIPPING) */}
       {lightboxCard && typeof document !== 'undefined' && createPortal(
         <WheelImageLightbox
           card={lightboxCard}

@@ -205,6 +205,7 @@ const WALL_FRAGMENT_SHADER = `
   uniform vec3 uTintColor;
   uniform vec3 uRimColor;
   uniform vec2 uPointer;
+  uniform float uAspect;
   varying vec2 vUv;
   varying vec2 vScreenUv;
 
@@ -212,7 +213,7 @@ const WALL_FRAGMENT_SHADER = `
     vec2 tiledUv = vUv * uRepeat + uOffset;
     vec3 raw = texture2D(uMap, tiledUv).rgb;
 
-    // 1. Hardware Rec.709 desaturation + S-curve manga ink contrast (works on iOS Safari!):
+    // 1. Hardware Rec.709 desaturation + S-curve manga ink contrast:
     float luma = dot(raw, vec3(0.2126, 0.7152, 0.0722));
     float ink = smoothstep(0.06, 0.88, luma);
     vec3 mono = mix(raw, vec3(ink), 0.88) * 0.76;
@@ -222,18 +223,26 @@ const WALL_FRAGMENT_SHADER = `
     vec3 gradeColor = mix(crimsonBase, uTintColor, 0.35);
     vec3 col = mono * gradeColor * 1.45;
 
-    // 3. Subtle interactive light sweep & rim accent (replaces 4 scene lights):
+    // 3. 1:1 Cursor-Locked Spotlight (centered directly on mouse pointer):
     vec2 screenP = (vScreenUv - 0.5) * 2.0;
-    float lightDist = length(screenP - uPointer * 0.45);
-    float keyLight = exp(-lightDist * lightDist * 1.1) * 0.24;
-    float rimGlow = smoothstep(-0.3, 1.1, -screenP.x * 0.7 + screenP.y * 0.5) * 0.16;
+    vec2 aspectFix = vec2(uAspect, 1.0);
+    float cursorDist = length((screenP - uPointer) * aspectFix);
+    float cursorCore = exp(-cursorDist * cursorDist * 4.2);
+    float cursorHalo = exp(-cursorDist * cursorDist * 1.25);
 
-    col += col * keyLight + uRimColor * ink * rimGlow;
+    // Reveal manga artwork & warm crimson-gold specular glow right at the pointer:
+    vec3 revealTint = mix(gradeColor * 1.6, vec3(1.0, 0.86, 0.78), 0.32);
+    col += col * (cursorHalo * 0.85) + revealTint * ink * (cursorCore * 0.28 + cursorHalo * 0.09);
 
-    // 4. Built-in smooth screen-edge vignette (replaces heavy EffectComposer):
+    // Subtle directional rim accent:
+    float rimGlow = smoothstep(-0.3, 1.1, -screenP.x * 0.7 + screenP.y * 0.5) * 0.12;
+    col += uRimColor * ink * rimGlow;
+
+    // 4. Screen-edge vignette lifted locally by the cursor spotlight so corners illuminate cleanly:
     float vigDist = length(screenP * vec2(0.82, 0.95));
-    float vignette = smoothstep(1.55, 0.42, vigDist);
-    col = mix(vec3(0.02, 0.02, 0.032), col, mix(0.45, 1.0, vignette));
+    float baseVignette = smoothstep(1.55, 0.42, vigDist);
+    float effectiveVignette = clamp(baseVignette + cursorHalo * 0.65, 0.0, 1.0);
+    col = mix(vec3(0.02, 0.02, 0.032), col, mix(0.45, 1.0, effectiveVignette));
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -320,6 +329,7 @@ function FlatMangaBackground({
         uTintColor: { value: new THREE.Color(tintColor || '#8A0814') },
         uRimColor: { value: new THREE.Color(rimColor || '#E61E32') },
         uPointer: { value: new THREE.Vector2(0, 0) },
+        uAspect: { value: typeof window !== 'undefined' ? window.innerWidth / Math.max(window.innerHeight, 1) : 1.778 },
       },
       depthWrite: false,
       depthTest: false,
@@ -507,6 +517,7 @@ function FlatMangaBackground({
       pointerRef.current.y,
       lerpAlpha
     );
+    wallMaterial.uniforms.uAspect.value = state.viewport.aspect;
   });
 
   return (
