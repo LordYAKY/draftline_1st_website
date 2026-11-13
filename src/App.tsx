@@ -288,7 +288,7 @@ function AppContent() {
           onOpenShowreel={() => setIsShowreelOpen(true)}
           onOpenSeries={(series) => setSelectedSeries(series)}
           onOpenContact={() => setIsContactOpen(true)}
-          onHoverSeries={(color) => setTintColor(color)}
+          onHoverSeries={() => {}}
         />
       </div>
 

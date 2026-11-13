@@ -261,15 +261,17 @@ function FlatMangaBackground({
   rimColor = '#E61E32',
 }: FlatMangaBackgroundProps) {
   const profile = useGpuProfile();
-  const { data } = useSiteData();
+  const { data, themeColors } = useSiteData();
   const { gl } = useThree();
+
+  const steadyWallTint = themeColors?.wallTint || '#8A0814';
 
   const meshRef = useRef<THREE.Mesh>(null);
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
   const pointerRef = useRef({ x: 0, y: 0 });
 
   // Pre-allocated scratch colors & vectors (zero per-frame GC allocations)
-  const scratchTint = useRef(new THREE.Color(tintColor || '#8A0814'));
+  const scratchTint = useRef(new THREE.Color(steadyWallTint));
   const scratchRim = useRef(new THREE.Color(rimColor || '#E61E32'));
 
   const PLANE_W = 120;
@@ -279,7 +281,7 @@ function FlatMangaBackground({
   const fovRad = THREE.MathUtils.degToRad(45);
   const visibleH = 2 * WALL_DIST * Math.tan(fovRad / 2);
   const referenceVisibleW = visibleH * 1.778;
-  const repeatX = PLANE_W / (referenceVisibleW / 1.32);
+  const repeatX = PLANE_W / (referenceVisibleW / 1.16);
   const repeatYRef = useRef<number>((PLANE_H / PLANE_W) * repeatX);
 
   useEffect(() => {
@@ -326,7 +328,7 @@ function FlatMangaBackground({
         uMap: { value: initialTexture },
         uRepeat: { value: new THREE.Vector2(repeatX, repeatYRef.current) },
         uOffset: { value: new THREE.Vector2(0, 0) },
-        uTintColor: { value: new THREE.Color(tintColor || '#8A0814') },
+        uTintColor: { value: new THREE.Color(steadyWallTint) },
         uRimColor: { value: new THREE.Color(rimColor || '#E61E32') },
         uPointer: { value: new THREE.Vector2(0, 0) },
         uAspect: { value: 1.778 },
@@ -500,8 +502,8 @@ function FlatMangaBackground({
     uOffset.x = (uOffset.x + dt * (0.016 + scrollBoost)) % 1.0;
     uOffset.y = (uOffset.y + dt * (0.011 + scrollBoost * 0.65) * (repeatYRef.current / repeatX)) % 1.0;
 
-    // Zero-GC color & pointer uniform interpolation
-    scratchTint.current.set(tintColor || '#8A0814');
+    // Zero-GC color & pointer uniform interpolation (steady crimson/obsidian wall theme permanently)
+    scratchTint.current.set(steadyWallTint);
     wallMaterial.uniforms.uTintColor.value.lerp(scratchTint.current, lerpAlpha);
 
     scratchRim.current.set(rimColor || '#E61E32');

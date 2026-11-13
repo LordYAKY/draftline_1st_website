@@ -258,7 +258,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
 
         <div className="relative z-40 max-w-xl pointer-events-none space-y-4 text-left w-fit pt-0 px-0 max-lg:pt-12">
           <div className="space-y-2 pointer-events-auto">
-            <h2 className="anime-title text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-white tracking-wide">
+            <h2 className="anime-title text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-white tracking-wide max-w-[8.5ch]">
               {data.bigScreenSection.headline}
             </h2>
             <div

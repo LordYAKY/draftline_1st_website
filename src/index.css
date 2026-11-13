@@ -416,14 +416,18 @@ html.lenis, html.lenis body {
 /* Sub-FHD Laptops (1024px to 1680px width, min-height 560px) - balanced proportional scale-down */
 @media (min-width: 1024px) and (max-width: 1680px) and (min-height: 560px) {
   .anime-title {
-    font-size: clamp(2.5rem, 4.5vw, 4.2rem) !important;
+    font-size: clamp(4.6rem, 6.0vw, 5.8rem) !important;
+    line-height: 0.92 !important;
+  }
+  #section-02 .anime-title {
+    max-width: 8.5ch !important;
   }
   .brush-text {
-    font-size: 1.35rem !important;
+    font-size: 1.75rem !important;
   }
   .section-desc,
   .editorial-desc {
-    font-size: 0.9rem !important;
+    font-size: 0.95rem !important;
   }
   .series-title {
     font-size: 2.75rem !important;
