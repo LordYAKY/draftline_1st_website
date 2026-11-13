@@ -144,7 +144,7 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = ({ isOpen, onClose })
         style={{
           boxShadow: `0 25px 90px rgba(0,0,0,0.95), 0 0 65px -16px ${accent}45`,
         }}
-        className="relative z-10 max-lg:w-[76vw] max-lg:max-w-[640px] max-lg:h-auto lg:w-full lg:max-w-4xl rounded-xl bg-[#08080c] border border-white/15 overflow-visible"
+        className="relative z-10 max-lg:w-[76vw] max-lg:max-w-[640px] max-lg:h-auto lg:w-full lg:max-w-4xl rounded-xl bg-transparent border border-white/15 overflow-visible"
       >
         <MemoCustomVideoPlayer
           youtubeUrl={data.navbar.showreelYoutubeUrl}

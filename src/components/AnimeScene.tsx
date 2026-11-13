@@ -295,8 +295,8 @@ function FlatMangaBackground({
     return () => window.removeEventListener('pointermove', onMove);
   }, [gl]);
 
-  const isLowEndLaptop = profile.isLowEndOrIntelHD && !profile.isMobile;
-  const S = isLowEndLaptop ? 1024 : 2048;
+  const isLowEnd = profile.isLowEndOrIntelHD;
+  const S = isLowEnd ? 1024 : 2048;
 
   // Initial Placeholder Texture (Frame 0: painted instantly so preloader never stalls)
   const initialTexture = useMemo(() => {
@@ -370,7 +370,7 @@ function FlatMangaBackground({
         ? CUSTOM_PANEL_URLS
         : getResolvedBackgroundPanels();
 
-    const gutter = isLowEndLaptop ? 10 : 18;
+    const gutter = isLowEnd ? 10 : 18;
     const scale = S / 2048;
 
     const loadImages = async () => {
@@ -434,7 +434,7 @@ function FlatMangaBackground({
       newTexture.generateMipmaps = true;
       newTexture.minFilter = THREE.LinearMipmapLinearFilter;
       newTexture.magFilter = THREE.LinearFilter;
-      newTexture.anisotropy = Math.min(profile.isMobile ? 4 : isLowEndLaptop ? 2 : 8, gl.capabilities.getMaxAnisotropy());
+      newTexture.anisotropy = Math.min(isLowEnd ? 2 : 8, gl.capabilities.getMaxAnisotropy());
       newTexture.needsUpdate = true;
 
       if (textureRef.current && textureRef.current !== initialTexture) {
@@ -462,7 +462,7 @@ function FlatMangaBackground({
     return () => {
       isCancelled = true;
     };
-  }, [gl, isLowEndLaptop, S, repeatX, sitePanels, wallMaterial, initialTexture, profile.isMobile]);
+  }, [gl, isLowEnd, S, repeatX, sitePanels, wallMaterial, initialTexture]);
 
   useEffect(() => {
     return () => {

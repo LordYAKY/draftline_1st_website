@@ -539,7 +539,7 @@ function SingleWheelSlot({
           tex.generateMipmaps = true;
           tex.minFilter = THREE.LinearMipmapLinearFilter;
           tex.magFilter = THREE.LinearFilter;
-          tex.anisotropy = Math.min(4, maxAnisotropy);
+          tex.anisotropy = Math.min(8, maxAnisotropy);
           tex.needsUpdate = true;
           GLOBAL_TEXTURE_CACHE.set(it.image, tex);
           pendingInitTexturesRef.current.add(tex);
@@ -681,7 +681,7 @@ function SingleWheelScene({
 
   const { gl } = useThree();
   const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
-  const segments = profile.isLowEndOrIntelHD || isMobile ? 12 : 20;
+  const segments = profile.isLowEndOrIntelHD ? 12 : 20;
 
   const wasTouchDraggedRef = useRef(false);
   const touchStartPosRef = useRef({ x: 0, y: 0 });
@@ -1202,7 +1202,7 @@ export const OrbitalWheelGallery: React.FC = () => {
           frameloop="always"
           camera={{ position: [0, 0, 5.8], fov: 42 }}
           gl={{
-            antialias: !profile.isLowEndOrIntelHD && !profile.isMobile,
+            antialias: !profile.isLowEndOrIntelHD,
             powerPreference: 'high-performance',
             stencil: false,
             alpha: true,

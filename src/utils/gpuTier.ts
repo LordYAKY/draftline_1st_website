@@ -28,14 +28,15 @@ export function detectHardwareProfile(): GpuQualityProfile {
     Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
   const isMobile = isMobileUA || (hasCoarsePointer && window.innerWidth < 1024);
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
 
   let isLowEndGPU = false;
   let rendererStr = '';
 
   try {
     const probeCanvas = document.createElement('canvas');
-    probeCanvas.width = 1;
-    probeCanvas.height = 1;
+    probeCanvas.width = 16;
+    probeCanvas.height = 16;
     const gl = (probeCanvas.getContext('webgl') ||
       probeCanvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
 
@@ -45,36 +46,43 @@ export function detectHardwareProfile(): GpuQualityProfile {
         ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || '')
         : String(gl.getParameter(gl.RENDERER) || '');
 
-      // Detect Intel HD/UHD/legacy Iris, software renderers, and older mobile GPUs
+      // Only drop if UNMASKED_RENDERER explicitly matches Intel HD/UHD, software emulators, or legacy Mali-T
       if (
-        /Intel.*(HD|UHD|Iris\(TM\) Plus|Iris\(TM\) Graphics|Graphics [456])|SwiftShader|Basic Render|llvmpipe|Mali-[TG][1-7]|Adreno \(TM\) [3456][0123]/i.test(
+        /Intel.*(HD|UHD|Graphics [456])|SwiftShader|Basic Render|llvmpipe|Mali-T/i.test(
           rendererStr
         )
       ) {
         isLowEndGPU = true;
+      } else {
+        // Instant micro WebGL clear & readPixels timing benchmark (< 12ms)
+        // Works even with ad-blockers and Brave Shields spoofing GPU info!
+        const tStart = performance.now();
+        gl.clearColor(0.1, 0.2, 0.3, 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        const pBuf = new Uint8Array(4);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pBuf);
+        const tElapsed = performance.now() - tStart;
+        if (tElapsed > 22) {
+          isLowEndGPU = true;
+        }
       }
 
-      // Immediately release the probe WebGL context so Safari's context budget stays free
+      // Immediately release probe WebGL context
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
   } catch {
     // Ignore WebGL probe errors in restricted environments
   }
 
-  // Catch low-RAM / low-core laptops & older iOS devices (where deviceMemory is undefined)
-  const ramGB = (navigator as any).deviceMemory;
-  const cpuCores = navigator.hardwareConcurrency || 8;
-  if ((typeof ramGB === 'number' && ramGB <= 4) || cpuCores <= 4) {
-    isLowEndGPU = true;
-  }
-
+  // Modern phones have window.devicePixelRatio >= 2 and powerful GPUs.
+  // Never force low DPR or jagged rendering on phones by default!
   if (isMobile) {
     return {
       isLowEndOrIntelHD: isLowEndGPU,
       isMobile: true,
-      canvasDpr: isLowEndGPU ? [0.7, 0.85] : [1, 1.2],
-      shaderScale: isLowEndGPU ? 0.42 : 0.62,
-      enablePostProcessing: false,
+      canvasDpr: isLowEndGPU ? [0.85, 1.0] : dpr >= 2 ? [1.5, 2.0] : [1.2, 1.5],
+      shaderScale: isLowEndGPU ? 0.5 : 1.0,
+      enablePostProcessing: true,
     };
   }
 
@@ -82,8 +90,8 @@ export function detectHardwareProfile(): GpuQualityProfile {
     return {
       isLowEndOrIntelHD: true,
       isMobile: false,
-      canvasDpr: [0.65, 0.8],
-      shaderScale: 0.4,
+      canvasDpr: [0.75, 1.0],
+      shaderScale: 0.5,
       enablePostProcessing: false,
     };
   }
@@ -92,7 +100,7 @@ export function detectHardwareProfile(): GpuQualityProfile {
   return {
     isLowEndOrIntelHD: false,
     isMobile: false,
-    canvasDpr: [1, 1.5],
+    canvasDpr: [1.0, Math.min(dpr, 2.0)],
     shaderScale: 1.0,
     enablePostProcessing: true,
   };
@@ -182,11 +190,11 @@ export function startLiveFpsMonitoring(): void {
 
     frameCount++;
 
-    if (frameCount >= 45) {
+    if (frameCount >= 60) {
       const elapsed = now - windowStartTime;
       const fps = (frameCount * 1000) / Math.max(elapsed, 1);
 
-      if (fps < 44) {
+      if (fps < 38) {
         consecutiveSlowWindows++;
         if (consecutiveSlowWindows >= 2) {
           console.warn(
@@ -195,8 +203,8 @@ export function startLiveFpsMonitoring(): void {
           currentProfile = {
             ...currentProfile,
             isLowEndOrIntelHD: true,
-            canvasDpr: [0.65, 0.8],
-            shaderScale: 0.4,
+            canvasDpr: [0.75, 1.0],
+            shaderScale: 0.5,
             enablePostProcessing: false,
           };
           notifyListeners();

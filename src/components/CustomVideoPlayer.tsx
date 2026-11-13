@@ -414,10 +414,10 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative w-full aspect-video bg-black rounded-xl overflow-visible select-none flex-shrink-0 group/player"
+      className="relative w-full aspect-video rounded-xl overflow-visible select-none flex-shrink-0 group/player"
     >
-      {/* 1. Video Render Area & Thumbnail (Smooth rounded-xl overflow-hidden) */}
-      <div className="absolute inset-0 overflow-hidden rounded-xl bg-black">
+      {/* 1. Inner 16:9 Video & Thumbnail Layer (Strictly 100% rounded-xl overflow-hidden) */}
+      <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black">
         {isYouTube ? (
           <div className="relative w-full h-full overflow-hidden bg-black">
             <div className="w-full h-[calc(100%+160px)] -mt-[80px] pointer-events-none">
@@ -482,31 +482,33 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
         />
       </div>
 
-      {/* 3. Floating Top Bar */}
-      <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between max-lg:p-2 lg:p-6 bg-gradient-to-b from-black/85 via-black/35 to-transparent pointer-events-none">
-        {topHeaderContent ? (
-          <div className="pointer-events-auto">{topHeaderContent}</div>
-        ) : (
-          <div />
-        )}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onClose();
-          }}
-          className="pointer-events-auto max-lg:w-5 max-lg:h-5 max-lg:top-2 max-lg:right-2 lg:w-9 lg:h-9 rounded-full bg-black/55 hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
-          title="Close"
-        >
-          <X className="max-lg:w-2.5 max-lg:h-2.5 lg:w-4 lg:h-4" />
-        </button>
-      </div>
+      {/* Sibling Overlay: Controls & Quality Menu (absolute inset-0 pointer-events-none with overflow-visible) */}
+      <div className="absolute inset-0 pointer-events-none overflow-visible z-30">
+        {/* 3. Floating Top Bar */}
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between max-lg:p-2 lg:p-6 bg-gradient-to-b from-black/85 via-black/35 to-transparent pointer-events-none rounded-t-xl">
+          {topHeaderContent ? (
+            <div className="pointer-events-auto">{topHeaderContent}</div>
+          ) : (
+            <div />
+          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+            className="pointer-events-auto max-lg:w-5 max-lg:h-5 max-lg:top-2 max-lg:right-2 lg:w-9 lg:h-9 rounded-full bg-black/55 hover:bg-[#E61E32] hover:scale-110 text-white flex items-center justify-center transition-all cursor-pointer shadow-lg"
+            title="Close"
+          >
+            <X className="max-lg:w-2.5 max-lg:h-2.5 lg:w-4 lg:h-4" />
+          </button>
+        </div>
 
-      {/* 4. Embedded Control Bar */}
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="video-player-bottom-bar absolute bottom-0 inset-x-0 z-30 max-lg:px-2.5 max-lg:py-1.5 max-lg:gap-2 lg:px-5 lg:py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex flex-col pointer-events-auto"
-      >
+        {/* 4. Embedded Control Bar */}
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="video-player-bottom-bar absolute bottom-0 inset-x-0 max-lg:px-2.5 max-lg:py-1.5 max-lg:gap-2 lg:px-5 lg:py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex flex-col pointer-events-auto rounded-b-xl overflow-visible"
+        >
         {/* Scrubber Progress Bar (Pointer-events only — eliminates double touch+pointer firing) */}
         <div
           ref={scrubTrackRef}
@@ -692,6 +694,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
         </div>
       </div>
     </div>
+  </div>
   );
 };
 
