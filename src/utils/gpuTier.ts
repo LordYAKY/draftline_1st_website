@@ -174,7 +174,10 @@ export function startLiveFpsMonitoring(): void {
     const isOccluded =
       document.hidden ||
       Boolean((window as any).__LANDSCAPE_GATE_ACTIVE) ||
-      Boolean((window as any).__SETUP_OPEN);
+      Boolean((window as any).__SETUP_OPEN) ||
+      Boolean((window as any).__MODAL_OPEN) ||
+      (typeof document !== 'undefined' &&
+        document.documentElement.classList.contains('modal-lock'));
 
     // Give a 4-second grace period after startup / preloader before live FPS checks begin
     if (!preloaderFinished || now < warmupUntilTime || isOccluded) {

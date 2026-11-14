@@ -18,6 +18,8 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen,
   const modalRef = useRef<HTMLDivElement>(null);
   const revealObjRef = useRef({ val: 0 });
   const isClosingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const { data, themeColors } = useSiteData();
   const accent = themeColors?.primaryAccent || '#E61E32';
@@ -47,10 +49,10 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen,
       onUpdate: () => setSharedBackdropReveal(revealObjRef.current.val),
       onComplete: () => {
         isClosingRef.current = false;
-        onClose();
+        onCloseRef.current();
       },
     });
-  }, [onClose]);
+  }, []);
 
   // Animate In: Background first, Cinema Window second
   useEffect(() => {

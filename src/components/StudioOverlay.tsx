@@ -126,8 +126,10 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
   const previewColumnRef = useRef<HTMLDivElement>(null);
   const rightListRef = useRef<HTMLDivElement>(null);
   const updatePreviewFollowRef = useRef<(() => void) | null>(null);
+  const currentOffsetRef = useRef<number>(0);
 
-  // Rock-solid scroll follower for Left Preview Window: clamped strictly above right list bottom & red ShaderDivider
+  // Rock-solid scroll follower for Left Preview Window:
+  // Strictly clamped below top navbar clearance and safely above red ShaderDivider
   useEffect(() => {
     let rafId = 0;
     const updatePreviewFollow = () => {
@@ -137,14 +139,38 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         const secRect = secEl.getBoundingClientRect();
         const listRect = rightListRef.current?.getBoundingClientRect();
         const colHeight = colEl.offsetHeight;
-        const topPad = window.innerWidth < 1024 ? 64 : 112; // Clearance below top navbar
-        // How far the section's top has scrolled past the navbar clearance:
-        const rawOffset = Math.max(0, topPad - secRect.top);
-        // Stop cleanly at the bottom of the series list (well above the red ShaderDivider!):
-        const listBottomRelative = listRect ? listRect.bottom - secRect.top : secRect.height - 90;
-        const maxTravel = Math.max(0, listBottomRelative - colHeight - 24);
-        const clampedOffset = Math.min(rawOffset, maxTravel);
-        colEl.style.transform = `translate3d(0, ${clampedOffset}px, 0)`;
+
+        // Adaptive top clearance below navbar across all screens
+        const topPad =
+          window.innerWidth < 1024
+            ? 64
+            : Math.min(104, Math.max(76, Math.round(window.innerHeight * 0.11)));
+
+        // Generous bottom margin above the red ShaderDivider
+        const bottomMargin = window.innerWidth < 1024 ? 56 : 84;
+
+        // Current offset applied to element
+        const currentY = currentOffsetRef.current || 0;
+        // Un-transformed natural viewport top of colEl
+        const colNaturalTop = colEl.getBoundingClientRect().top - currentY;
+
+        // Desired position in viewport: stick at topPad once scrolled past natural top
+        const targetViewportTop = Math.max(colNaturalTop, topPad);
+
+        // Effective bottom boundary (cannot exceed bottom of section minus margin, nor bottom of list + buffer)
+        const secBottomLimit = secRect.bottom - bottomMargin;
+        const listBottomLimit = listRect ? listRect.bottom + 24 : secBottomLimit;
+        const effectiveBottom = Math.min(secBottomLimit, listBottomLimit);
+
+        // Maximum allowed top in viewport so bottom never crosses divider or list
+        const maxViewportTop = effectiveBottom - colHeight;
+
+        // Clamp viewport top between natural top and bottom limit
+        const clampedViewportTop = Math.min(targetViewportTop, maxViewportTop);
+        const finalOffset = Math.max(0, clampedViewportTop - colNaturalTop);
+
+        currentOffsetRef.current = finalOffset;
+        colEl.style.transform = `translate3d(0, ${finalOffset}px, 0)`;
       }
       rafId = 0;
     };
@@ -153,12 +179,29 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
     const onScroll = () => {
       if (!rafId) rafId = requestAnimationFrame(updatePreviewFollow);
     };
+
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
+
+    // Listen to Lenis smooth scroll on laptops/desktops
+    const lenis = (window as any).__lenis;
+    lenis?.on?.('scroll', onScroll);
+
+    // Observe size changes of section, preview card, and list
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => onScroll());
+      if (section3ContainerRef.current) ro.observe(section3ContainerRef.current);
+      if (previewColumnRef.current) ro.observe(previewColumnRef.current);
+      if (rightListRef.current) ro.observe(rightListRef.current);
+    }
+
     updatePreviewFollow();
     return () => {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
+      lenis?.off?.('scroll', onScroll);
+      if (ro) ro.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
     };
   }, []);
@@ -370,7 +413,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       <section
         ref={section3ContainerRef}
         id="section-03"
-        className="relative min-h-screen my-0 pt-28 pb-36 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-visible"
+        className="relative min-h-screen my-0 pt-28 pb-40 flex flex-col justify-start px-[6vw] pointer-events-auto overflow-visible"
       >
         <div className="absolute inset-y-0 right-0 w-full md:w-4/5 lg:w-3/5 bg-gradient-to-l from-[#050508]/95 via-[#050508]/80 to-transparent pointer-events-none [mask-image:linear-gradient(to_bottom,transparent_0%,black_72px,black_calc(100%-72px),transparent_100%)]" />
 
@@ -379,7 +422,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
           {activeSeries && (
             <div
               ref={previewColumnRef}
-              className="streaming-preview-col flex flex-col max-lg:w-[32vw] max-lg:max-w-[260px] md:w-[38vw] md:max-w-[560px] min-[1920px]:w-[45vw] min-[1920px]:max-w-[760px] shrink-0 relative select-none z-20 will-change-transform"
+              className="streaming-preview-col self-start h-fit flex flex-col max-lg:w-[32vw] max-lg:max-w-[260px] md:w-[38vw] md:max-w-[560px] min-[1920px]:w-[45vw] min-[1920px]:max-w-[760px] shrink-0 relative select-none z-20 will-change-transform"
             >
               <div
                 onClick={() => onOpenSeries(activeSeries)}

@@ -49,6 +49,8 @@ export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
   const modalRef = useRef<HTMLDivElement>(null);
   const revealObjRef = useRef({ val: 0 });
   const isClosingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   // Graceful Animated Exit Choreography (Zero React re-renders during tween)
   const handleClose = useCallback(() => {
@@ -75,14 +77,15 @@ export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
       onUpdate: () => setSharedBackdropReveal(revealObjRef.current.val),
       onComplete: () => {
         isClosingRef.current = false;
-        onClose();
+        onCloseRef.current();
       },
     });
-  }, [onClose]);
+  }, []);
 
   // Graceful Animated Enter Choreography
+  const seriesId = series?.id;
   useEffect(() => {
-    if (!isOpen || !series) return;
+    if (!isOpen || !seriesId) return;
 
     isClosingRef.current = false;
     revealObjRef.current.val = 0;
@@ -123,7 +126,7 @@ export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
       gsap.killTweensOf(revealTarget);
       if (modalEl) gsap.killTweensOf(modalEl);
     };
-  }, [isOpen, series]);
+  }, [isOpen, seriesId]);
 
   // Escape key handler & unified scroll freeze (Lenis + iOS Safari modal-lock)
   useEffect(() => {

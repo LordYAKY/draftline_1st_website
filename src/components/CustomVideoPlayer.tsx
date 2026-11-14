@@ -423,6 +423,9 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
   return (
     <div
       ref={containerRef}
+      onClick={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
       className="relative w-full aspect-video rounded-xl overflow-visible select-none flex-shrink-0 group/player"
     >
       {/* 1. Inner 16:9 Video & Thumbnail Layer (Strictly 100% rounded-xl overflow-hidden) */}

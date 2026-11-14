@@ -44,6 +44,7 @@ export const SetupAdmin: React.FC = () => {
     closeSetup,
     updateData,
     saveToDisk,
+    resetToDefaults,
     hasUnsavedChanges,
   } = useSiteData();
 
@@ -225,6 +226,22 @@ export const SetupAdmin: React.FC = () => {
           >
             Background Panels
           </button>
+
+          <div className="mt-auto pt-4 border-t border-white/10 flex flex-col gap-2">
+            <button
+              onClick={() => {
+                if (window.confirm('Reset all website settings and copy back to defaults?')) {
+                  resetToDefaults();
+                }
+              }}
+              className="px-3 py-2 rounded bg-white/5 hover:bg-red-500/10 text-white/50 hover:text-red-400 border border-white/5 text-[11px] font-bold uppercase tracking-wider transition-colors"
+            >
+              Reset to Defaults
+            </button>
+            <p className="text-[10px] text-white/40 text-center leading-relaxed font-sans">
+              Edits preview live in your browser and write directly to disk when you click Save.
+            </p>
+          </div>
         </aside>
 
         {/* MAIN PANEL CONTENT */}
@@ -558,17 +575,12 @@ const TabColorsAndBrand: React.FC<{
       </div>
 
       {/* TOP NAVBAR COMMISSION BAR */}
-      <div className="border border-amber-500/35 bg-amber-500/[0.04] rounded-xl p-5 space-y-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-1">
-            <label className="text-xs font-bold uppercase tracking-wider text-white/90">
-              Top Navbar Commission / Concept Credit
-            </label>
-            <p className="text-[11px] text-amber-200/80 leading-relaxed font-sans">
-              Note for Website Owners: This displays the developer demo credit in your top navbar. Uncheck &apos;Enabled&apos; on the right and click Save Changes to remove it from your live website.
-            </p>
-          </div>
-          <label className="flex items-center gap-2 cursor-pointer text-xs text-white/70 flex-shrink-0 pt-0.5">
+      <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <label className="text-xs font-bold uppercase tracking-wider text-white/80">
+            Top Navbar Commission / Concept Credit
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer text-xs text-white/70">
             <span className="uppercase font-semibold">Enabled</span>
             <input
               type="checkbox"

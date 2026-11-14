@@ -1,7 +1,3 @@
-===================================================================
-WELCOME & THANK YOU FOR YOUR PURCHASE!
-===================================================================
-
 Thank you so much for grabbing this 3D website! Everything is set up
 so you can customize your colors, text, pictures, and videos visually
 on your computer without needing any coding knowledge.
@@ -42,7 +38,7 @@ web host:
    - Streaming Works: Edit your featured projects, upload preview images,
      and paste your YouTube trailer links.
    - Background Panels: Upload the artwork panels for the moving background
-     wall (15 to 35+ pictures is recommended so panels rarely repeat).
+     wall (25 to 35+ pictures is recommended so panels rarely repeat).
 
    * Shortcut for Adding Many Pictures at Once:
      You can also copy-paste compressed .jpg or .png images directly into
