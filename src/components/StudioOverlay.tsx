@@ -1,11 +1,15 @@
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import { Play } from 'lucide-react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SeriesDetail } from './SeriesModal';
 import { ShaderDivider } from './ShaderDivider';
 import { OrbitalWheelGallery } from './OrbitalWheelGallery';
 import { PreviewLinkShader } from './PreviewLinkShader';
 import { useSiteData } from '../context/SiteDataContext';
 import { useLockedScreenHeight } from '../utils/useLockedScreenHeight';
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface StudioOverlayProps {
   onOpenShowreel: () => void;
@@ -45,62 +49,41 @@ const SeriesTitleButton: React.FC<SeriesTitleButtonProps> = React.memo(({
       type="button"
       onMouseEnter={() => onHover(series)}
       onClick={() => onClick(series)}
-      className={`series-title-btn group relative w-fit bg-transparent border-0 p-0 m-0 overflow-visible text-left cursor-pointer select-none transition-transform duration-300 ease-out focus:outline-none will-change-transform opacity-100 ${isActive ? 'active' : ''}`}
+      className={`series-title-btn group relative w-fit bg-transparent border-0 p-0 m-0 overflow-visible text-left cursor-pointer select-none transition-transform duration-300 ease-out focus:outline-none ${isActive ? 'active' : ''}`}
       style={{
-        opacity: 1,
-        visibility: 'visible',
-        color: '#FFFFFF',
         transform: isActive ? 'translate3d(16px, 0, 0) skewX(-6deg)' : 'translate3d(0, 0, 0) skewX(0deg)',
       }}
     >
-      {/* Outer glow layer - only rendered when active */}
+      {/* Solid white base text — NEVER uses transparent or background-clip: text so it can NEVER vanish! */}
+      <span
+        className="relative font-shoulders text-[3.5vw] leading-[1.05] lg:text-6xl lg:leading-[1.0] font-extrabold tracking-wide uppercase inline-block select-none pr-8 py-1 text-white"
+        style={{
+          color: '#FFFFFF',
+          textShadow: isActive
+            ? `0 0 22px ${series.color}, 0 0 42px ${series.color}88`
+            : '0 2px 6px rgba(0, 0, 0, 0.9)',
+        }}
+      >
+        {series.title}
+      </span>
+
+      {/* Separate colored sheen overlay ONLY mounted while active */}
       {isActive && (
         <span
           aria-hidden="true"
-          className="font-shoulders text-[3.5vw] leading-[1.05] lg:text-6xl lg:leading-[1.0] font-extrabold tracking-wide uppercase inline-block pr-8 py-1 absolute inset-0 pointer-events-none transition-opacity duration-300"
+          className="font-shoulders text-[3.5vw] leading-[1.05] lg:text-6xl lg:leading-[1.0] font-extrabold tracking-wide uppercase inline-block pr-8 py-1 absolute inset-0 pointer-events-none select-none"
           style={{
-            color: 'transparent',
+            backgroundImage: `linear-gradient(110deg, #FFFFFF 0%, ${series.color} 35%, #FFFFFF 65%, ${series.color} 100%)`,
+            backgroundSize: '200% auto',
+            WebkitBackgroundClip: 'text',
+            backgroundClip: 'text',
             WebkitTextFillColor: 'transparent',
-            textShadow: `0 0 22px ${series.color}, 0 0 42px ${series.color}88`,
-            opacity: 1,
+            animation: 'anime-title-sheen 2.2s linear infinite',
           }}
         >
           {series.title}
         </span>
       )}
-
-      {/* Crisp foreground text + sheen */}
-      <span
-        className="relative font-shoulders text-[3.5vw] leading-[1.05] lg:text-6xl lg:leading-[1.0] font-extrabold tracking-wide uppercase inline-block transition-colors duration-300 select-none pr-8 py-1 text-white opacity-100"
-        style={
-          isActive
-            ? {
-                color: '#FFFFFF',
-                opacity: 1,
-                visibility: 'visible',
-                backgroundImage: `linear-gradient(110deg, #FFFFFF 0%, ${series.color} 35%, #FFFFFF 65%, ${series.color} 100%)`,
-                backgroundSize: '200% auto',
-                WebkitBackgroundClip: 'text',
-                backgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                textShadow: 'none',
-                animation: 'anime-title-sheen 2.2s linear infinite',
-              }
-            : {
-                color: '#FFFFFF',
-                opacity: 1,
-                visibility: 'visible',
-                WebkitTextFillColor: '#FFFFFF',
-                textShadow: '0 2px 6px rgba(0, 0, 0, 0.9)',
-                backgroundImage: 'none',
-                WebkitBackgroundClip: 'border-box',
-                backgroundClip: 'border-box',
-                animation: 'none',
-              }
-        }
-      >
-        {series.title}
-      </span>
     </button>
   );
 });
@@ -141,13 +124,22 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         const colHeight = colEl.offsetHeight;
 
         // Adaptive top clearance below navbar across all screens
+        // On laptops (height <= 850px), use 68px topPad and 48px bottomMargin for plenty of travel room
+        const isLaptop = window.innerHeight <= 850 && window.innerWidth >= 1024;
         const topPad =
           window.innerWidth < 1024
             ? 64
+            : isLaptop
+            ? 68
             : Math.min(104, Math.max(76, Math.round(window.innerHeight * 0.11)));
 
         // Generous bottom margin above the red ShaderDivider
-        const bottomMargin = window.innerWidth < 1024 ? 56 : 84;
+        const bottomMargin =
+          window.innerWidth < 1024
+            ? 56
+            : isLaptop
+            ? 48
+            : 84;
 
         // Current offset applied to element
         const currentY = currentOffsetRef.current || 0;
@@ -180,14 +172,47 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       if (!rafId) rafId = requestAnimationFrame(updatePreviewFollow);
     };
 
+    // 1. Window scroll & resize
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
 
-    // Listen to Lenis smooth scroll on laptops/desktops
-    const lenis = (window as any).__lenis;
-    lenis?.on?.('scroll', onScroll);
+    // 2. ScrollTrigger: App.tsx routes lenis.on('scroll', ScrollTrigger.update)
+    // Ensures every Lenis smooth-scroll frame on laptops/desktops updates preview travel
+    let st: ScrollTrigger | null = null;
+    if (section3ContainerRef.current) {
+      st = ScrollTrigger.create({
+        trigger: section3ContainerRef.current,
+        start: 'top bottom',
+        end: 'bottom top',
+        onUpdate: () => onScroll(),
+      });
+    }
 
-    // Observe size changes of section, preview card, and list
+    // 3. Resolve window.__lenis mount race condition: poll/attach as soon as App.tsx initializes Lenis
+    let lenisAttached = false;
+    let lenisTimer: ReturnType<typeof setInterval> | null = null;
+    const attachLenis = () => {
+      const lenis = (window as any).__lenis;
+      if (lenis && !lenisAttached) {
+        lenisAttached = true;
+        lenis.on('scroll', onScroll);
+        if (lenisTimer) {
+          clearInterval(lenisTimer);
+          lenisTimer = null;
+        }
+        return true;
+      }
+      return false;
+    };
+
+    if (!attachLenis()) {
+      lenisTimer = setInterval(attachLenis, 100);
+      setTimeout(() => {
+        if (lenisTimer) clearInterval(lenisTimer);
+      }, 4000);
+    }
+
+    // 4. Observe size changes of section, preview card, and list
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(() => onScroll());
@@ -200,7 +225,9 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
     return () => {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
-      lenis?.off?.('scroll', onScroll);
+      if (lenisTimer) clearInterval(lenisTimer);
+      (window as any).__lenis?.off?.('scroll', onScroll);
+      if (st) st.kill();
       if (ro) ro.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
     };

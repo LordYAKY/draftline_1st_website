@@ -531,6 +531,14 @@ html.lenis, html.lenis body {
   }
 }
 
+/* Sub-FHD / 1366x768 Laptops Preview Column Width for vertical travel headroom */
+@media (min-width: 1024px) and (max-width: 1680px) and (min-height: 560px) {
+  .streaming-preview-col {
+    width: 34vw !important;
+    max-width: 440px !important;
+  }
+}
+
 /* 1920px+ Monitor Preview Boost for Section 3 (Now Streaming) */
 @media (min-width: 1920px) {
   .streaming-preview-col {
