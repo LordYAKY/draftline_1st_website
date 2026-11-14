@@ -49,14 +49,15 @@ const SeriesTitleButton: React.FC<SeriesTitleButtonProps> = React.memo(({
       type="button"
       onMouseEnter={() => onHover(series)}
       onClick={() => onClick(series)}
-      className={`series-title-btn group relative w-fit bg-transparent border-0 p-0 m-0 overflow-visible text-left cursor-pointer select-none transition-transform duration-300 ease-out focus:outline-none ${isActive ? 'active' : ''}`}
-      style={{
-        transform: isActive ? 'translate3d(16px, 0, 0) skewX(-6deg)' : 'translate3d(0, 0, 0) skewX(0deg)',
-      }}
+      className={`series-title-btn group relative w-fit bg-transparent border-0 p-0 m-0 overflow-visible text-left cursor-pointer select-none focus:outline-none ${isActive ? 'active transition-transform duration-300 ease-out' : ''}`}
+      style={
+        isActive
+          ? { transform: 'translateX(16px) skewX(-6deg)' }
+          : undefined
+      }
     >
-      {/* Solid white base text — NEVER uses transparent or background-clip: text so it can NEVER vanish! */}
       <span
-        className="relative font-shoulders text-[3.5vw] leading-[1.05] lg:text-6xl lg:leading-[1.0] font-extrabold tracking-wide uppercase inline-block select-none pr-8 py-1 text-white"
+        className="relative block font-shoulders text-[3.5vw] leading-[1.05] lg:text-6xl lg:leading-[1.0] font-extrabold tracking-wide uppercase select-none pr-8 py-1 text-white"
         style={{
           color: '#FFFFFF',
           textShadow: isActive
@@ -66,12 +67,10 @@ const SeriesTitleButton: React.FC<SeriesTitleButtonProps> = React.memo(({
       >
         {series.title}
       </span>
-
-      {/* Separate colored sheen overlay ONLY mounted while active */}
       {isActive && (
         <span
           aria-hidden="true"
-          className="font-shoulders text-[3.5vw] leading-[1.05] lg:text-6xl lg:leading-[1.0] font-extrabold tracking-wide uppercase inline-block pr-8 py-1 absolute inset-0 pointer-events-none select-none"
+          className="font-shoulders text-[3.5vw] leading-[1.05] lg:text-6xl lg:leading-[1.0] font-extrabold tracking-wide uppercase block pr-8 py-1 absolute inset-0 pointer-events-none select-none"
           style={{
             backgroundImage: `linear-gradient(110deg, #FFFFFF 0%, ${series.color} 35%, #FFFFFF 65%, ${series.color} 100%)`,
             backgroundSize: '200% auto',
@@ -124,14 +123,14 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         const colHeight = colEl.offsetHeight;
 
         // Adaptive top clearance below navbar across all screens
-        // On laptops (height <= 850px), use 68px topPad and 48px bottomMargin for plenty of travel room
+        // On laptops (height <= 850px), use 88px topPad to ensure clearance below the 84px logo while keeping ample travel room
         const isLaptop = window.innerHeight <= 850 && window.innerWidth >= 1024;
         const topPad =
           window.innerWidth < 1024
             ? 64
             : isLaptop
-            ? 68
-            : Math.min(104, Math.max(76, Math.round(window.innerHeight * 0.11)));
+            ? 88
+            : Math.min(104, Math.max(88, Math.round(window.innerHeight * 0.11)));
 
         // Generous bottom margin above the red ShaderDivider
         const bottomMargin =
