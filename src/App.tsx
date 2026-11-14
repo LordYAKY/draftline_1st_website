@@ -244,8 +244,8 @@ function AppContent() {
           pointerEvents: isExploded ? 'auto' : 'none',
         }}
       >
-        {/* Top Navbar with Dark Black Gradient Backdrop & Blur */}
-        <header className="fixed top-0 left-0 right-0 z-50 backdrop-blur-md bg-gradient-to-b from-[#050508]/90 via-[#050508]/60 to-transparent border-none px-6 sm:px-10 py-4 sm:py-6 flex items-center justify-between pointer-events-auto select-none">
+        {/* Top Navbar with Dark Black Gradient Backdrop (Zero blur across all devices) */}
+        <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-[#050508]/90 via-[#050508]/50 to-transparent border-none px-6 sm:px-10 py-4 sm:py-6 flex items-center justify-between pointer-events-auto select-none">
           <div className="flex items-center gap-2 sm:gap-4 md:gap-6 flex-shrink-0 select-none">
             <a
               href="#section-01"

@@ -43,14 +43,19 @@ canvas {
   touch-action: pan-y !important;
 }
 
+/* Top Navbar: Zero blur across ALL devices (smooth dark gradient fade only) */
+header {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
 /* Eliminate expensive framebuffer readback & blur passes over WebGL during mobile scrolling */
 @media (max-width: 1023px) {
   .landscape-cinema-content,
   #section-01,
   #section-02,
   #section-03,
-  #section-04,
-  header {
+  #section-04 {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
