@@ -365,7 +365,7 @@ function FlatMangaBackground({
   // Load images and paint the Power-of-Two Bento Canvas Texture
   useEffect(() => {
     let isCancelled = false;
-    const panelUrls =
+    const rawUrls =
       Array.isArray(sitePanels) && sitePanels.length > 0
         ? sitePanels
         : typeof __PUBLIC_PANEL_IMAGES__ !== 'undefined' && __PUBLIC_PANEL_IMAGES__.length > 0
@@ -373,6 +373,15 @@ function FlatMangaBackground({
         : CUSTOM_PANEL_URLS.length > 0
         ? CUSTOM_PANEL_URLS
         : getResolvedBackgroundPanels();
+
+    // Enforce Strict Manga Wall Panels Cap: Min 6, Max 48
+    let panelUrls = rawUrls.slice(0, 48);
+    if (panelUrls.length < 6 && panelUrls.length > 0) {
+      const orig = [...panelUrls];
+      while (panelUrls.length < 6) {
+        panelUrls = [...panelUrls, ...orig].slice(0, 6);
+      }
+    }
 
     const gutter = 18;
     const scale = 1.0;

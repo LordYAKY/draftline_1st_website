@@ -800,15 +800,34 @@ function SingleWheelScene({
 
   useEffect(() => {
     wheelItems.forEach((item) => {
+      if (!item.image) return;
       const tex = GLOBAL_TEXTURE_CACHE.get(item.image);
       if (tex) {
         pendingInitTexturesRef.current.add(tex);
+      } else {
+        const loader = new THREE.TextureLoader();
+        loader.setCrossOrigin('anonymous');
+        loader.load(
+          item.image,
+          (loadedTex) => {
+            loadedTex.colorSpace = THREE.SRGBColorSpace;
+            loadedTex.generateMipmaps = true;
+            loadedTex.minFilter = THREE.LinearMipmapLinearFilter;
+            loadedTex.magFilter = THREE.LinearFilter;
+            loadedTex.anisotropy = maxAnisotropy;
+            loadedTex.needsUpdate = true;
+            GLOBAL_TEXTURE_CACHE.set(item.image, loadedTex);
+            pendingInitTexturesRef.current.add(loadedTex);
+          },
+          undefined,
+          (err) => console.warn('Failed to load wheel texture:', item.image, err)
+        );
       }
     });
     if (typeof window !== 'undefined') {
       (window as any).__WHEEL_READY = true;
     }
-  }, [wheelItems]);
+  }, [wheelItems, maxAnisotropy]);
 
   useEffect(() => {
     const dom = gl.domElement;
@@ -1140,19 +1159,43 @@ export const OrbitalWheelGallery: React.FC = () => {
   const siteWheelItems = data?.bigScreenSection?.wheelItems;
 
   const resolvedWheelItems: FloatingCardData[] = useMemo(() => {
+    let sourceList: Array<{ id?: string | number; title?: string; description?: string; image?: string; accentColor?: string }> = [];
+
     if (Array.isArray(siteWheelItems) && siteWheelItems.length > 0 && siteWheelItems.some((w) => Boolean(w && w.image))) {
-      return siteWheelItems.filter((item) => Boolean(item && item.image)).map((item, idx) => ({
-        id: typeof item.id === 'number' ? item.id : idx,
-        title: item.title || `Artwork #${idx + 1}`,
-        description: item.description || GROUNDED_WHEEL_DESCRIPTIONS[idx % GROUNDED_WHEEL_DESCRIPTIONS.length],
+      sourceList = siteWheelItems.filter((item) => Boolean(item && item.image));
+    } else if (WHEEL_ITEMS.length > 0) {
+      sourceList = WHEEL_ITEMS.map((item) => ({
+        id: item.id,
+        title: item.title,
+        description: item.description,
         image: item.image,
-        accent: item.accentColor || defaultWheelAccents[idx % defaultWheelAccents.length],
-        isBlank: false,
+        accentColor: item.accent,
       }));
+    } else {
+      sourceList = [
+        { id: 0, title: 'Artwork #1', description: '', image: '/wheel/1.png', accentColor: '#FF1E38' }
+      ];
     }
-    return WHEEL_ITEMS.length > 0 ? WHEEL_ITEMS : [
-      { id: 0, title: 'Artwork #1', description: '', image: '/wheel/1.png', accent: '#FF1E38', isBlank: false }
-    ];
+
+    // Strict Cap: Max 40
+    let clamped = sourceList.slice(0, 40);
+
+    // Strict Floor: Min 8 (pad with non-adjacent copies so 3D loop never breaks)
+    if (clamped.length < 8 && clamped.length > 0) {
+      const orig = [...clamped];
+      while (clamped.length < 8) {
+        clamped = [...clamped, ...orig].slice(0, 8);
+      }
+    }
+
+    return clamped.map((item, idx) => ({
+      id: typeof item.id === 'number' ? item.id : idx,
+      title: item.title || `Artwork #${idx + 1}`,
+      description: item.description || GROUNDED_WHEEL_DESCRIPTIONS[idx % GROUNDED_WHEEL_DESCRIPTIONS.length],
+      image: item.image || '/wheel/1.png',
+      accent: item.accentColor || defaultWheelAccents[idx % defaultWheelAccents.length],
+      isBlank: false,
+    }));
   }, [siteWheelItems]);
 
   const totalItems = Math.max(1, resolvedWheelItems.length);

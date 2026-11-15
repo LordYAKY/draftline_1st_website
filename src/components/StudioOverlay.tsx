@@ -49,7 +49,7 @@ const SeriesTitleButton: React.FC<SeriesTitleButtonProps> = React.memo(({
       type="button"
       onMouseEnter={() => onHover(series)}
       onClick={() => onClick(series)}
-      className={`series-title-btn group relative w-fit bg-transparent border-0 p-0 m-0 overflow-visible text-left cursor-pointer select-none focus:outline-none ${isActive ? 'active transition-transform duration-300 ease-out' : ''}`}
+      className={`series-title-btn group relative block w-fit max-w-full bg-transparent border-0 p-0 m-0 overflow-visible text-left cursor-pointer select-none focus:outline-none appearance-none ${isActive ? 'active transition-transform duration-300 ease-out' : ''}`}
       style={
         isActive
           ? { transform: 'translateX(16px) skewX(-6deg)' }
@@ -62,7 +62,7 @@ const SeriesTitleButton: React.FC<SeriesTitleButtonProps> = React.memo(({
           color: '#FFFFFF',
           textShadow: isActive
             ? `0 0 22px ${series.color}, 0 0 42px ${series.color}88`
-            : '0 2px 6px rgba(0, 0, 0, 0.9)',
+            : undefined,
         }}
       >
         {series.title}
@@ -135,10 +135,10 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         // Generous bottom margin above the red ShaderDivider
         const bottomMargin =
           window.innerWidth < 1024
-            ? 56
+            ? 72
             : isLaptop
-            ? 48
-            : 84;
+            ? 80
+            : 112;
 
         // Current offset applied to element
         const currentY = currentOffsetRef.current || 0;
@@ -148,9 +148,9 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         // Desired position in viewport: stick at topPad once scrolled past natural top
         const targetViewportTop = Math.max(colNaturalTop, topPad);
 
-        // Effective bottom boundary (cannot exceed bottom of section minus margin, nor bottom of list + buffer)
+        // Effective bottom boundary (cannot exceed bottom of section minus margin, nor bottom of list)
         const secBottomLimit = secRect.bottom - bottomMargin;
-        const listBottomLimit = listRect ? listRect.bottom + 24 : secBottomLimit;
+        const listBottomLimit = listRect ? listRect.bottom : secBottomLimit;
         const effectiveBottom = Math.min(secBottomLimit, listBottomLimit);
 
         // Maximum allowed top in viewport so bottom never crosses divider or list
@@ -439,7 +439,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       <section
         ref={section3ContainerRef}
         id="section-03"
-        className="relative min-h-screen my-0 pt-28 pb-40 flex flex-col justify-start px-[6vw] pointer-events-auto overflow-visible"
+        className="relative min-h-screen my-0 pt-28 pb-52 flex flex-col justify-start px-[6vw] pointer-events-auto overflow-visible"
       >
         <div className="absolute inset-y-0 right-0 w-full md:w-4/5 lg:w-3/5 bg-gradient-to-l from-[#050508]/95 via-[#050508]/80 to-transparent pointer-events-none [mask-image:linear-gradient(to_bottom,transparent_0%,black_72px,black_calc(100%-72px),transparent_100%)]" />
 
@@ -518,7 +518,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                       </>
                     )}
                   </div>
-                  <p className="preview-synopsis max-lg:hidden text-white/85 text-[10px] lg:text-sm min-[1920px]:text-base min-[1920px]:max-w-lg leading-relaxed font-outfit max-w-md">
+                  <p className="preview-synopsis max-lg:hidden text-white/85 text-[10px] lg:text-sm min-[1920px]:text-base min-[1920px]:max-w-lg leading-relaxed font-outfit max-w-md line-clamp-4 lg:line-clamp-5">
                     {activeSeries.synopsis}
                   </p>
                 </div>

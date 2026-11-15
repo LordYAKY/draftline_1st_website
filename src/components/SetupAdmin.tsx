@@ -44,7 +44,6 @@ export const SetupAdmin: React.FC = () => {
     closeSetup,
     updateData,
     saveToDisk,
-    resetToDefaults,
     hasUnsavedChanges,
   } = useSiteData();
 
@@ -227,17 +226,7 @@ export const SetupAdmin: React.FC = () => {
             Background Panels
           </button>
 
-          <div className="mt-auto pt-4 border-t border-white/10 flex flex-col gap-2">
-            <button
-              onClick={() => {
-                if (window.confirm('Reset all website settings and copy back to defaults?')) {
-                  resetToDefaults();
-                }
-              }}
-              className="px-3 py-2 rounded bg-white/5 hover:bg-red-500/10 text-white/50 hover:text-red-400 border border-white/5 text-[11px] font-bold uppercase tracking-wider transition-colors"
-            >
-              Reset to Defaults
-            </button>
+          <div className="mt-auto pt-4 border-t border-white/10">
             <p className="text-[10px] text-white/40 text-center leading-relaxed font-sans">
               Edits preview live in your browser and write directly to disk when you click Save.
             </p>
@@ -1163,6 +1152,7 @@ const TabWheelSlots: React.FC<{
   };
 
   const removeSlot = (idx: number) => {
+    if (wheelItems.length <= 8) return;
     const removedItem = wheelItems[idx];
     if (removedItem?.image) {
       evictTextureFromCache(removedItem.image);
@@ -1174,7 +1164,34 @@ const TabWheelSlots: React.FC<{
     }));
   };
 
+  const addSlotFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAddSlotWithUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || wheelItems.length >= 40) return;
+    const url = await uploadImageFile(file, 'wheel');
+    const nextIdx = wheelItems.length + 1;
+    const filename = file.name.split('.')[0] || `Artwork #${nextIdx}`;
+    const cleanTitle = decodeURIComponent(filename).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    const newItem: WheelItemConfig = {
+      id: `slot-${String(nextIdx).padStart(2, '0')}`,
+      title: cleanTitle || `Artwork #${nextIdx}`,
+      description: 'Keyframe visual development artwork for production pipeline.',
+      image: url,
+      accentColor: '#FF1E38',
+    };
+    updateData((prev) => ({
+      ...prev,
+      bigScreenSection: {
+        ...prev.bigScreenSection,
+        wheelItems: [...prev.bigScreenSection.wheelItems, newItem],
+      },
+    }));
+    if (e.target) e.target.value = '';
+  };
+
   const addSlot = () => {
+    if (wheelItems.length >= 40) return;
     const nextIdx = wheelItems.length + 1;
     const fallbackImg =
       availableWheelImages.length > 0
@@ -1198,30 +1215,50 @@ const TabWheelSlots: React.FC<{
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white">
             3D Wheel Pictures
           </h2>
           <p className="text-xs text-white/60 mt-1 font-sans">
-            Manage every image card on the Section 2 3D Orbit Wheel ({wheelItems.length} slots active).
+            Manage every image card on the Section 2 3D Orbit Wheel.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/10 text-white/80">
+            Showing {wheelItems.length} of 40 max pictures (Minimum 8 required)
+          </span>
           {availableWheelImages.length > 0 && (
             <button
               onClick={syncWithFolder}
-              className="px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-bold uppercase tracking-wider text-white transition-all"
+              disabled={wheelItems.length >= 40}
+              className="px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 disabled:opacity-30 text-xs font-bold uppercase tracking-wider text-white transition-all"
               title="Ensure all pictures from public/wheel/ are added"
             >
               Sync Folder ({availableWheelImages.length})
             </button>
           )}
+          <input
+            type="file"
+            accept="image/*"
+            ref={addSlotFileInputRef}
+            className="hidden"
+            onChange={handleAddSlotWithUpload}
+          />
+          <button
+            onClick={() => addSlotFileInputRef.current?.click()}
+            disabled={wheelItems.length >= 40}
+            className="px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 disabled:opacity-30 text-xs font-bold uppercase tracking-wider text-white transition-all shadow-md"
+            title="Upload a picture directly into a new slot"
+          >
+            Upload New Slot
+          </button>
           <button
             onClick={addSlot}
-            className="px-3.5 py-1.5 rounded bg-[#E61E32] hover:bg-[#ff2b41] text-xs font-bold uppercase tracking-wider text-white transition-all shadow-md"
+            disabled={wheelItems.length >= 40}
+            className="px-3.5 py-1.5 rounded bg-[#E61E32] hover:bg-[#ff2b41] disabled:opacity-30 disabled:hover:bg-[#E61E32] text-xs font-bold uppercase tracking-wider text-white transition-all shadow-md"
           >
-            + Add New Slot
+            {wheelItems.length >= 40 ? 'Max 40 Reached' : '+ Add Slot'}
           </button>
         </div>
       </div>
@@ -1337,8 +1374,9 @@ const WheelSlotCard: React.FC<{
             </button>
             <button
               onClick={onRemove}
-              className="px-2 py-0.5 rounded bg-red-500/10 hover:bg-red-500/20 text-xs font-bold text-red-400"
-              title="Remove slot"
+              disabled={total <= 8}
+              className="px-2 py-0.5 rounded bg-red-500/10 hover:bg-red-500/20 disabled:opacity-20 disabled:hover:bg-red-500/10 text-xs font-bold text-red-400 cursor-pointer disabled:cursor-not-allowed"
+              title={total <= 8 ? 'Minimum 8 pictures required' : 'Remove slot'}
             >
               ×
             </button>
@@ -1750,6 +1788,7 @@ const TabMangaPanels: React.FC<{
   };
 
   const removePanel = (idx: number) => {
+    if (panels.length <= 6) return;
     const removedUrl = panels[idx];
     if (removedUrl) evictTextureFromCache(removedUrl);
 
@@ -1762,30 +1801,35 @@ const TabMangaPanels: React.FC<{
 
   const handleUploadPanel = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || panels.length >= 48) return;
     const url = await uploadImageFile(file, 'panels');
     updateData((prev) => ({
       ...prev,
       backgroundWall: { panels: [...prev.backgroundWall.panels, url] },
     }));
+    if (e.target) e.target.value = '';
   };
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold font-['Big_Shoulders_Display'] uppercase tracking-wider text-white">
             Background Panels
           </h2>
           <p className="text-xs text-white/60 mt-1 font-sans">
-            Manage the interlocking comic panels projected onto the 3D background wall ({panels.length} panels active).
+            Manage the interlocking comic panels projected onto the 3D background wall.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/10 text-white/80">
+            Showing {panels.length} of 48 max panels (Minimum 6 required)
+          </span>
           {availablePanelImages.length > 0 && (
             <button
               onClick={syncWithFolder}
-              className="px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-bold uppercase tracking-wider text-white transition-all"
+              disabled={panels.length >= 48}
+              className="px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 disabled:opacity-30 text-xs font-bold uppercase tracking-wider text-white transition-all"
               title="Ensure all pictures from public/panels/ are added"
             >
               Sync Folder ({availablePanelImages.length})
@@ -1800,9 +1844,10 @@ const TabMangaPanels: React.FC<{
           />
           <button
             onClick={() => fileRef.current?.click()}
-            className="px-3.5 py-1.5 rounded bg-[#E61E32] hover:bg-[#ff2b41] text-xs font-bold uppercase tracking-wider text-white transition-all shadow-md"
+            disabled={panels.length >= 48}
+            className="px-3.5 py-1.5 rounded bg-[#E61E32] hover:bg-[#ff2b41] disabled:opacity-30 disabled:hover:bg-[#E61E32] text-xs font-bold uppercase tracking-wider text-white transition-all shadow-md"
           >
-            + Upload New Panel
+            {panels.length >= 48 ? 'Max 48 Reached' : '+ Upload New Panel'}
           </button>
         </div>
       </div>
@@ -1858,8 +1903,9 @@ const TabMangaPanels: React.FC<{
                 </div>
                 <button
                   onClick={() => removePanel(idx)}
-                  className="px-2 py-0.5 rounded bg-red-500/10 hover:bg-red-500/20 text-xs font-bold text-red-400"
-                  title="Remove Panel"
+                  disabled={panels.length <= 6}
+                  className="px-2 py-0.5 rounded bg-red-500/10 hover:bg-red-500/20 disabled:opacity-20 disabled:hover:bg-red-500/10 text-xs font-bold text-red-400 cursor-pointer disabled:cursor-not-allowed"
+                  title={panels.length <= 6 ? 'Minimum 6 panels required' : 'Remove Panel'}
                 >
                   ×
                 </button>

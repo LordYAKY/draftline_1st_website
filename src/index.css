@@ -292,6 +292,7 @@ html.lenis, html.lenis body {
     line-height: 1.05 !important;
     padding-top: 0.125rem !important;
     padding-bottom: 0.125rem !important;
+    white-space: nowrap !important;
   }
 
   #section-03 .series-list-container {
@@ -457,7 +458,7 @@ html.lenis, html.lenis body {
 
 .series-title-btn:not(.active) span:not([aria-hidden="true"]) {
   color: #FFFFFF !important;
-  -webkit-text-fill-color: #FFFFFF !important;
+  -webkit-text-fill-color: initial !important;
 }
 
 /* Phone Now Streaming Compact Preview (15% smaller) */
