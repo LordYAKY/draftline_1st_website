@@ -1,0 +1,120 @@
+Thank you so much for grabbing this 3D website! Everything is set up
+so you can customize your colors, text, pictures, and videos visually
+on your computer without needing any coding knowledge.
+
+Below is the simple step-by-step guide, in exact order, from editing
+your site on your PC to putting it live on your domain and updating
+it in the future.
+
+
+-------------------------------------------------------------------
+1. BEFORE YOU START (1-TIME CHECK ON A NEW PC)
+-------------------------------------------------------------------
+To run the Visual Setup tool on your computer, make sure you have
+Node.js installed (it is free and takes 1 minute):
+- Download and install the "LTS" version from: https://nodejs.org
+(Once installed on your PC, you never need to install it again).
+
+
+-------------------------------------------------------------------
+2. HOW TO EDIT YOUR SITE BEFORE LAUNCHING
+-------------------------------------------------------------------
+Do your main customization on your PC first before uploading to your
+web host:
+
+1. Open this website folder on your PC.
+2. Double-click:  OPEN-STUDIO-SETUP.bat
+   - Note: The very first time you open it on a new PC, wait about
+     a minute or less while it prepares the engine files automatically.
+   - Your browser will open straight to the Visual Setup screen!
+   - (Keep the small black command window open in the background while
+     you edit; you can close it when you are finished).
+
+3. Use the 5 tabs on the left to customize your site:
+   - Colors & Brand: Change your site colors, studio name, and tab title.
+   - Page Text: Edit the headlines and descriptions for each section.
+   - Wheel Pictures: Upload or remove pictures on the 3D rotating wheel,
+     and edit the title/note shown when a picture is clicked.
+   - Streaming Works: Edit your featured projects, upload preview images,
+     and paste your YouTube trailer links.
+   - Background Panels: Upload the artwork panels for the moving background
+     wall (25 to 35+ pictures is recommended so panels rarely repeat).
+
+   * Shortcut for Adding Many Pictures at Once:
+     You can also copy-paste compressed .jpg or .png images directly into
+     the 5 folders inside the "public" folder:
+     - public/panels/        (Moving background wall)
+     - public/wheel/         (Rotating 3D wheel)
+     - public/nowstreaming/  (Featured project previews)
+     - public/about/         (About Us popup banner)
+     - public/showreel/      (Showreel video thumbnail)
+
+4. Click the red "SAVE CHANGES" button in the top-right corner!
+   - You will see "Saved" appear at the top.
+   - Every time you click "SAVE CHANGES", the system automatically
+     updates both your working folder ("public") AND your finished
+     website folder ("dist") at the same time!
+   - Click "Back to Live Website" in the top-left corner to preview
+     your customized 3D website in your browser.
+
+
+-------------------------------------------------------------------
+3. HOW TO LAUNCH YOUR WEBSITE ON A WEB HOST (CUSTOM DOMAIN)
+-------------------------------------------------------------------
+Inside this project folder, you will see a folder named:  dist
+The "dist" folder contains your complete, finished HTML website.
+
+- FOR NORMAL WEB HOSTS (Hostinger, GoDaddy, Namecheap, Bluehost, cPanel):
+  1. Log into your web host and open the File Manager (public_html folder).
+  2. Open the "dist" folder on your PC and drag-and-drop everything
+     inside "dist" into your host's public_html folder.
+  3. Your 3D website is now live on your domain!
+
+- FOR FREE CLOUD HOSTING (Netlify or Vercel) - (Can be used for testing):
+  1. Go to https://app.netlify.com/drop (free account).
+  2. Drag and drop the "dist" folder onto the page.
+  3. Click "Domain Management" -> "Add Custom Domain" to link your .com!
+
+
+-------------------------------------------------------------------
+4. HOW TO UPDATE YOUR SITE AFTER IT IS ALREADY LIVE
+-------------------------------------------------------------------
+Once your website is already live on your domain, you DO NOT need to
+re-upload the entire website when you want to make changes later:
+
+1. Double-click OPEN-STUDIO-SETUP.bat on your PC, make your changes,
+   and click "SAVE CHANGES".
+2. Upload ONLY the changed files from your "dist" folder to your host:
+   - If you only changed text, colors, or YouTube links:
+     Upload ONLY the single file "dist/site-data.json" to your web host
+     (replacing the old site-data.json on your host).
+   - If you also added new pictures:
+     Upload "dist/site-data.json" AND upload the new picture files into
+     the matching folder (panels, wheel, nowstreaming, about, or showreel) on
+     your web host.
+
+Your live website will update immediately!
+
+
+-------------------------------------------------------------------
+5. HOW TO CONNECT YOUR EMAIL TO THE CONTACT FORM
+-------------------------------------------------------------------
+Your website includes a built-in contact form so visitors can send
+inquiries straight to your inbox:
+
+1. Double-click OPEN-STUDIO-SETUP.bat and click the "Page Text" tab.
+2. Scroll down to "Contact Section":
+   - In "Inbox Email Address", enter the email address where you want
+     to receive visitor messages (e.g. contact@yourstudio.com).
+   - (Optional: If you use Formspree or Web3Forms, you can enter your
+     custom endpoint URL or access key in the optional field instead).
+3. Click "SAVE CHANGES".
+4. After you launch your website live on your domain:
+   - Visit your live website and open the contact form.
+   - Send yourself one test message.
+   - Check your inbox: FormSubmit will send you a 1-time email with an
+     "Activate" button. Click that link once to verify your inbox!
+   - From then on, all visitor inquiries from your website will be
+     delivered directly to your inbox with full message details!
+
+===================================================================

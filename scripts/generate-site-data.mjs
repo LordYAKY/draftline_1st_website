@@ -219,6 +219,8 @@ const siteData = {
     description: 'Tell us what you are building and let us bring it to life.',
     modalTitle: 'LET’S BUILD TOGETHER',
     modalSubtitle: 'Tell us what you are building and let us bring it to life.',
+    recipientEmail: '',
+    customFormEndpoint: '',
     projectCategories: [
       'Original Anime Series',
       'Game Opening / Cinematic Trailer',

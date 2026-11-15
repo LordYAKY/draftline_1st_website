@@ -10,9 +10,9 @@ export const PageMiniScroller: React.FC = () => {
   const isDraggingRef = useRef(false);
   const rafIdRef = useRef<number | null>(null);
 
-  const THUMB_HEIGHT = 28; // h-7 is 28px
-  const RAIL_HEIGHT = 128; // h-32 is 128px
-  const MAX_TRAVEL = RAIL_HEIGHT - THUMB_HEIGHT; // 100px
+  const THUMB_HEIGHT = 28;
+  const RAIL_HEIGHT = 128;
+  const MAX_TRAVEL = RAIL_HEIGHT - THUMB_HEIGHT;
 
   const updateThumbPosition = useCallback(() => {
     if (!thumbRef.current) return;
@@ -26,7 +26,6 @@ export const PageMiniScroller: React.FC = () => {
     thumbRef.current.style.transform = `translate3d(0, ${travel}px, 0)`;
   }, [MAX_TRAVEL]);
 
-  // Handle click & drag navigation
   const scrollToPoint = useCallback(
     (clientY: number) => {
       const rail = railRef.current;
@@ -44,12 +43,10 @@ export const PageMiniScroller: React.FC = () => {
       );
       const targetScrollY = progress * maxScroll;
 
-      // Update thumb directly for instantaneous feedback
       if (thumbRef.current) {
         thumbRef.current.style.transform = `translate3d(0, ${clampedY}px, 0)`;
       }
 
-      // Scroll Lenis or native window
       const lenis = (window as any).__lenis;
       if (lenis && typeof lenis.scrollTo === 'function') {
         lenis.scrollTo(targetScrollY, { immediate: true });
@@ -60,7 +57,6 @@ export const PageMiniScroller: React.FC = () => {
     [MAX_TRAVEL]
   );
 
-  // Sync with scroll events & Lenis ticker
   useEffect(() => {
     const onScroll = () => {
       if (isDraggingRef.current) return;

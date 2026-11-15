@@ -21,7 +21,7 @@ export const RollingNavButton: React.FC<RollingNavButtonProps> = React.memo(({
     >
       {isBurning ? (
         <span className="relative z-10 inline-block py-0.5 whitespace-nowrap select-none">
-          {/* Separate Fire Glow Layer (prevents textShadow bleeding through transparent fill) */}
+
           <span
             aria-hidden="true"
             className="absolute inset-0 py-0.5 font-outfit font-black text-sm sm:text-base tracking-widest uppercase pointer-events-none"
@@ -34,7 +34,6 @@ export const RollingNavButton: React.FC<RollingNavButtonProps> = React.memo(({
             {label}
           </span>
 
-          {/* Crisp Flame Gradient Foreground */}
           <span
             className="relative block font-outfit font-black text-sm sm:text-base tracking-widest uppercase animate-fire-text"
             style={{
@@ -52,7 +51,7 @@ export const RollingNavButton: React.FC<RollingNavButtonProps> = React.memo(({
         </span>
       ) : (
         <span className="relative z-10 inline-block py-0.5 whitespace-nowrap select-none">
-          {/* Cached GPU Hover Halo keyed to accentColor (opacity-only transition) */}
+
           <span
             aria-hidden="true"
             className="absolute inset-0 py-0.5 font-outfit font-black text-sm sm:text-base tracking-widest uppercase pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-200"
@@ -64,7 +63,6 @@ export const RollingNavButton: React.FC<RollingNavButtonProps> = React.memo(({
             {label}
           </span>
 
-          {/* Crisp Stationary Label */}
           <span
             className="relative block font-outfit font-black text-sm sm:text-base tracking-widest uppercase text-white/90 group-hover:text-white transition-colors duration-200"
             style={{
@@ -76,7 +74,6 @@ export const RollingNavButton: React.FC<RollingNavButtonProps> = React.memo(({
         </span>
       )}
 
-      {/* Sleek Center-Outward Bottom Laser Line */}
       {isBurning ? (
         <span
           aria-hidden="true"

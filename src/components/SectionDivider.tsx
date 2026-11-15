@@ -25,14 +25,13 @@ export const SectionDivider: React.FC<SectionDividerProps> = ({
     const el = containerRef.current;
     if (!el) return;
 
-    // Scroll-driven burning fuse linked to user scroll position & velocity
     const st = ScrollTrigger.create({
       trigger: el,
       start: 'top 92%',
       end: 'top 18%',
       scrub: 0.4,
       onUpdate: (self) => {
-        const p = self.progress; // 0 to 1
+        const p = self.progress;
         const burnPercent = p * 100;
         headPosRef.current = isRTL ? 100 - burnPercent : burnPercent;
 
@@ -62,7 +61,6 @@ export const SectionDivider: React.FC<SectionDividerProps> = ({
     };
   }, [direction, isRTL]);
 
-  // Canvas Sparks emitted dynamically from the moving burning head
   useEffect(() => {
     const canvas = sparksCanvasRef.current;
     if (!canvas) return;
@@ -101,7 +99,6 @@ export const SectionDivider: React.FC<SectionDividerProps> = ({
       }
       ctx.clearRect(0, 0, width, height);
 
-      // Spawn burning embers directly from the current flame head position
       const headX = (headPosRef.current / 100) * width;
       if (Math.random() < 0.8) {
         sparks.push({
@@ -150,15 +147,14 @@ export const SectionDivider: React.FC<SectionDividerProps> = ({
       ref={containerRef}
       className="relative w-full h-8 flex items-center justify-center my-0 z-20 pointer-events-none select-none overflow-visible"
     >
-      {/* Canvas sparks floating upwards from the burning head */}
+
       <canvas
         ref={sparksCanvasRef}
         className="absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible"
       />
 
-      {/* Always Visible Base Seam (h-[3px] w-full bg-white/15) */}
       <div className="relative w-full h-[3px] bg-white/15 overflow-visible">
-        {/* Persistent Glowing Molten Ember Trail */}
+
         <div
           ref={moltenTrailRef}
           className={`absolute top-0 bottom-0 h-full ${
@@ -172,7 +168,6 @@ export const SectionDivider: React.FC<SectionDividerProps> = ({
           }}
         />
 
-        {/* White-Hot Burning Flare Head with Velocity Stretch */}
         <div
           ref={flareHeadRef}
           className="absolute top-1/2 w-28 h-[6px] bg-white blur-[1px] pointer-events-none transition-transform duration-75"

@@ -85,9 +85,6 @@ export const WHEEL_ITEMS: FloatingCardData[] = rawWheelImages.map((imgUrl, i) =>
 
 export const CARDS_DATA = WHEEL_ITEMS;
 
-// =============================================================================
-// 3D FILM-STRIP INERTIA BEND & CURSOR 3D SWELL VERTEX SHADER
-// =============================================================================
 const CARD_VERTEX_SHADER = `
   precision highp float;
   uniform highp float uTime;
@@ -102,19 +99,15 @@ const CARD_VERTEX_SHADER = `
     vUv = uv;
     vec3 pos = position;
 
-    // 1. Subtle 3D curved glass lens profile:
     float arch = sin(uv.x * 3.14159) * sin(uv.y * 3.14159) * 0.055;
 
-    // 2. 3D Film-Strip Inertia Curl when scrolling the wheel:
     float inertia = sin(uv.y * 3.14159) * (uv.x - 0.5) * uWheelVelocity * 1.8;
     float flutter = sin(uv.x * 5.0 + uTime * 6.0) * abs(uWheelVelocity) * 0.12;
 
-    // 3. Localized 3D Magnetic Bulge right under the mouse cursor (uMouseUv):
     float dist = distance(uv, uMouseUv);
     vCursorDist = dist;
     float cursorBulge = exp(-dist * dist * 10.0) * uHover * 0.11;
 
-    // 4. 3D Tilt toward cursor on hover:
     float tiltX = (uv.x - uMouseUv.x) * uHover * -0.06;
     float tiltY = (uv.y - uMouseUv.y) * uHover * -0.06;
 
@@ -126,9 +119,6 @@ const CARD_VERTEX_SHADER = `
   }
 `;
 
-// =============================================================================
-// LIQUID CURSOR RIPPLE, HOLOGRAPHIC FOIL GLINT & WINDOW PARALLAX FRAGMENT SHADER
-// =============================================================================
 const CARD_FRAGMENT_SHADER = `
   precision highp float;
   uniform sampler2D uTex;
@@ -153,11 +143,9 @@ const CARD_FRAGMENT_SHADER = `
       return;
     }
 
-    // 1. 3D Interior Window Parallax:
     vec2 parallaxOffset = (uMouseUv - 0.5) * uHover * 0.035;
     vec2 uv = (vUv - 0.5) * (1.0 - 0.06 * uHover) + 0.5 + parallaxOffset;
 
-    // 2. Interactive Liquid Ripple radiating from cursor position:
     vec2 toCursor = uv - uMouseUv;
     float d = length(toCursor);
     if (uHover > 0.005) {
@@ -165,7 +153,6 @@ const CARD_FRAGMENT_SHADER = `
       uv += normalize(toCursor + 0.0001) * ripple;
     }
 
-    // 3. Motion + Hover RGB Chromatic Dispersion & Back-Arc Depth-of-Field Softness:
     float chromaShift = (abs(uWheelVelocity) * 0.04 + uHover * 0.004 + (1.0 - uDepthNorm) * 0.003);
     float dofOffset = (1.0 - smoothstep(0.3, 0.85, uDepthNorm)) * 0.0045;
     float totalShift = chromaShift + dofOffset;
@@ -179,15 +166,12 @@ const CARD_FRAGMENT_SHADER = `
       col.b = texture2D(uTex, uv - vec2(chromaShift, dofOffset)).b;
     }
 
-    // 4. Holographic Specular Foil Sweep following the cursor:
     float sheenBand = smoothstep(0.28, 0.0, abs((vUv.x + vUv.y * 0.6) - (uMouseUv.x + uMouseUv.y * 0.6)));
     vec3 foilColor = mix(vec3(1.0, 0.9, 0.8), uAccentColor, 0.5);
     col += foilColor * sheenBand * uHover * 0.28;
 
-    // 5. Atmospheric depth tint for cards on the deep back arc:
     col = mix(vec3(0.08, 0.05, 0.06), col, smoothstep(0.0, 1.0, uDepthNorm * 0.8 + 0.2));
 
-    // 6. Crisp glowing edge frame that tracks the cursor proximity:
     vec2 edgeDist = min(vUv, 1.0 - vUv);
     float borderMask = smoothstep(0.022, 0.006, min(edgeDist.x, edgeDist.y * 0.6));
     float cursorEdgeGlow = exp(-d * 2.2) * uHover + 0.35;
@@ -197,12 +181,9 @@ const CARD_FRAGMENT_SHADER = `
   }
 `;
 
-// =============================================================================
-// MILKY WAY GALAXY VORTEX SHADER (3D Bumped-Out Core + Outward Scroll Wave)
-// =============================================================================
 const VORTEX_VERTEX_SHADER = `
   precision highp float;
-  attribute vec4 aParams; // [u, v, radialSeed, sizeSeed]
+  attribute vec4 aParams;
   uniform highp float uTime;
   uniform highp float uOrbSpin;
   uniform highp float uWaveSpread;
@@ -220,7 +201,6 @@ const VORTEX_VERTEX_SHADER = `
     float radialSeed = aParams.z;
     float sizeSeed = aParams.w;
 
-    // 1. 45% Inner Core + 55% Flat Spiral Disc:
     float isCoreWave = step(0.55, radialSeed);
     vIsCore = isCoreWave;
 
@@ -237,12 +217,10 @@ const VORTEX_VERTEX_SHADER = `
       effR = baseR;
     }
 
-    // 2. Pure unidirectional rotation:
     float armOffset = floor(sizeSeed * 2.0) * 3.14159;
     float spiralAngle = u * 6.28318 + armOffset - log(baseR + 0.08) * 2.2;
     float theta = spiralAngle + uOrbSpin * mix(1.15, 0.48, baseR);
 
-    // 3. Steady vertical profile:
     float coreBumpHeight = exp(-baseR * baseR * 12.0) * 0.32;
     float flatDiscHeight = 0.065 * (1.0 - effR * 0.4);
     float totalThickness = coreBumpHeight + flatDiscHeight;
@@ -250,11 +228,9 @@ const VORTEX_VERTEX_SHADER = `
     float verticalDist = (v - 0.5) * 2.0;
     float discY = verticalDist * abs(verticalDist) * totalThickness;
 
-    // 4. Spread across inner wheel oval:
     float discX = sin(theta) * effR * 1.76;
     float discZ = cos(theta) * effR * 1.44;
 
-    // 5. Tilt along the wheel's exact 0.3805 rad inclination:
     float inc = 0.3805;
     vec3 pos;
     pos.x = discX;
@@ -364,7 +340,7 @@ function InkEmberVortex({
       uAlphaMultiplier: { value: profile.isLowEndOrIntelHD ? 1.35 : 1.0 },
       uPixelRatio: { value: typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1 },
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
     []
   );
 
@@ -442,7 +418,6 @@ function InkEmberVortex({
   );
 }
 
-// 3D Card Slot with Subdivided Plane
 function SingleWheelSlot({
   slotIdx,
   visibleSlots,
@@ -508,7 +483,7 @@ function SingleWheelSlot({
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     cardMeshesRef.current[slotIdx] = hitProxyRef.current;
@@ -633,7 +608,6 @@ function SingleWheelSlot({
   );
 }
 
-// 3D Scene containing the Dynamic Wheel Loop
 function SingleWheelScene({
   hoveredCardIndexRef,
   isLightboxOpen,
@@ -683,7 +657,6 @@ function SingleWheelScene({
   const wasTouchDraggedRef = useRef(false);
   const touchStartPosRef = useRef({ x: 0, y: 0 });
 
-  // Laptop Trackpad & Mouse Click-and-Drag support
   const wasPointerDraggedRef = useRef(false);
   const isPointerDownRef = useRef(false);
   const pointerStartPosRef = useRef({ x: 0, y: 0 });
@@ -737,7 +710,6 @@ function SingleWheelScene({
     };
   }, [gl, isLightboxOpen]);
 
-  // Click-and-Drag horizontally on the 3D Wheel for Laptop Trackpads & Desktops
   useEffect(() => {
     const dom = gl.domElement;
 
@@ -893,16 +865,16 @@ function SingleWheelScene({
 
   useEffect(() => {
     const handleWindowWheel = (e: WheelEvent) => {
-      // 1. Strictly check that Section 2 is visible AND cursor is physically touching one of the cards!
+
       if (!isSection2VisibleRef.current || hoveredCardIndexRef.current === null || isLightboxOpen) {
-        // 2. DO NOT call e.preventDefault() or e.stopPropagation() — let the browser & Lenis scroll past Section 2 100% freely!
+
         return;
       }
 
       hasMouseMovedRef.current = true;
       e.preventDefault();
       e.stopPropagation();
-      // Support both vertical wheel and laptop trackpad 2-finger horizontal swipe
+
       const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       const clamped = THREE.MathUtils.clamp(delta, -35, 35);
       targetScrollOffset.current += clamped * 0.0025;
@@ -917,7 +889,6 @@ function SingleWheelScene({
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.033);
 
-    // Progressive 1-texture-per-frame GPU upload
     if (pendingInitTexturesRef.current.size > 0) {
       const nextTex = pendingInitTexturesRef.current.values().next().value;
       if (nextTex) {
@@ -1023,9 +994,6 @@ function SingleWheelScene({
   );
 }
 
-// -----------------------------------------------------------------------------
-// FULL-BLEED 3D-TILTING SHOWCASE CARD
-// -----------------------------------------------------------------------------
 function WheelImageLightbox({
   card,
   onClose,
@@ -1174,10 +1142,8 @@ export const OrbitalWheelGallery: React.FC = () => {
       ];
     }
 
-    // Strict Cap: Max 40
     let clamped = sourceList.slice(0, 40);
 
-    // Strict Floor: Min 8 (pad with non-adjacent copies so 3D loop never breaks)
     if (clamped.length < 8 && clamped.length > 0) {
       const orig = [...clamped];
       while (clamped.length < 8) {

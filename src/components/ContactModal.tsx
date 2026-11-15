@@ -41,15 +41,15 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<{ email?: string; message?: string }>({});
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // Keep selected projectType valid if options update in SetupAdmin
   useEffect(() => {
     if (!projectOptions.includes(projectType)) {
       setProjectType(projectOptions[0]);
     }
   }, [projectOptions, projectType]);
 
-  // Click outside listener for custom dropdown
   useEffect(() => {
     if (!isDropdownOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
@@ -61,7 +61,6 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isDropdownOpen]);
 
-  // Graceful Animated Exit Choreography (Zero React re-renders during tween)
   const handleClose = useCallback(() => {
     if (isClosingRef.current) return;
     isClosingRef.current = true;
@@ -91,7 +90,6 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
     });
   }, [onClose]);
 
-  // Graceful Animated Enter Choreography + Form Reset
   useEffect(() => {
     if (!isOpen) return;
 
@@ -100,6 +98,8 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
     setSharedBackdropReveal(0);
     setIsDropdownOpen(false);
     setSubmitted(false);
+    setIsSubmitting(false);
+    setSubmitError(null);
     setProjectType(projectOptions[0]);
     setEmail('');
     setMessage('');
@@ -126,10 +126,9 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
       gsap.killTweensOf(revealTarget);
       if (modalEl) gsap.killTweensOf(modalEl);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [isOpen]);
 
-  // Escape key handler & unified scroll freeze (Lenis + iOS Safari modal-lock)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -182,10 +181,85 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
-    setSubmitted(true);
+    if (!validate() || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    const customEndpoint = data.contactSection?.customFormEndpoint?.trim();
+    const recipientEmail = data.contactSection?.recipientEmail?.trim();
+    const studioName = data.brand?.studioName || 'Draftline Studio';
+
+    try {
+      if (customEndpoint) {
+        let endpoint = customEndpoint;
+        let bodyPayload: Record<string, any> = {
+          projectType,
+          email,
+          message,
+          _subject: `New Project Inquiry — ${studioName}`,
+        };
+        if (!endpoint.startsWith('http://') && !endpoint.startsWith('https://')) {
+          endpoint = 'https://api.web3forms.com/submit';
+          bodyPayload.access_key = customEndpoint;
+        }
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify(bodyPayload),
+        });
+        if (!res.ok) throw new Error('Endpoint submission failed');
+        setSubmitted(true);
+      } else if (recipientEmail) {
+        const res = await fetch(
+          `https://formsubmit.co/ajax/${encodeURIComponent(recipientEmail)}`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({
+              projectType,
+              email,
+              message,
+              _subject: `New Project Inquiry — ${studioName}`,
+              _template: 'table',
+              _captcha: 'false',
+            }),
+          }
+        );
+        if (!res.ok) throw new Error('FormSubmit failed');
+        setSubmitted(true);
+      } else {
+        const mailtoUrl = `mailto:${encodeURIComponent('contact@draftlinestudio.com')}?subject=${encodeURIComponent(
+          `New Project Inquiry: ${projectType} — ${studioName}`
+        )}&body=${encodeURIComponent(
+          `Project Type: ${projectType}\nEmail: ${email}\n\nMessage:\n${message}`
+        )}`;
+        window.location.href = mailtoUrl;
+        setSubmitted(true);
+      }
+    } catch (err) {
+      if (recipientEmail) {
+        const mailtoUrl = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(
+          `New Project Inquiry: ${projectType} — ${studioName}`
+        )}&body=${encodeURIComponent(
+          `Project Type: ${projectType}\nEmail: ${email}\n\nMessage:\n${message}`
+        )}`;
+        window.location.href = mailtoUrl;
+        setSubmitted(true);
+      } else {
+        setSubmitError('Could not send message right now. Please try again.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (!isOpen) return null;
@@ -199,17 +273,16 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
       }}
       className="fixed inset-0 z-[300] flex items-center justify-center p-4 sm:p-6 select-none"
     >
-      {/* Live Volumetric WebGL Corona & Swirling FBM Smoke Aura Backdrop */}
+
       <PopupWebGLBackdrop accentColor={secondaryAccent} reveal={0} onClose={handleClose} />
 
-      {/* Smoked Obsidian-Amber Glass Modal (Blur disabled on mobile for locked 60 FPS) */}
       <div
         ref={modalRef}
         data-lenis-prevent="true"
         onClick={(e) => e.stopPropagation()}
         className="relative z-10 contact-modal-container max-lg:w-[86vw] max-lg:max-w-[720px] max-lg:max-h-[84dvh] max-lg:p-4 w-[94vw] lg:max-w-xl max-h-[86vh] overflow-y-auto overscroll-contain rounded-2xl p-6 sm:p-7 md:p-8 bg-gradient-to-b from-[#18120c]/[0.95] via-[#0c0a0e]/[0.96] to-[#130d09]/[0.97] lg:from-[#1a130b]/85 lg:via-[#0c0a0e]/90 lg:to-[#140d08]/94 lg:backdrop-blur-md border border-amber-400/20 shadow-[0_25px_90px_rgba(0,0,0,0.88),0_0_70px_-10px_rgba(245,158,11,0.22),inset_0_1px_24px_rgba(255,190,90,0.08)] select-none will-change-transform scrollbar-thin scrollbar-thumb-white/20"
       >
-        {/* On Phone Horizontal (max-lg): Dedicated top header row so X button never overlaps the message box */}
+
         <div className="flex lg:hidden justify-end w-full mb-1 flex-shrink-0">
           <button
             type="button"
@@ -221,7 +294,6 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
           </button>
         </div>
 
-        {/* Floating Close Button for Desktop ONLY */}
         <button
           type="button"
           onClick={handleClose}
@@ -240,17 +312,8 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
               MESSAGE SENT!
             </h3>
             <p className="font-outfit text-sm sm:text-base text-white/80 max-w-md mx-auto leading-relaxed">
-              Thank you for reaching out. We will review your project and get back to you within 24 hours.
+              Thank you for reaching out. We will reply as soon as possible.
             </p>
-            <div className="pt-4">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="px-7 py-3 bg-white/10 hover:bg-white text-white hover:text-black font-cabinet font-bold text-xs uppercase tracking-widest transition-colors cursor-pointer rounded-full"
-              >
-                Return to Studio
-              </button>
-            </div>
           </div>
         ) : (
           <form
@@ -258,7 +321,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
             onSubmit={handleSubmit}
             className="max-lg:grid max-lg:grid-cols-12 max-lg:gap-4 max-lg:items-stretch lg:space-y-3.5 xl:space-y-4"
           >
-            {/* Left Column on Phone / Top Section on Desktop */}
+
             <div className="max-lg:col-span-5 flex flex-col justify-between max-lg:space-y-2 lg:space-y-3 xl:space-y-4">
               <div className="space-y-0.5 lg:space-y-1 lg:pr-8">
                 <div
@@ -275,7 +338,6 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                 </p>
               </div>
 
-              {/* Custom Rounded Dropdown Component */}
               <div ref={dropdownRef} className="space-y-1 text-left relative z-30">
                 <label className="block text-[10px] lg:text-xs font-cabinet font-semibold uppercase tracking-wider text-white/70">
                   Project Type
@@ -325,7 +387,6 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                 )}
               </div>
 
-              {/* Your Email */}
               <div className="space-y-1 text-left">
                 <label className="block text-[10px] lg:text-xs font-cabinet font-semibold uppercase tracking-wider text-white/70">
                   Your Email
@@ -352,7 +413,6 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
               </div>
             </div>
 
-            {/* Right Column on Phone / Bottom Section on Desktop */}
             <div className="max-lg:col-span-7 flex flex-col justify-between max-lg:space-y-2 lg:space-y-3 xl:space-y-4 pt-0 lg:pt-1">
               <div className="space-y-1 text-left flex-1 flex flex-col">
                 <label className="block text-[10px] lg:text-xs font-cabinet font-semibold uppercase tracking-wider text-white/70">
@@ -384,12 +444,20 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
                 )}
               </div>
 
-              <div className="pt-1">
+              <div className="pt-1 space-y-2">
+                {submitError && (
+                  <p className="text-[#E61E32] text-xs font-sans tracking-wide text-center">
+                    {submitError}
+                  </p>
+                )}
                 <button
                   type="submit"
-                  className="w-full py-2.5 lg:py-3 xl:py-3.5 bg-gradient-to-r from-[#E61E32] via-[#FF6B00] to-amber-500 hover:brightness-110 text-white font-cabinet font-bold text-xs uppercase tracking-widest rounded-xl shadow-[0_0_25px_rgba(230,30,50,0.45)] transition-all cursor-pointer"
+                  disabled={isSubmitting}
+                  className={`w-full py-2.5 lg:py-3 xl:py-3.5 bg-gradient-to-r from-[#E61E32] via-[#FF6B00] to-amber-500 hover:brightness-110 text-white font-cabinet font-bold text-xs uppercase tracking-widest rounded-xl shadow-[0_0_25px_rgba(230,30,50,0.45)] transition-all cursor-pointer ${
+                    isSubmitting ? 'opacity-70 cursor-not-allowed' : ''
+                  }`}
                 >
-                  SEND MESSAGE
+                  {isSubmitting ? 'SENDING...' : 'SEND MESSAGE'}
                 </button>
               </div>
             </div>

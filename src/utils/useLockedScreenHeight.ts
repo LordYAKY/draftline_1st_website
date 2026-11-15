@@ -14,7 +14,7 @@ export function useLockedScreenHeight(): number {
     const updateHeight = () => {
       const newWidth = window.innerWidth;
       const isTouch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
-      // On mobile / touch devices, ignore vertical height changes caused by mobile browser address bar
+
       if (isTouch && Math.abs(newWidth - lastWidthRef.current) < 20) {
         return;
       }

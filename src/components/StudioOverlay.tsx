@@ -23,14 +23,10 @@ export interface ExtendedSeriesDetail extends SeriesDetail {
   partnerOrCredit?: string;
 }
 
-// Memoized WebGL children so series hover state in StudioOverlay never triggers reconciliation
 const MemoShaderDivider = React.memo(ShaderDivider);
 const MemoOrbitalWheelGallery = React.memo(OrbitalWheelGallery);
 const MemoPreviewLinkShader = React.memo(PreviewLinkShader);
 
-// ---------------------------------------------------------------------------
-// Series Title Button: Compositor-Only Glow + Sheen (Zero Per-Frame Filter Repaint)
-// ---------------------------------------------------------------------------
 interface SeriesTitleButtonProps {
   series: ExtendedSeriesDetail;
   isActive: boolean;
@@ -110,8 +106,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
   const updatePreviewFollowRef = useRef<(() => void) | null>(null);
   const currentOffsetRef = useRef<number>(0);
 
-  // Rock-solid scroll follower for Left Preview Window:
-  // Strictly clamped below top navbar clearance and safely above red ShaderDivider
   useEffect(() => {
     let rafId = 0;
     const updatePreviewFollow = () => {
@@ -122,8 +116,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         const listRect = rightListRef.current?.getBoundingClientRect();
         const colHeight = colEl.offsetHeight;
 
-        // Adaptive top clearance below navbar across all screens
-        // On laptops (height <= 850px), use 88px topPad to ensure clearance below the 84px logo while keeping ample travel room
         const isLaptop = window.innerHeight <= 850 && window.innerWidth >= 1024;
         const topPad =
           window.innerWidth < 1024
@@ -132,7 +124,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
             ? 88
             : Math.min(104, Math.max(88, Math.round(window.innerHeight * 0.11)));
 
-        // Generous bottom margin above the red ShaderDivider
         const bottomMargin =
           window.innerWidth < 1024
             ? 72
@@ -140,23 +131,18 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
             ? 80
             : 112;
 
-        // Current offset applied to element
         const currentY = currentOffsetRef.current || 0;
-        // Un-transformed natural viewport top of colEl
+
         const colNaturalTop = colEl.getBoundingClientRect().top - currentY;
 
-        // Desired position in viewport: stick at topPad once scrolled past natural top
         const targetViewportTop = Math.max(colNaturalTop, topPad);
 
-        // Effective bottom boundary (cannot exceed bottom of section minus margin, nor bottom of list)
         const secBottomLimit = secRect.bottom - bottomMargin;
         const listBottomLimit = listRect ? listRect.bottom : secBottomLimit;
         const effectiveBottom = Math.min(secBottomLimit, listBottomLimit);
 
-        // Maximum allowed top in viewport so bottom never crosses divider or list
         const maxViewportTop = effectiveBottom - colHeight;
 
-        // Clamp viewport top between natural top and bottom limit
         const clampedViewportTop = Math.min(targetViewportTop, maxViewportTop);
         const finalOffset = Math.max(0, clampedViewportTop - colNaturalTop);
 
@@ -171,12 +157,9 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       if (!rafId) rafId = requestAnimationFrame(updatePreviewFollow);
     };
 
-    // 1. Window scroll & resize
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
 
-    // 2. ScrollTrigger: App.tsx routes lenis.on('scroll', ScrollTrigger.update)
-    // Ensures every Lenis smooth-scroll frame on laptops/desktops updates preview travel
     let st: ScrollTrigger | null = null;
     if (section3ContainerRef.current) {
       st = ScrollTrigger.create({
@@ -187,7 +170,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       });
     }
 
-    // 3. Resolve window.__lenis mount race condition: poll/attach as soon as App.tsx initializes Lenis
     let lenisAttached = false;
     let lenisTimer: ReturnType<typeof setInterval> | null = null;
     const attachLenis = () => {
@@ -211,7 +193,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
       }, 4000);
     }
 
-    // 4. Observe size changes of section, preview card, and list
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(() => onScroll());
@@ -259,7 +240,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
     return seriesList.find((s) => s.id === hoveredSeriesId) || seriesList[0];
   }, [seriesList, hoveredSeriesId]);
 
-  // Update preview travel whenever activeSeries changes (since 2-line vs 4-line descriptions change colHeight)
   useEffect(() => {
     updatePreviewFollowRef.current?.();
   }, [activeSeries]);
@@ -330,7 +310,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
   );
 
   const handleListMouseLeave = useCallback(() => {
-    // If on a touch/mobile device, do NOT schedule mouse leave fade-out behind the modal
+
     if (typeof window !== 'undefined') {
       const isTouch =
         window.matchMedia('(hover: none), (pointer: coarse)').matches ||
@@ -360,7 +340,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         }
       `}</style>
 
-      {/* Continuous Full-Page Dark Atmospheric Backdrop (Locked height prevents address-bar jump) */}
       <div
         className="pointer-events-none bg-gradient-to-b from-[#050508]/30 via-[#050508]/15 to-[#050508]/40 will-change-transform"
         style={{
@@ -376,9 +355,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         }}
       />
 
-      {/* ========================================================================= */}
-      {/* SECTION 1: HERO -> Dead-Center Framing (Watch Showreel Modal)             */}
-      {/* ========================================================================= */}
       <section
         id="section-01"
         className="relative min-h-screen my-0 pt-24 pb-14 flex flex-col items-center justify-center px-[6vw] py-14 pointer-events-auto"
@@ -405,7 +381,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         </div>
       </section>
 
-      {/* Section Divider 1 */}
       <MemoShaderDivider
         accentColor={dividerColor}
         direction="ltr"
@@ -413,9 +388,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         nextSectionId="section-02"
       />
 
-      {/* ========================================================================= */}
-      {/* SECTION 2: PRODUCTION ARCHIVE -> 3D Single Continuous Wheel Loop           */}
-      {/* ========================================================================= */}
       <section
         id="section-02"
         className="bg-transparent relative z-20 min-h-screen w-full my-0 py-24 flex flex-col justify-center px-[6vw] pointer-events-auto overflow-visible"
@@ -448,7 +420,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         </div>
       </section>
 
-      {/* Section Divider 2 */}
       <MemoShaderDivider
         accentColor={dividerColor}
         direction="rtl"
@@ -456,9 +427,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         nextSectionId="section-03"
       />
 
-      {/* ========================================================================= */}
-      {/* SECTION 3: LATEST WORLDS -> 2-Layer Crossfade Preview + Now Streaming      */}
-      {/* ========================================================================= */}
       <section
         ref={section3ContainerRef}
         id="section-03"
@@ -467,7 +435,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         <div className="absolute inset-y-0 right-0 w-full md:w-4/5 lg:w-3/5 bg-gradient-to-l from-[#050508]/95 via-[#050508]/80 to-transparent pointer-events-none [mask-image:linear-gradient(to_bottom,transparent_0%,black_72px,black_calc(100%-72px),transparent_100%)]" />
 
         <div className="relative z-10 w-full flex flex-col md:flex-row items-start justify-between gap-8 md:gap-[5vw] overflow-visible">
-          {/* LEFT SIDE: 2-Layer GPU Preview Showcase Card (Ref translate3d follow on ALL devices & enlarged on 1920px+) */}
+
           {activeSeries && (
             <div
               ref={previewColumnRef}
@@ -477,7 +445,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                 onClick={() => handleOpenSeriesSafe(activeSeries)}
                 className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#07070D] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.95)] cursor-pointer select-none group"
               >
-                {/* Outgoing previous image (fades out) */}
+
                 {prevSeries && prevSeries.id !== activeSeries.id && (
                   <img
                     key={`prev-${prevSeries.id}`}
@@ -488,7 +456,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                   />
                 )}
 
-                {/* Active foreground image */}
                 <img
                   key={`active-${activeSeries.id}`}
                   src={activeSeries.previewImage || ''}
@@ -512,7 +479,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
                 </div>
               </div>
 
-              {/* WebGL Shader Link Bridge & Dark Smoked-Glass Gradient Well */}
               <div className="relative w-full -mt-2 min-h-[85px] lg:min-h-[105px] flex flex-col justify-start overflow-visible">
                 <MemoPreviewLinkShader
                   color={activeSeries.color}
@@ -549,7 +515,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
             </div>
           )}
 
-          {/* RIGHT SIDE: Now Streaming Titles */}
           <div className="relative w-full md:w-[44vw] max-w-[600px] shrink-0 pointer-events-auto space-y-4 text-left">
             <div className="space-y-1">
               <h2 className="anime-title text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-white">
@@ -587,7 +552,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         </div>
       </section>
 
-      {/* Section Divider 3 */}
       <MemoShaderDivider
         accentColor={dividerColor}
         direction="ltr"
@@ -595,9 +559,6 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
         nextSectionId="section-04"
       />
 
-      {/* ========================================================================= */}
-      {/* SECTION 4: CALL TO ACTION                                                 */}
-      {/* ========================================================================= */}
       <section
         id="section-04"
         className="relative min-h-screen my-0 pt-28 pb-20 flex flex-col items-center justify-center px-[6vw] py-14 pointer-events-auto"

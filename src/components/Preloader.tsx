@@ -73,7 +73,6 @@ const FRAGMENT_SHADER = `
     return f;
   }
 
-  // Interleaved gradient noise to prevent 8-bit OLED banding
   float ditherNoise(vec2 fragCoord) {
     return fract(52.9829189 * fract(dot(fragCoord, vec2(0.06711056, 0.00583715)))) - 0.5;
   }
@@ -89,7 +88,6 @@ const FRAGMENT_SHADER = `
     vec3 crimson = vec3(0.85, 0.1, 0.18);
     vec3 preloaderBgColor = mix(obsidian, crimson, clamp(coreGlow, 0.0, 1.0));
 
-    // Fast path during loading (zero FBM evaluations while assets download)
     if (uBurn <= 0.001) {
       vec2 texUv = vec2(uv.x, 1.0 - uv.y);
       vec4 content = texture2D(uContentTex, texUv);
@@ -106,12 +104,10 @@ const FRAGMENT_SHADER = `
     float burnEdgeRadius = mix(1.48, -0.15, uBurn);
     float remainingMask = smoothstep(burnEdgeRadius + 0.015, burnEdgeRadius - 0.025, dist);
 
-    // Scorched carbon band just inside the flame front + molten plasma rim + outer tongues
     float scorchBand = smoothstep(burnEdgeRadius - 0.26, burnEdgeRadius - 0.05, dist) * remainingMask;
     float charRim = smoothstep(burnEdgeRadius - 0.14, burnEdgeRadius - 0.008, dist) * remainingMask;
     float flameTongues = smoothstep(burnEdgeRadius + 0.13, burnEdgeRadius - 0.015, dist) * (1.0 - remainingMask);
 
-    // Subtle rising ember sparks inside the burn zone
     vec2 emberGrid = fract(uv * 28.0 + vec2(n * 2.5, -uTime * 1.8)) - 0.5;
     float emberSpark = smoothstep(0.16, 0.02, length(emberGrid)) * step(0.62, n) * (flameTongues + charRim * 0.5);
 
@@ -120,7 +116,6 @@ const FRAGMENT_SHADER = `
     vec4 content = texture2D(uContentTex, sampleUv);
     vec3 baseCol = mix(preloaderBgColor, content.rgb, content.a);
 
-    // Darken paper into charred carbon right before ignition
     baseCol *= mix(1.0, 0.22, scorchBand);
 
     vec3 fireCol = mix(vec3(0.95, 0.12, 0.18), vec3(1.0, 0.55, 0.05), charRim);
@@ -129,7 +124,6 @@ const FRAGMENT_SHADER = `
     vec3 litSurface = mix(baseCol, fireCol, clamp(charRim * 1.35, 0.0, 1.0));
     vec3 additiveFlame = fireCol * (flameTongues * 1.55 + emberSpark * 1.8);
 
-    // Premultiplied alpha output: solid interior + pure additive flame glow over the 3D scene
     vec3 premultRgb = litSurface * remainingMask + additiveFlame;
     float finalAlpha = clamp(remainingMask + flameTongues * 0.65 + emberSpark * 0.4, 0.0, 1.0);
 
@@ -266,7 +260,6 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-    // Dirty-tracking flags so we only upload textCanvas when progress actually changes
     let needsTexRealloc = true;
     let lastUploadedProgress = -1;
     let lastUploadedFontState = false;
@@ -332,12 +325,10 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
       const totalTextW = wDraft + wStudio;
       const startX = -totalTextW * 0.5;
 
-      // 1. Ghost Background Layer
       ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
       ctx.fillText(draftText, startX, 0);
       ctx.fillText(studioText, startX + wDraft, 0);
 
-      // 2. Crisp Filled Foreground Text Clipped by Progress
       const normProg = Math.min(Math.max(prog / 100, 0), 1);
       const clipWidth = totalTextW * normProg;
       if (clipWidth > 0) {
@@ -352,7 +343,6 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
         ctx.fillStyle = '#E61E32';
         ctx.fillText(studioText, startX + wDraft, 0);
 
-        // Subtle metallic specular glint following the fill edge
         const glintX = startX + clipWidth;
         const sheen = ctx.createLinearGradient(glintX - 48, 0, glintX + 8, 0);
         sheen.addColorStop(0, 'rgba(255,255,255,0)');
@@ -367,7 +357,6 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
 
       ctx.restore();
 
-      // 3. Laser Progress Bar
       const barW = Math.min(width * 0.75, 440);
       const barH = 3.5;
       const barX = centerX - barW * 0.5;
@@ -403,7 +392,6 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
         ctx.restore();
       }
 
-      // 4. Subtitle Text
       ctx.save();
       ctx.font = '500 14px "Outfit", sans-serif';
       ctx.textAlign = 'center';
@@ -501,7 +489,6 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
         fbxDone || (typeof window !== 'undefined' && (window as any).__FBX_READY) ? 5 : 0;
       const realTotalPercent = texturePercent + fontPercent + fbxPercent;
 
-      // Frame-rate independent pacing (~48%/sec up to 90% cap)
       simulatedPacing = Math.min(simulatedPacing + dt * 48.0, 90);
 
       const wallPainted = typeof window !== 'undefined' && Boolean((window as any).__WALL_PAINTED);
@@ -524,7 +511,6 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
         ? Math.min(Math.max(realTotalPercent, simulatedPacing), 90)
         : 100;
 
-      // Frame-rate independent exponential smoothing
       const dampLambda = allAssetsReady ? 16.0 : 5.0;
       const lerpAlpha = 1.0 - Math.exp(-dampLambda * dt);
       displayedProgress += (targetProgress - displayedProgress) * lerpAlpha;
@@ -543,7 +529,6 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, contentTex);
 
-      // Only redraw & upload texture when progress or font state visibly changes
       const fontNowReady = fontReadyRef.current;
       const progressDelta = Math.abs(currentProgress - lastUploadedProgress);
       if (
@@ -601,7 +586,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete, onBurnStart })
       if (vertShader) gl.deleteShader(vertShader);
       if (fragShader) gl.deleteShader(fragShader);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
   return (

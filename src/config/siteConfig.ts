@@ -1,8 +1,4 @@
-// ============================================================================
-// DRAFTLINE STUDIO — MASTER CONFIGURATION FILE
-// ============================================================================
-// 100% of the website dynamically reads from this file.
-// ============================================================================
+
 
 declare const __PUBLIC_PANEL_IMAGES__: string[];
 declare const __PUBLIC_WHEEL_IMAGES__: string[];
@@ -22,16 +18,16 @@ export interface WheelItemConfig {
 export interface SeriesConfig {
   id: string;
   title: string;
-  category: string; // e.g. 'TV Series' | 'Feature Film' | 'Animated Special'
-  episodesOrLength: string; // e.g. '24 Episodes' | '118 Min'
+  category: string;
+  episodesOrLength: string;
   director: string;
   synopsis: string;
   tags: string[];
-  color: string; // Hex color for button glow, preview glow, & 3D scene mood shift
-  previewImage: string; // Image shown in the Left Hover Preview Window
-  trailerYoutubeUrl?: string; // Optional YouTube URL for the clicked Series Popup
-  trailerFallbackVideoUrl: string; // Direct MP4 video fallback
-  partnerOrCredit?: string; // Co-producer / collaboration credit projection
+  color: string;
+  previewImage: string;
+  trailerYoutubeUrl?: string;
+  trailerFallbackVideoUrl: string;
+  partnerOrCredit?: string;
 }
 
 export interface SiteConfig {
@@ -81,6 +77,8 @@ export interface SiteConfig {
     modalTitle: string;
     modalSubtitle: string;
     projectCategories: string[];
+    recipientEmail?: string;
+    customFormEndpoint?: string;
   };
   aboutStudio: {
     bannerImage: string;
@@ -101,9 +99,6 @@ export interface SiteConfig {
   };
 }
 
-// ----------------------------------------------------------------------------
-// SCANNED PUBLIC MEDIA ASSETS (Injected at build time by vite.config.ts)
-// ----------------------------------------------------------------------------
 export const CUSTOM_WHEEL_URLS: string[] =
   typeof __PUBLIC_WHEEL_IMAGES__ !== 'undefined' ? __PUBLIC_WHEEL_IMAGES__ : [];
 
@@ -122,9 +117,6 @@ export const CUSTOM_ABOUT_IMAGES: string[] =
 export const CUSTOM_SHOWREEL_IMAGES: string[] =
   typeof __PUBLIC_SHOWREEL_IMAGES__ !== 'undefined' ? __PUBLIC_SHOWREEL_IMAGES__ : [];
 
-// ----------------------------------------------------------------------------
-// GROUNDED PRODUCTION NOTES (Simple, Realistic Studio Copy)
-// ----------------------------------------------------------------------------
 export const GROUNDED_WHEEL_DESCRIPTIONS = [
   'Early pencil layout for the opening action scene.',
   'Lighting and color test for the night street background.',
@@ -152,9 +144,6 @@ export const GROUNDED_WHEEL_DESCRIPTIONS = [
   'Detailed close-up model sheet for hero gear and accessories.',
 ];
 
-// ----------------------------------------------------------------------------
-// YOUTUBE EMBED HELPER
-// ----------------------------------------------------------------------------
 export function getYoutubeEmbedUrl(url: string | undefined | null): string | null {
   if (!url || typeof url !== 'string') return null;
   const trimmed = url.trim();
@@ -181,7 +170,6 @@ const defaultWheelAccents = [
   '#38BDF8',
 ];
 
-// Build wheel items strictly from __PUBLIC_WHEEL_IMAGES__ with zero adjacent duplicates
 export const INITIAL_WHEEL_ITEMS: WheelItemConfig[] = (() => {
   const wheelUrls =
     typeof __PUBLIC_WHEEL_IMAGES__ !== 'undefined' && __PUBLIC_WHEEL_IMAGES__.length > 0
@@ -211,7 +199,6 @@ export const INITIAL_WHEEL_ITEMS: WheelItemConfig[] = (() => {
   });
 })();
 
-// Helper to safely assign streaming preview images from public/nowstreaming
 function getStreamingImage(index: number, fallbackName: string): string {
   const images = typeof __PUBLIC_STREAMING_IMAGES__ !== 'undefined' ? __PUBLIC_STREAMING_IMAGES__ : [];
   if (images.length > 0) {
@@ -220,7 +207,6 @@ function getStreamingImage(index: number, fallbackName: string): string {
   return `/nowstreaming/${fallbackName}`;
 }
 
-// Helper to safely get the about banner image from public/about
 function getAboutImage(): string {
   const images = typeof __PUBLIC_ABOUT_IMAGES__ !== 'undefined' ? __PUBLIC_ABOUT_IMAGES__ : [];
   if (images.length > 0) {
@@ -229,11 +215,8 @@ function getAboutImage(): string {
   return '/about/1.jpg';
 }
 
-// ----------------------------------------------------------------------------
-// MASTER SITE CONFIGURATION
-// ----------------------------------------------------------------------------
 export const siteConfig: SiteConfig = {
-  // 0. CREATOR & COMMISSION PROMO (Top Navbar)
+
   promoBanner: {
     enabled: true,
     creatorText: 'by Yaki Fuyumi',
@@ -241,7 +224,6 @@ export const siteConfig: SiteConfig = {
     url: 'https://contra.com',
   },
 
-  // 1. BRAND & PRELOADER
   brand: {
     browserTabTitle: 'Draftline Studio',
     studioName: 'DRAFTLINE',
@@ -251,7 +233,6 @@ export const siteConfig: SiteConfig = {
     characterScale: 3.8,
   },
 
-  // 2. NAVBAR & SHOWREEL POPUP
   navbar: {
     showreelTitle: 'DRAFTLINE STUDIO SHOWREEL',
     showreelYoutubeUrl: '',
@@ -259,7 +240,6 @@ export const siteConfig: SiteConfig = {
       'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
   },
 
-  // 3. HERO SECTION (Section 1)
   heroSection: {
     headline: 'STORIES THAT HIT DIFFERENT',
     brushSubtitle: 'Unforgettable',
@@ -269,7 +249,6 @@ export const siteConfig: SiteConfig = {
     showreelThumbnail: '',
   },
 
-  // 4. BIG SCREEN SECTION (Section 2 & 3D Wheel Gallery)
   bigScreenSection: {
     headline: 'BUILT FOR THE BIG SCREEN',
     brushSubtitle: 'Pure Energy',
@@ -278,7 +257,6 @@ export const siteConfig: SiteConfig = {
     wheelItems: INITIAL_WHEEL_ITEMS,
   },
 
-  // 5. STREAMING SECTION (Section 3 — Grounded 1-Sentence Summaries)
   streamingSection: {
     headline: 'OUR LATEST WORLDS',
     brushSubtitle: 'Now Streaming',
@@ -378,13 +356,14 @@ export const siteConfig: SiteConfig = {
     ],
   },
 
-  // 6. CONTACT SECTION (Section 4 & Contact Modal)
   contactSection: {
     headline: 'GOT A WORLD IN YOUR HEAD?',
     brushSubtitle: 'Let Us Make It Real',
     description: 'Tell us what you are building and let us bring it to life.',
     modalTitle: 'LET’S BUILD TOGETHER',
     modalSubtitle: 'Tell us what you are building and let us bring it to life.',
+    recipientEmail: '',
+    customFormEndpoint: '',
     projectCategories: [
       'Original Anime Series',
       'Game Opening / Cinematic Trailer',
@@ -397,7 +376,6 @@ export const siteConfig: SiteConfig = {
     ],
   },
 
-  // 7. ABOUT DRAFTLINE STUDIO POPUP (Clean Editorial Layout, Grounded Studio English)
   aboutStudio: {
     bannerImage: getAboutImage(),
     title: 'ABOUT DRAFTLINE',
@@ -408,7 +386,6 @@ export const siteConfig: SiteConfig = {
     ctaButtonText: 'Start a Project',
   },
 
-  // 8. BACKGROUND WALL (Endless Scrolling Manga Wall strictly from __PUBLIC_PANEL_IMAGES__)
   backgroundWall: {
     fallbackPanels:
       typeof __PUBLIC_PANEL_IMAGES__ !== 'undefined' && __PUBLIC_PANEL_IMAGES__.length > 0
@@ -417,9 +394,6 @@ export const siteConfig: SiteConfig = {
   },
 };
 
-// ----------------------------------------------------------------------------
-// WHEEL ITEMS RESOLVER (Strictly from __PUBLIC_WHEEL_IMAGES__)
-// ----------------------------------------------------------------------------
 export function getResolvedWheelItems(): WheelItemConfig[] {
   const wheelUrls =
     typeof __PUBLIC_WHEEL_IMAGES__ !== 'undefined' && __PUBLIC_WHEEL_IMAGES__.length > 0
@@ -449,9 +423,6 @@ export function getResolvedWheelItems(): WheelItemConfig[] {
   });
 }
 
-// ----------------------------------------------------------------------------
-// BACKGROUND WALL RESOLVER (Strictly from __PUBLIC_PANEL_IMAGES__)
-// ----------------------------------------------------------------------------
 export function getResolvedBackgroundPanels(): string[] {
   if (typeof __PUBLIC_PANEL_IMAGES__ !== 'undefined' && __PUBLIC_PANEL_IMAGES__.length > 0) {
     return __PUBLIC_PANEL_IMAGES__;

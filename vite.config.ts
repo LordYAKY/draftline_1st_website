@@ -18,9 +18,6 @@ function scanPublicMediaFolder(folderName: string): string[] {
     .map((file) => `/${folderName}/${encodeURIComponent(file)}`);
 }
 
-// -----------------------------------------------------------------------------
-// 1. Schema Guard: Validate & Sanitize Site Data
-// -----------------------------------------------------------------------------
 function validateAndSanitizeSiteData(data: any): any {
   if (!data || typeof data !== 'object') {
     throw new Error('Invalid site data structure: root must be an object');
@@ -31,7 +28,6 @@ function validateAndSanitizeSiteData(data: any): any {
 
   const sanitized = { ...data };
 
-  // Guarantee theme colors
   sanitized.themeColors = {
     primaryAccent: safeHex(data.themeColors?.primaryAccent, '#E61E32'),
     secondaryAccent: safeHex(data.themeColors?.secondaryAccent, '#FFB800'),
@@ -40,7 +36,6 @@ function validateAndSanitizeSiteData(data: any): any {
     dividerColor: safeHex(data.themeColors?.dividerColor, '#E61E32'),
   };
 
-  // Guarantee arrays
   if (!Array.isArray(sanitized.bigScreenSection?.wheelItems)) {
     sanitized.bigScreenSection = { ...(sanitized.bigScreenSection || {}), wheelItems: [] };
   }
@@ -69,23 +64,16 @@ function validateAndSanitizeSiteData(data: any): any {
   return sanitized;
 }
 
-// -----------------------------------------------------------------------------
-// 2. Atomic Safe-Write (tmp file -> json parse verify -> rename)
-// -----------------------------------------------------------------------------
 function atomicWriteJson(targetPath: string, data: any): void {
   const tmpPath = `${targetPath}.tmp`;
   const formatted = JSON.stringify(data, null, 2);
 
-  // Validate parse integrity before disk write
   JSON.parse(formatted);
 
   fs.writeFileSync(tmpPath, formatted, 'utf8');
   fs.renameSync(tmpPath, targetPath);
 }
 
-// -----------------------------------------------------------------------------
-// 4. Automatic Trash Image Flushing (Orphan File Garbage Collector)
-// -----------------------------------------------------------------------------
 function flushOrphanImages(
   publicDir: string,
   activeImageUrls: string[]
@@ -121,7 +109,6 @@ function flushOrphanImages(
   return { deletedCount: deletedFiles.length, deletedFiles };
 }
 
-// Helper to extract all active image references from SiteData
 function extractActiveImageUrls(siteData: any): string[] {
   const urls: string[] = [];
   if (siteData.brand?.faviconUrl) {
@@ -190,7 +177,6 @@ export default defineConfig(() => {
         configureServer(server) {
           const publicDir = path.resolve(__dirname, 'public');
 
-          // Watch public media folders
           server.watcher.add([
             path.resolve(publicDir, 'panels'),
             path.resolve(publicDir, 'wheel'),
@@ -199,7 +185,6 @@ export default defineConfig(() => {
             path.resolve(publicDir, 'showreel'),
           ]);
 
-          // REST API Endpoints for the Site Setup & Folder Administrator
           server.middlewares.use(async (req, res, next) => {
             if (!req.url?.startsWith('/api/')) {
               return next();
@@ -207,7 +192,6 @@ export default defineConfig(() => {
 
             res.setHeader('Content-Type', 'application/json');
 
-            // Read request body helper
             const getBody = (): Promise<string> => {
               return new Promise((resolve, reject) => {
                 let data = '';
@@ -222,7 +206,6 @@ export default defineConfig(() => {
               });
             };
 
-            // 1. GET /api/list-images
             if (req.method === 'GET' && req.url.startsWith('/api/list-images')) {
               try {
                 const result = {
@@ -241,13 +224,11 @@ export default defineConfig(() => {
               return;
             }
 
-            // 2. POST /api/save-site-data (Dual public/ and dist/ sync at the exact same millisecond!)
             if (req.method === 'POST' && req.url === '/api/save-site-data') {
               try {
                 const bodyStr = await getBody();
                 const rawData = JSON.parse(bodyStr);
 
-                // 1. Schema Guard: Validate & sanitize
                 const validatedData = validateAndSanitizeSiteData(rawData);
                 const formattedJson = JSON.stringify(validatedData, null, 2);
 
@@ -262,11 +243,9 @@ export default defineConfig(() => {
                 }
                 fs.writeFileSync(distFile, formattedJson, 'utf-8');
 
-                // Clean orphaned unreferenced images from public/
                 const activeUrls = extractActiveImageUrls(validatedData);
                 const flushResult = flushOrphanImages(publicDir, activeUrls);
 
-                // Sync all 5 media folders from public/ into dist/ so dist/ is always ready to upload to any web host:
                 for (const folder of ['panels', 'wheel', 'nowstreaming', 'about', 'showreel']) {
                   const pubFolder = path.resolve(__dirname, 'public', folder);
                   const dstFolder = path.resolve(distDir, folder);
@@ -296,7 +275,6 @@ export default defineConfig(() => {
               return;
             }
 
-            // 3. POST /api/flush-trash (Clean orphaned files)
             if (req.method === 'POST' && req.url === '/api/flush-trash') {
               try {
                 const bodyStr = await getBody();
@@ -336,7 +314,6 @@ export default defineConfig(() => {
               return;
             }
 
-            // 4. POST /api/upload-image (Uploads image directly to public/<folder>/ and dist/<folder>/)
             if (req.method === 'POST' && req.url === '/api/upload-image') {
               try {
                 const bodyStr = await getBody();
@@ -360,7 +337,6 @@ export default defineConfig(() => {
                 const buffer = Buffer.from(rawBase64, 'base64');
                 fs.writeFileSync(targetFile, buffer);
 
-                // Mirror file to dist/<folder>/
                 const distDir = path.resolve(__dirname, 'dist');
                 if (fs.existsSync(distDir)) {
                   const distFolder = path.resolve(distDir, folder);
@@ -381,7 +357,6 @@ export default defineConfig(() => {
               return;
             }
 
-            // 5. POST /api/delete-image
             if (req.method === 'POST' && req.url === '/api/delete-image') {
               try {
                 const bodyStr = await getBody();
@@ -401,7 +376,6 @@ export default defineConfig(() => {
                   console.log(`[Admin API] Deleted image: ${targetFile}`);
                 }
 
-                // Mirror delete in dist/<folder>/
                 const distDir = path.resolve(__dirname, 'dist');
                 const distFile = path.resolve(distDir, folder, safeName);
                 if (fs.existsSync(distFile)) {

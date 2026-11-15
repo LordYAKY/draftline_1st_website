@@ -13,7 +13,6 @@ import { getGpuProfile } from './gpuTier';
 export const ACTIVE_PANEL_URLS = getResolvedBackgroundPanels();
 export const DEFAULT_MANGA_PANEL_URLS = siteConfig.backgroundWall.fallbackPanels;
 
-// Dynamically compile all media URLs across the site
 export const ALL_SITE_IMAGE_URLS: string[] = Array.from(
   new Set([
     ...ACTIVE_PANEL_URLS,
@@ -23,12 +22,10 @@ export const ALL_SITE_IMAGE_URLS: string[] = Array.from(
   ])
 );
 
-// Shared In-Memory GPU Texture Cache (for WebGL meshes & canvas atlas sources)
 export const GLOBAL_TEXTURE_CACHE = new Map<string, THREE.Texture>();
 const IN_FLIGHT_TEXTURES = new Map<string, Promise<THREE.Texture>>();
 const DECODED_DOM_IMAGES = new Map<string, HTMLImageElement>();
 
-// Evict and dispose a texture from GPU memory
 export function evictTextureFromCache(url: string) {
   if (!url) return;
   const cleanUrl = url.split('?')[0];
@@ -53,7 +50,6 @@ export function evictTextureFromCache(url: string) {
   }
 }
 
-// Singleton neutral fallback canvas texture (prevents duplicate allocations)
 let sharedFallbackTexture: THREE.CanvasTexture | null = null;
 
 export function createFallbackTexture(): THREE.Texture {
@@ -72,7 +68,6 @@ export function createFallbackTexture(): THREE.Texture {
   return tex;
 }
 
-// Tiny 1KB Base64 texture cache for instant Frame 0 blur-up rendering
 const BASE64_TEXTURE_CACHE = new Map<string, THREE.Texture>();
 
 export function getTinyPreviewTexture(imageUrl: string): THREE.Texture {
@@ -106,7 +101,6 @@ export function getTinyPreviewTexture(imageUrl: string): THREE.Texture {
   return createFallbackTexture();
 }
 
-// Off-thread image loader & decoder (avoids main-thread PNG/JPG decode hitches)
 async function loadAndDecodeImage(url: string): Promise<HTMLImageElement> {
   const existing = DECODED_DOM_IMAGES.get(url);
   if (existing && existing.complete && existing.naturalWidth > 0) {
@@ -131,7 +125,6 @@ async function loadAndDecodeImage(url: string): Promise<HTMLImageElement> {
   return img;
 }
 
-// Deduplicated GPU texture loader with off-thread decode & hardware-tier mipmap settings
 function loadGpuTexture(url: string, withMipmaps: boolean): Promise<THREE.Texture> {
   const cached = GLOBAL_TEXTURE_CACHE.get(url);
   if (cached) return Promise.resolve(cached);
@@ -152,7 +145,7 @@ function loadGpuTexture(url: string, withMipmaps: boolean): Promise<THREE.Textur
         tex.minFilter = THREE.LinearMipmapLinearFilter;
         tex.anisotropy = profile.isMobile || profile.isLowEndOrIntelHD ? 2 : 8;
       } else {
-        // Panel atlas source images are drawn to a 2D canvas once and never need GPU mipmaps
+
         tex.generateMipmaps = false;
         tex.minFilter = THREE.LinearFilter;
       }
@@ -174,7 +167,6 @@ function loadGpuTexture(url: string, withMipmaps: boolean): Promise<THREE.Textur
   return promise;
 }
 
-// Concurrency-controlled batch GPU texture loader
 async function loadBatch(
   urls: string[],
   concurrency: number,
@@ -202,7 +194,6 @@ async function loadBatch(
   await Promise.all(pool);
 }
 
-// DOM-only off-thread image preloader (warms browser cache without wasting WebGL VRAM)
 async function preloadDomImagesBatch(
   urls: string[],
   concurrency: number,
@@ -221,9 +212,7 @@ async function preloadDomImagesBatch(
       const url = unique[idx];
       try {
         await loadAndDecodeImage(url);
-      } catch {
-        // Non-fatal for HTML <img> elements
-      }
+      } catch {}
       loaded++;
       onProgress?.(loaded, total);
     }
@@ -233,14 +222,12 @@ async function preloadDomImagesBatch(
   await Promise.all(pool);
 }
 
-// Priority 1: Background wall source images (no redundant GPU mipmaps needed)
 export async function preloadPriority1Panels(
   onItemLoaded?: (loaded: number, total: number) => void
 ): Promise<void> {
   await loadBatch(ACTIVE_PANEL_URLS, 6, false, onItemLoaded);
 }
 
-// Priority 2: 3D Wheel card textures (full mipmaps + tier-calibrated anisotropy)
 export async function preloadPriority2Wheel(
   onItemLoaded?: (loaded: number, total: number) => void
 ): Promise<void> {
@@ -251,7 +238,6 @@ export async function preloadPriority2Wheel(
   await loadBatch(wheelUrls, 4, true, onItemLoaded);
 }
 
-// Priority 3: Streaming previews & About banner (DOM images only — zero WebGL VRAM cost)
 export async function preloadPriority3StreamingAndAbout(
   onItemLoaded?: (loaded: number, total: number) => void
 ): Promise<void> {
@@ -264,10 +250,6 @@ export async function preloadPriority3StreamingAndAbout(
   await preloadDomImagesBatch(restUrls, 3, onItemLoaded);
 }
 
-/**
- * Preload Priority 1 (Panels) during the preloader, then chain Priority 2 (Wheel)
- * and Priority 3 (Streaming/About) while reporting cumulative progress to Preloader.
- */
 export async function preloadAllThreeTextures(
   onItemLoaded?: (loaded: number, total: number) => void
 ): Promise<void> {
@@ -279,18 +261,13 @@ export async function preloadAllThreeTextures(
     onItemLoaded?.(cumulativeLoaded, totalAll);
   };
 
-  // 1. Load Priority 1 (Panels) before releasing preloader
   await preloadPriority1Panels(tick);
 
-  // 2. Chain Priority 2 (WebGL Wheel) and Priority 3 (DOM Streaming/About) in background
   preloadPriority2Wheel(tick)
     .then(() => preloadPriority3StreamingAndAbout(tick))
     .catch((err) => console.warn('[AssetCache] Background texture queue warning:', err));
 }
 
-/**
- * Force-download and rasterize all webfonts during the preloader.
- */
 export const preloadAllFonts = async (): Promise<void> => {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
 
@@ -311,9 +288,6 @@ export const preloadAllFonts = async (): Promise<void> => {
   }
 };
 
-/**
- * Preload the 3D FBX character model into browser cache
- */
 export const preloadModelAsset = async (): Promise<void> => {
   try {
     await fetch(siteConfig.brand.characterModelPath, { method: 'HEAD' }).catch(() => {});

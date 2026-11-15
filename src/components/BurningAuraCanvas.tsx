@@ -44,18 +44,15 @@ const FRAG_SRC = `
   void main() {
     vec2 uv = gl_FragCoord.xy / uResolution.xy;
 
-    // Strict radial ellipse falloff so alpha hits 0.000 long before canvas edges
     float edgeMask = smoothstep(0.42, 0.08, length((uv - 0.5) * vec2(1.0, 1.4)));
     if (edgeMask <= 0.0001) {
       gl_FragColor = vec4(0.0);
       return;
     }
 
-    // Rising thermal flame wisps
     vec2 flameUv = vec2(uv.x * 3.2, uv.y * 1.6 - uTime * 0.85);
     float n = fbm(flameUv);
 
-    // Tiny rising ember sparks
     vec2 emberUv = vec2(uv.x * 14.0, (uv.y - uTime * 0.65) * 8.0);
     vec2 emberId = floor(emberUv);
     vec2 emberLocal = fract(emberUv) - 0.5;
@@ -66,10 +63,9 @@ const FRAG_SRC = `
       ember = smoothstep(0.18, 0.02, ed) * (0.6 + 0.4 * sin(uTime * 8.0 + emberSeed * 45.0));
     }
 
-    // High-heat thermal colors (crimson -> orange -> golden core)
-    vec3 colDark = vec3(0.95, 0.12, 0.08);   // Pure Crimson
-    vec3 colMid  = vec3(1.0, 0.42, 0.0);    // Vibrant Fire Orange
-    vec3 colHot  = vec3(1.0, 0.92, 0.55);   // Incandescent Core
+    vec3 colDark = vec3(0.95, 0.12, 0.08);
+    vec3 colMid  = vec3(1.0, 0.42, 0.0);
+    vec3 colHot  = vec3(1.0, 0.92, 0.55);
 
     float flame = pow(n, 1.6) * (1.0 - uv.y * 0.65);
     vec3 col = mix(colDark, colMid, smoothstep(0.15, 0.55, flame));

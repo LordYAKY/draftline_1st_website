@@ -22,7 +22,6 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
 
   const about = data.aboutStudio;
 
-  // Graceful Animated Exit Choreography: Card out first (0.00s-0.20s), background collapse (0.16s-0.45s)
   const handleClose = useCallback(() => {
     if (isClosing) return;
     setIsClosing(true);
@@ -50,7 +49,6 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
     });
   }, [isClosing, onClose]);
 
-  // Smooth switch to Contact Modal on "Start a Project" click
   const handleStartProject = () => {
     handleClose();
     setTimeout(() => {
@@ -58,7 +56,6 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
     }, 280);
   };
 
-  // Graceful Animated Enter Choreography: Background first (0.00s-0.34s), Popup Card second (0.32s-0.68s)
   useEffect(() => {
     if (isOpen) {
       setIsClosing(false);
@@ -82,7 +79,6 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
     }
   }, [isOpen]);
 
-  // Escape key handler & scroll freeze
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') handleClose();
@@ -106,20 +102,19 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
       onTouchMove={(e) => e.stopPropagation()}
       className="fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-6 select-none"
     >
-      {/* Dynamic Procedural WebGL Volumetric Mist & Ember Backdrop */}
+
       <PopupWebGLBackdrop
         accentColor={themeColors.primaryAccent}
         reveal={revealVal}
         onClose={handleClose}
       />
 
-      {/* Main Editorial Modal Card (2-Side Split Layout) */}
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
         className="relative z-10 about-modal-container max-lg:flex max-lg:flex-row max-lg:items-stretch max-lg:gap-3 max-lg:w-[86vw] max-lg:max-w-[700px] max-lg:bg-transparent max-lg:border-none max-lg:shadow-none max-lg:p-0 w-[94vw] lg:max-w-4xl max-h-[85vh] lg:bg-[#09090F] lg:border lg:border-white/10 lg:shadow-[0_25px_80px_rgba(0,0,0,0.95)] lg:rounded-2xl lg:flex lg:flex-row lg:overflow-hidden group will-change-transform"
       >
-        {/* Left Side (w-[42%]): Full-Bleed Artwork */}
+
         <div className="w-[42%] flex-shrink-0 relative overflow-hidden max-lg:bg-[#08080c]/95 max-lg:border max-lg:border-white/10 max-lg:rounded-xl lg:border-r lg:border-white/10 lg:bg-black/40">
           <img
             src={
@@ -132,7 +127,7 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
             alt={about.title}
             className="w-full h-full object-cover"
           />
-          {/* Subtle atmosphere gradient overlay */}
+
           <div
             className="absolute inset-0 pointer-events-none"
             style={{
@@ -141,9 +136,8 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
           />
         </div>
 
-        {/* Right Side (w-[58%]): Studio Headline, Story, & Location */}
         <div className="w-[58%] flex-1 relative max-lg:bg-[#08080c]/95 max-lg:backdrop-blur-none max-lg:border max-lg:border-white/10 max-lg:rounded-xl p-4 lg:p-8 flex flex-col justify-between">
-          {/* Close Button */}
+
           <button
             onClick={handleClose}
             aria-label="Close About Modal"
@@ -152,7 +146,6 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
             <X className="w-3.5 h-3.5 lg:w-5 lg:h-5" />
           </button>
 
-          {/* Headline & Brush Subtitle */}
           <div className="flex-shrink-0 pr-8">
             <h2 className="font-['Big_Shoulders_Display'] text-xl lg:text-5xl font-black uppercase tracking-wider text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] leading-none">
               {about.title}
@@ -165,7 +158,6 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
             </div>
           </div>
 
-          {/* Studio Story Paragraph (Expanded to fill space comfortably) */}
           <div
             data-lenis-prevent="true"
             onWheel={(e) => e.stopPropagation()}
@@ -177,7 +169,6 @@ export const AboutStudioModal: React.FC<AboutStudioModalProps> = ({
             </p>
           </div>
 
-          {/* Grounded Location Line */}
           <div className="text-[10px] lg:text-sm text-white/55 font-cabinet font-medium flex-shrink-0 pt-2 border-t border-white/5">
             {about.locationText || 'Based in Tokyo — Working with studios and creators worldwide.'}
           </div>

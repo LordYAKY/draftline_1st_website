@@ -100,7 +100,7 @@ const FRAGMENT_SHADER = `
   }
 
   void main() {
-    // Fast early-out before user scrolls into divider
+
     if (uProgress <= 0.004) {
       gl_FragColor = vec4(0.0);
       return;
@@ -122,7 +122,6 @@ const FRAGMENT_SHADER = `
     float dy = abs(uv.y - 0.5 + wave);
     float verticalBounds = smoothstep(0.48, 0.05, abs(uv.y - 0.5));
 
-    // Dual-layer incandescent beam: crisp inner filament + turbulent plasma aura
     float razorCore = exp(-dy * 38.0) * edgeTaper;
     float hotCore = exp(-dy * 14.0) * edgeTaper;
     float plasmaAura = exp(-dy * 4.2) * edgeTaper * (0.72 + 0.28 * snoise(vec2(flowX * 10.0 - uFlowPhase * 2.8, uv.y * 3.5)));
@@ -143,7 +142,6 @@ const FRAGMENT_SHADER = `
     col = mix(col, vibrantMid, smoothstep(0.08, 0.55, hotCore + embers * 0.55));
     col += hotCoreColor * (pow(hotCore, 1.45) * 1.15 + razorCore * 0.85 + embers * 1.15);
 
-    // Premultiplied alpha: pure additive glow on outer aura, subtle backing under core
     float energy = clamp(plasmaAura * 0.88 + hotCore + razorCore + embers + seamTrack, 0.0, 1.5);
     float backingAlpha = clamp((plasmaAura * 0.55 + seamTrack * 0.45) * verticalBounds, 0.0, 1.0);
     vec3 premultRgb = col * energy * verticalBounds;
@@ -160,7 +158,6 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
   const { themeColors } = useSiteData();
   const dividerHex = themeColors?.dividerColor || themeColors?.primaryAccent || '#E61E32';
 
-  // Store dynamic props/profile values in refs so WebGL program never recompiles
   const dividerHexRef = useRef(dividerHex);
   dividerHexRef.current = dividerHex;
 
@@ -210,15 +207,13 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
 
   useEffect(() => {
     syncLoopState();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [isPopupOpen]);
 
-  // Update canvas scale without tearing down WebGL context
   useEffect(() => {
     resizeFnRef.current?.();
   }, [profile.shaderScale]);
 
-  // 1. IntersectionObserver + Visibility + SetupAdmin pause sync
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -240,10 +235,9 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       document.removeEventListener('visibilitychange', syncLoopState);
       window.removeEventListener('setup-visibility-change', syncLoopState);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
-  // 2. ScrollTrigger for Beam Progress
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -263,7 +257,6 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
     };
   }, []);
 
-  // 3. WebGL Lifecycle: Compiled ONCE on mount with context-lost/restored recovery
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -407,7 +400,6 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       const step = clamp(diff * 3.6 * dt, -maxStep, maxStep);
       displayProgressRef.current += step;
 
-      // Bounded accumulation prevents floating-point drift on mobile mediump GPUs
       elapsedRef.current = (elapsedRef.current + dt) % 600.0;
       flowPhaseRef.current = (flowPhaseRef.current + dt * 0.28) % 600.0;
 
@@ -440,7 +432,7 @@ export const ShaderDivider: React.FC<ShaderDividerProps> = ({
       if (vertShader) gl.deleteShader(vertShader);
       if (fragShader) gl.deleteShader(fragShader);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
   return (

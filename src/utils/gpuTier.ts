@@ -46,7 +46,6 @@ export function detectHardwareProfile(): GpuQualityProfile {
         ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || '')
         : String(gl.getParameter(gl.RENDERER) || '');
 
-      // Only drop if UNMASKED_RENDERER explicitly matches Intel HD/UHD, software emulators, or legacy Mali-T
       if (
         /Intel.*(HD|UHD|Graphics [456])|SwiftShader|Basic Render|llvmpipe|Mali-T/i.test(
           rendererStr
@@ -54,8 +53,7 @@ export function detectHardwareProfile(): GpuQualityProfile {
       ) {
         isLowEndGPU = true;
       } else {
-        // Instant micro WebGL clear & readPixels timing benchmark (< 12ms)
-        // Works even with ad-blockers and Brave Shields spoofing GPU info!
+
         const tStart = performance.now();
         gl.clearColor(0.1, 0.2, 0.3, 1.0);
         gl.clear(gl.COLOR_BUFFER_BIT);
@@ -67,15 +65,10 @@ export function detectHardwareProfile(): GpuQualityProfile {
         }
       }
 
-      // Immediately release probe WebGL context
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
-  } catch {
-    // Ignore WebGL probe errors in restricted environments
-  }
+  } catch {}
 
-  // Modern phones have window.devicePixelRatio >= 2 and powerful GPUs.
-  // Never force low DPR or low-end profile on phones by default!
   if (isMobile) {
     return {
       isLowEndOrIntelHD: false,
@@ -96,7 +89,6 @@ export function detectHardwareProfile(): GpuQualityProfile {
     };
   }
 
-  // High-End Dedicated PC GPU (NVIDIA / AMD / Apple M-Series)
   return {
     isLowEndOrIntelHD: false,
     isMobile: false,
@@ -138,9 +130,6 @@ export function useGpuProfile(): GpuQualityProfile {
 
 export const useAdaptiveGpuProfile = useGpuProfile;
 
-// -----------------------------------------------------------------------------
-// Live FPS Fallback Monitor (Outlier- & Tab-Switch-Safe)
-// -----------------------------------------------------------------------------
 let isFpsMonitoringActive = false;
 let preloaderFinished = false;
 let warmupUntilTime = 0;
@@ -153,7 +142,7 @@ export function notifyPreloaderFinished(): void {
 
 export function startLiveFpsMonitoring(): void {
   if (isFpsMonitoringActive || typeof window === 'undefined') return;
-  // Modern phones have window.devicePixelRatio >= 2 and strong GPUs: never run live downgrade on mobile!
+
   if (currentProfile.isMobile || currentProfile.isLowEndOrIntelHD) return;
 
   isFpsMonitoringActive = true;
@@ -179,14 +168,12 @@ export function startLiveFpsMonitoring(): void {
       (typeof document !== 'undefined' &&
         document.documentElement.classList.contains('modal-lock'));
 
-    // Give a 4-second grace period after startup / preloader before live FPS checks begin
     if (!preloaderFinished || now < warmupUntilTime || isOccluded) {
       resetWindow(now);
       rafId = requestAnimationFrame(checkFps);
       return;
     }
 
-    // Ignore single-frame OS / tab-restore stalls (> 250ms) so fast PCs aren't falsely downgraded
     const frameDelta = now - lastFrameTime;
     lastFrameTime = now;
     if (frameDelta > 250) {

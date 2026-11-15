@@ -48,7 +48,6 @@ export const SetupAdmin: React.FC = () => {
     hasUnsavedChanges,
   } = useSiteData();
 
-  // ALL hooks declared unconditionally before any early return
   const [activeTab, setActiveTab] = useState<'brand' | 'sections' | 'wheel' | 'streaming' | 'panels'>('brand');
   const [saveStatus, setSaveStatus] = useState<{ message: string; isError?: boolean } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -82,7 +81,6 @@ export const SetupAdmin: React.FC = () => {
     refreshAvailableImages();
   }, [isLocalhost, isSetupOpen, refreshAvailableImages]);
 
-  // Pause background WebGL canvases while full-screen SetupAdmin covers the screen
   useEffect(() => {
     if (typeof window === 'undefined') return;
     (window as any).__SETUP_OPEN = isLocalhost && isSetupOpen;
@@ -93,7 +91,6 @@ export const SetupAdmin: React.FC = () => {
     };
   }, [isLocalhost, isSetupOpen]);
 
-  // Safe early return AFTER all hooks
   if (!isLocalhost || !isSetupOpen) return null;
 
   const handleSave = async () => {
@@ -111,9 +108,7 @@ export const SetupAdmin: React.FC = () => {
       data-lenis-prevent
       className="fixed inset-0 z-[20000] bg-[#07070B] text-white flex flex-col font-sans select-text overflow-hidden"
     >
-      {/* --------------------------------------------------------------------- */}
-      {/* TOP HEADER BAR (Clean, Architectural, ZERO AI SLOP)                   */}
-      {/* --------------------------------------------------------------------- */}
+
       <header className="h-16 border-b border-white/10 bg-[#0B0B12]/95 px-6 flex items-center justify-between flex-shrink-0 z-10 backdrop-blur-md">
         <div className="flex items-center gap-5">
           <button
@@ -136,7 +131,6 @@ export const SetupAdmin: React.FC = () => {
           </div>
         </div>
 
-        {/* Status notification toast */}
         {saveStatus && (
           <div
             className={`px-3 py-1 rounded text-xs font-semibold uppercase tracking-wider animate-fadeIn ${
@@ -157,7 +151,6 @@ export const SetupAdmin: React.FC = () => {
             </span>
           )}
 
-          {/* Save to Project Folder (Zero icons) */}
           <button
             onClick={handleSave}
             disabled={isSaving}
@@ -168,11 +161,8 @@ export const SetupAdmin: React.FC = () => {
         </div>
       </header>
 
-      {/* --------------------------------------------------------------------- */}
-      {/* BODY WITH NAVIGATION TABS & CONTENT                                   */}
-      {/* --------------------------------------------------------------------- */}
       <div className="flex-1 flex overflow-hidden">
-        {/* SIDEBAR TABS (Unnumbered, Zero Icons) */}
+
         <aside className="w-60 border-r border-white/10 bg-[#09090F] flex flex-col p-4 gap-1 flex-shrink-0">
           <button
             onClick={() => setActiveTab('brand')}
@@ -236,7 +226,6 @@ export const SetupAdmin: React.FC = () => {
           </div>
         </aside>
 
-        {/* MAIN PANEL CONTENT */}
         <main className="flex-1 overflow-y-auto p-8 max-w-5xl">
           {activeTab === 'brand' && (
             <TabColorsAndBrand data={data} updateData={updateData} />
@@ -280,9 +269,6 @@ export const SetupAdmin: React.FC = () => {
   );
 };
 
-// -----------------------------------------------------------------------------
-// TAB 1 — COLORS & BRAND
-// -----------------------------------------------------------------------------
 const TabColorsAndBrand: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
@@ -331,12 +317,10 @@ const TabColorsAndBrand: React.FC<{
         </p>
       </div>
 
-      {/* QUICK GUIDE HINT BOX */}
       <div className="bg-white/[0.03] border border-white/10 rounded-xl p-5 mb-6 text-xs text-white/75 leading-relaxed">
         Change your website's main colors, studio name, and browser tab title here. Primary Accent controls buttons and the section beam. Secondary Accent controls the brush subtitles. Manga Wall Tint controls the color filter over the moving background wall.
       </div>
 
-      {/* INDIVIDUAL COLOR PICKERS (No duplicate floating #hex labels) */}
       <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5">
         <label className="block text-xs font-bold uppercase tracking-wider text-white/80 mb-4">
           Custom Theme Colors
@@ -444,7 +428,6 @@ const TabColorsAndBrand: React.FC<{
         </div>
       </div>
 
-      {/* STUDIO NAME & PRELOADER */}
       <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5 space-y-4">
         <label className="block text-xs font-bold uppercase tracking-wider text-white/80">
           Studio Brand & Preloader Text
@@ -567,7 +550,6 @@ const TabColorsAndBrand: React.FC<{
         </div>
       </div>
 
-      {/* TOP NAVBAR COMMISSION BAR */}
       <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5 space-y-4">
         <div className="flex items-center justify-between">
           <label className="text-xs font-bold uppercase tracking-wider text-white/80">
@@ -648,9 +630,6 @@ const TabColorsAndBrand: React.FC<{
   );
 };
 
-// -----------------------------------------------------------------------------
-// TAB 2 — PAGE SECTIONS & TEXT
-// -----------------------------------------------------------------------------
 const TabPageSections: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
@@ -706,12 +685,10 @@ const TabPageSections: React.FC<{
         </p>
       </div>
 
-      {/* QUICK GUIDE HINT BOX */}
       <div className="bg-white/[0.03] border border-white/10 rounded-xl p-5 mb-6 text-xs text-white/75 leading-relaxed">
         Edit the main headlines and short descriptions for each section of your page, your About popup story and location line, and the project types listed in your Contact form.
       </div>
 
-      {/* SECTION 1: HERO */}
       <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5 space-y-4">
         <h3 className="text-xs font-bold uppercase tracking-wider text-[#E61E32] border-b border-white/10 pb-2">
           Hero Opening
@@ -798,7 +775,6 @@ const TabPageSections: React.FC<{
             </div>
           </div>
 
-          {/* Showreel Video Thumbnail Preview + Upload Box */}
           <div className="bg-[#101018] border border-white/10 rounded-lg p-3 flex flex-col justify-between">
             <div>
               <label className="block text-[11px] text-white/60 mb-1.5 uppercase font-semibold">
@@ -887,7 +863,6 @@ const TabPageSections: React.FC<{
         </div>
       </div>
 
-      {/* SECTION 2: BIG SCREEN */}
       <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5 space-y-4">
         <h3 className="text-xs font-bold uppercase tracking-wider text-[#FFB800] border-b border-white/10 pb-2">
           Big Screen Gallery Header
@@ -941,7 +916,6 @@ const TabPageSections: React.FC<{
         </div>
       </div>
 
-      {/* SECTION 4: CONTACT */}
       <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5 space-y-4">
         <h3 className="text-xs font-bold uppercase tracking-wider text-[#E61E32] border-b border-white/10 pb-2">
           Contact & Inquiries
@@ -1006,6 +980,53 @@ const TabPageSections: React.FC<{
               }
               className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
+          </div>
+
+          <div className="sm:col-span-2 bg-[#12121c] border border-white/10 rounded-lg p-3 space-y-3">
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[11px] text-white/80 uppercase font-semibold">
+                  Inbox Email Address (Where Inquiries Go)
+                </label>
+                <span className="text-[10px] text-amber-400 font-mono">Recommended</span>
+              </div>
+              <input
+                type="email"
+                placeholder="e.g. contact@yourstudio.com"
+                value={data.contactSection.recipientEmail || ''}
+                onChange={(e) =>
+                  updateData((prev) => ({
+                    ...prev,
+                    contactSection: { ...prev.contactSection, recipientEmail: e.target.value },
+                  }))
+                }
+                className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              />
+              <p className="text-[10px] text-white/50 mt-1 leading-normal">
+                Enter the email address where visitor inquiries should be sent. After launching your site, send yourself one test message and click the 1-time activation link sent to your inbox.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-[11px] text-white/80 mb-1 uppercase font-semibold">
+                Optional Custom Form Endpoint (Formspree / Web3Forms)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. https://formspree.io/f/xyz or Web3Forms access key"
+                value={data.contactSection.customFormEndpoint || ''}
+                onChange={(e) =>
+                  updateData((prev) => ({
+                    ...prev,
+                    contactSection: { ...prev.contactSection, customFormEndpoint: e.target.value },
+                  }))
+                }
+                className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              />
+              <p className="text-[10px] text-white/50 mt-1 leading-normal">
+                Optional: Enter a Formspree URL, Getform URL, or Web3Forms access key if you prefer an external form service.
+              </p>
+            </div>
           </div>
 
           <div className="sm:col-span-2 space-y-2">
@@ -1079,7 +1100,6 @@ const TabPageSections: React.FC<{
         </div>
       </div>
 
-      {/* ABOUT US MODAL */}
       <div className="bg-[#0e0e16] border border-white/10 rounded-xl p-5 space-y-4">
         <h3 className="text-xs font-bold uppercase tracking-wider text-[#E61E32] border-b border-white/10 pb-2">
           About Us Popup Overview
@@ -1204,9 +1224,6 @@ const TabPageSections: React.FC<{
   );
 };
 
-// -----------------------------------------------------------------------------
-// TAB 3 — 3D WHEEL PICTURES
-// -----------------------------------------------------------------------------
 const TabWheelSlots: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
@@ -1214,7 +1231,6 @@ const TabWheelSlots: React.FC<{
 }> = ({ data, updateData, availableWheelImages }) => {
   const wheelItems = data.bigScreenSection.wheelItems;
 
-  // Auto-sync unreferenced images from public/wheel/ folder into wheelItems
   const syncWithFolder = useCallback(() => {
     if (!availableWheelImages || availableWheelImages.length === 0) return;
     const currentImages = new Set(
@@ -1377,7 +1393,6 @@ const TabWheelSlots: React.FC<{
         </div>
       </div>
 
-      {/* QUICK GUIDE HINT BOX */}
       <div className="bg-white/[0.03] border border-white/10 rounded-xl p-5 mb-6 text-xs text-white/75 leading-relaxed">
         These pictures appear on the rotating 3D Wheel in Section 2. You can upload new pictures, remove slots, or edit the title and short note shown when a visitor clicks a picture. The wheel automatically adjusts to fit however many pictures you have.
       </div>
@@ -1543,9 +1558,6 @@ const WheelSlotCard: React.FC<{
   );
 };
 
-// -----------------------------------------------------------------------------
-// TAB 4 — STREAMING WORKS
-// -----------------------------------------------------------------------------
 const TabStreamingSeries: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
@@ -1625,7 +1637,6 @@ const TabStreamingSeries: React.FC<{
         </button>
       </div>
 
-      {/* QUICK GUIDE HINT BOX */}
       <div className="bg-white/[0.03] border border-white/10 rounded-xl p-5 mb-6 text-xs text-white/75 leading-relaxed">
         These are your featured projects in Section 3. Hovering a title previews its image and summary on the left; clicking it opens the video player. You can paste a YouTube link or video path for each project.
       </div>
@@ -1853,9 +1864,6 @@ const StreamingSeriesCard: React.FC<{
   );
 };
 
-// -----------------------------------------------------------------------------
-// TAB 5 — BACKGROUND PANELS
-// -----------------------------------------------------------------------------
 const TabMangaPanels: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
@@ -1864,7 +1872,6 @@ const TabMangaPanels: React.FC<{
   const panels = data.backgroundWall.panels;
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // Auto-sync unreferenced images from public/panels/ folder into panels list
   const syncWithFolder = useCallback(() => {
     if (!availablePanelImages || availablePanelImages.length === 0) return;
     const currentImages = new Set(
@@ -1966,7 +1973,6 @@ const TabMangaPanels: React.FC<{
         </div>
       </div>
 
-      {/* QUICK GUIDE HINT BOX */}
       <div className="bg-white/[0.03] border border-white/10 rounded-xl p-5 mb-6 text-xs text-white/75 leading-relaxed">
         These pictures form the moving background wall behind the whole site. You can upload portrait, landscape, or square images—the wall automatically shapes its grid around your pictures.
       </div>

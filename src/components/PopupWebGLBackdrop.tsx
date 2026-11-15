@@ -52,7 +52,6 @@ const FRAG_SHADER = `
     return 0.65 * (snoise(p) * 0.5 + 0.5) + 0.35 * (snoise(p * 2.03 + vec2(1.7, 9.2)) * 0.5 + 0.5);
   }
 
-  // Returns vec2(smoothSmoke, ridgedPlasmaFilament) from shared noise octaves
   vec2 fbmSmokeAndFilament(vec2 p) {
     float f = 0.0;
     float ridge = 0.0;
@@ -85,7 +84,6 @@ const FRAG_SHADER = `
     return (core + halo) * twinkle;
   }
 
-  // Interleaved gradient noise to prevent 8-bit dark OLED banding
   float ditherNoise(vec2 fragCoord) {
     return fract(52.9829189 * fract(dot(fragCoord, vec2(0.06711056, 0.00583715)))) - 0.5;
   }
@@ -180,7 +178,6 @@ export function setSharedBackdrop(update: Partial<SharedBackdropData>) {
   listeners.forEach((l) => l(activeBackdrop));
 }
 
-// Imperative 60fps reveal updater (avoids React tree re-renders during GSAP tweens)
 export function setSharedBackdropReveal(reveal: number) {
   const prevVisible = activeBackdrop.isOpen && activeBackdrop.reveal > 0.02;
   const nextVisible = activeBackdrop.isOpen && reveal > 0.02;
@@ -254,7 +251,7 @@ export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
         onClose: undefined,
       });
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     setSharedBackdrop({ accentColor, onClose });
@@ -307,7 +304,6 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
     };
   }, []);
 
-  // Re-run resize cleanly when GPU profile resolves without recompiling shaders
   useEffect(() => {
     window.dispatchEvent(new Event('resize'));
   }, [profile.isLowEndOrIntelHD]);
@@ -375,7 +371,7 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
     const resize = () => {
       if (gl.isContextLost()) return;
       const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
-      // Crisp 1.35x–1.5x scale on phones & dedicated PCs (only drop to 0.75 on weak Intel HD laptops):
+
       const scale = profileRef.current.isLowEndOrIntelHD ? 0.75 : Math.min(dpr, 1.5);
       canvas.width = Math.max(128, Math.round(window.innerWidth * scale));
       canvas.height = Math.max(128, Math.round(window.innerHeight * scale));
@@ -416,7 +412,6 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
       if (rawDt < 15.5) return;
       lastFrameTime = now;
 
-      // Bounded dt prevents precision loss in long-running tabs
       elapsed = (elapsed + Math.min(rawDt * 0.001, 0.05)) % 600.0;
       const [r, g, b] = hexToRgb(backdropRef.current.accentColor || '#E61E32');
 
@@ -508,7 +503,6 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
   );
 };
 
-// Zero-Re-Render 3D Card Tilt Hook driven by CSS Custom Properties & RAF
 export function usePopup3DTilt(maxTilt = 2.5) {
   const rafRef = useRef<number>(0);
 

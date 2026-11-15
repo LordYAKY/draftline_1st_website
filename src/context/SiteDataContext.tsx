@@ -65,6 +65,8 @@ export interface ContactSectionConfig {
   modalTitle: string;
   modalSubtitle: string;
   projectCategories: string[];
+  recipientEmail?: string;
+  customFormEndpoint?: string;
 }
 
 export interface AboutStudioConfig {
@@ -165,7 +167,7 @@ interface SiteDataContextType {
   backups: BackupItem[];
   loadBackups: () => Promise<void>;
   restoreBackup: (filename: string) => Promise<{ success: boolean; message: string }>;
-  // Native File System Access API for zero-server HTML usage
+
   connectedDirHandle: any | null;
   connectedFolderName: string | null;
   connectLocalFolder: () => Promise<boolean>;
@@ -174,7 +176,6 @@ interface SiteDataContextType {
 
 const SiteDataContext = createContext<SiteDataContextType | null>(null);
 
-// Helper to gather all active images from a SiteData object
 export function getActiveImageUrls(sData: SiteData): string[] {
   const urls: string[] = [];
   if (sData.aboutStudio?.bannerImage) {
@@ -219,11 +220,9 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [backups, setBackups] = useState<BackupItem[]>([]);
 
-  // Browser Native File System Access API
   const [connectedDirHandle, setConnectedDirHandle] = useState<any | null>(null);
   const [connectedFolderName, setConnectedFolderName] = useState<string | null>(null);
 
-  // Check URL hash for #setup or #admin ONLY on localhost (.bat launch)
   useEffect(() => {
     const checkHash = () => {
       if (!isLocalhost) {
@@ -238,7 +237,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
     return () => window.removeEventListener('hashchange', checkHash);
   }, [isLocalhost]);
 
-  // Fetch /site-data.json on startup strictly from project disk
   useEffect(() => {
     const loadSiteData = async () => {
       try {
@@ -257,13 +255,11 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
           }));
         }
       } catch (err) {
-        console.info('Using compiled default site data configuration.');
       }
     };
     loadSiteData();
   }, []);
 
-  // Apply CSS custom properties onto documentElement
   useEffect(() => {
     const root = document.documentElement;
     const colors = data.themeColors;
@@ -318,7 +314,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
     URL.revokeObjectURL(url);
   }, [data]);
 
-  // Connect local folder via window.showDirectoryPicker
   const connectLocalFolder = useCallback(async (): Promise<boolean> => {
     if (typeof window === 'undefined' || !(window as any).showDirectoryPicker) {
       alert('Your browser does not support the File System Access API. Please use Chrome, Edge, or Brave.');
@@ -331,7 +326,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
       setConnectedDirHandle(dirHandle);
       setConnectedFolderName(dirHandle.name || 'Website Root');
 
-      // Try reading site-data.json if present in the picked directory
       try {
         const fileHandle = await dirHandle.getFileHandle('site-data.json');
         const file = await fileHandle.getFile();
@@ -340,7 +334,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
         setData(json);
         setHasUnsavedChanges(false);
       } catch (e) {
-        console.info('No existing site-data.json found in picked folder, current state will be written.');
       }
       return true;
     } catch (err: any) {
@@ -356,9 +349,8 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
     setConnectedFolderName(null);
   }, []);
 
-  // Save to Directory Handle using browser File System Access API (Works without Node.js!)
   const saveToFolderHandle = async (dirHandle: any, siteData: SiteData) => {
-    // 1. Create rolling backup inside backups/ folder
+
     try {
       const backupDir = await dirHandle.getDirectoryHandle('backups', { create: true });
       const currentFileHandle = await dirHandle.getFileHandle('site-data.json');
@@ -371,7 +363,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
       await writableBackup.write(currentText);
       await writableBackup.close();
 
-      // Prune beyond 5 backups
       const backupEntries: any[] = [];
       for await (const entry of backupDir.values()) {
         if (entry.kind === 'file' && entry.name.startsWith('backup-') && entry.name.endsWith('.json')) {
@@ -386,9 +377,8 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
       }
     } catch (e) {}
 
-    // 2. Atomic Safe-Write: site-data.tmp.json -> verify -> site-data.json
     const formatted = JSON.stringify(siteData, null, 2);
-    JSON.parse(formatted); // Validate integrity
+    JSON.parse(formatted);
 
     const tmpHandle = await dirHandle.getFileHandle('site-data.tmp.json', { create: true });
     const writableTmp = await tmpHandle.createWritable();
@@ -404,7 +394,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
       await dirHandle.removeEntry('site-data.tmp.json');
     } catch (e) {}
 
-    // 3. Garbage collect orphaned files in subfolders
     const activeUrls = getActiveImageUrls(siteData);
     const activeNormalized = new Set(
       activeUrls.map((u) => decodeURIComponent(u.split('?')[0].replace(/^\//, '').toLowerCase().trim()))
@@ -435,7 +424,7 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
     message: string;
     flushedCount?: number;
   }> => {
-    // A. Native File System Access API (when directory handle connected)
+
     if (connectedDirHandle) {
       try {
         const flushedCount = await saveToFolderHandle(connectedDirHandle, data);
@@ -450,7 +439,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
       }
     }
 
-    // B. Vite Server API (/api/save-site-data)
     try {
       const res = await fetch('/api/save-site-data', {
         method: 'POST',
@@ -482,7 +470,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
   }, [data, connectedDirHandle, connectedFolderName, downloadDataJson]);
 
-  // Flush unused orphan image files & GPU texture cache
   const flushTrash = useCallback(async (): Promise<{
     success: boolean;
     deletedCount: number;
@@ -490,7 +477,6 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
   }> => {
     const activeUrls = getActiveImageUrls(data);
 
-    // If connected via File System Access API
     if (connectedDirHandle) {
       try {
         const flushedCount = await saveToFolderHandle(connectedDirHandle, data);
@@ -512,7 +498,7 @@ export const SiteDataProvider: React.FC<{ children: ReactNode }> = ({ children }
       });
       if (res.ok) {
         const json = await res.json();
-        // Also evict deleted files from GPU texture cache
+
         if (Array.isArray(json.deletedFiles)) {
           json.deletedFiles.forEach((file: string) => evictTextureFromCache(file));
         }

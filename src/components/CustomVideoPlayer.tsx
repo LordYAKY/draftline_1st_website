@@ -43,7 +43,6 @@ function formatSeconds(totalSeconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-// Global YouTube API loader with 5s timeout fallback for offline/ad-blocked clients
 let ytApiPromise: Promise<void> | null = null;
 function loadYouTubeIframeApi(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
@@ -104,7 +103,6 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
   const ytPlayerRef = useRef<any>(null);
   const playerIdRef = useRef<string>(`yt-player-${Math.random().toString(36).substring(2, 9)}`);
 
-  // Direct DOM refs for 60fps scrubber & time updates with ZERO React re-renders
   const progressFillRef = useRef<HTMLDivElement>(null);
   const progressThumbRef = useRef<HTMLDivElement>(null);
   const timeTextRef = useRef<HTMLSpanElement>(null);
@@ -137,7 +135,6 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
   const [activeQuality, setActiveQuality] = useState('auto');
   const [isQualityMenuOpen, setIsQualityMenuOpen] = useState(false);
 
-  // Imperative UI sync for timeline & clock (avoids React tree re-renders)
   const syncTimelineUI = useCallback((curSec: number, durSec: number) => {
     durationRef.current = durSec;
     if (curSec > 0 && !hasStartedRef.current) {
@@ -188,7 +185,6 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
   const syncTimelineUIRef = useRef(syncTimelineUI);
   syncTimelineUIRef.current = syncTimelineUI;
 
-  // Initialize YouTube Player API - guarded so it initializes strictly once per ytId
   useEffect(() => {
     if (!ytId || useFallback) return;
     if (isInitializedRef.current && ytPlayerRef.current) return;
@@ -266,9 +262,8 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
         ytPlayerRef.current = null;
       }
     };
-  }, [ytId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ytId]);
 
-  // Poll YouTube playback progress ONLY while playing and not actively dragging scrubber
   useEffect(() => {
     if (!isYouTube || !isPlaying) return;
     const interval = setInterval(() => {
@@ -385,7 +380,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
 
       if (isYouTube && ytPlayerRef.current) {
         try {
-          // allowSeekAhead = false while dragging prevents YouTube keyframe buffer thrashing
+
           ytPlayerRef.current.seekTo(targetSec, commitSeek);
         } catch {}
       } else if (videoRef.current && Number.isFinite(targetSec)) {
@@ -403,7 +398,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
       } else if (containerRef.current.requestFullscreen) {
         containerRef.current.requestFullscreen().catch(() => {});
       } else if ((videoRef.current as any)?.webkitEnterFullscreen) {
-        // Native iPhone Safari video fullscreen fallback
+
         (videoRef.current as any).webkitEnterFullscreen();
       }
     }
@@ -428,7 +423,7 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
       onTouchMove={(e) => e.stopPropagation()}
       className="relative w-full aspect-video rounded-xl overflow-visible select-none flex-shrink-0 group/player"
     >
-      {/* 1. Inner 16:9 Video & Thumbnail Layer (Strictly 100% rounded-xl overflow-hidden) */}
+
       <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black">
         {isYouTube ? (
           <div className="relative w-full h-full overflow-hidden bg-black">
@@ -460,7 +455,6 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           </div>
         )}
 
-        {/* 2. Pause / Thumbnail Shield (100% solid bg-black & full opacity when !isPlaying so fallback text never bleeds through) */}
         <div
           onClick={handleTogglePlay}
           className="absolute inset-0 bg-black flex items-center justify-center transition-[opacity,visibility] duration-300 z-10 cursor-pointer"
@@ -487,16 +481,14 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           </div>
         </div>
 
-        {/* Middle Click/Tap-to-Play/Pause Transparent Overlay */}
         <div
           className="absolute inset-x-0 top-0 bottom-12 lg:bottom-16 z-20 cursor-pointer"
           onClick={handleTogglePlay}
         />
       </div>
 
-      {/* Sibling Overlay: Controls & Quality Menu (absolute inset-0 pointer-events-none with overflow-visible) */}
       <div className="absolute inset-0 pointer-events-none overflow-visible z-30">
-        {/* 3. Floating Top Bar */}
+
         <div className="absolute inset-x-0 top-0 flex items-center justify-between max-lg:p-2 lg:p-6 bg-gradient-to-b from-black/85 via-black/35 to-transparent pointer-events-none rounded-t-xl">
           {topHeaderContent ? (
             <div className="pointer-events-auto">{topHeaderContent}</div>
@@ -516,12 +508,11 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           </button>
         </div>
 
-        {/* 4. Embedded Control Bar */}
         <div
           onClick={(e) => e.stopPropagation()}
           className="video-player-bottom-bar absolute bottom-0 inset-x-0 max-lg:px-2.5 max-lg:py-1.5 max-lg:gap-2 lg:px-5 lg:py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex flex-col pointer-events-auto rounded-b-xl overflow-visible"
         >
-        {/* Scrubber Progress Bar (Pointer-events only — eliminates double touch+pointer firing) */}
+
         <div
           ref={scrubTrackRef}
           className="w-full h-5 flex items-center cursor-pointer touch-none select-none group/scrub"
@@ -561,7 +552,6 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
           </div>
         </div>
 
-        {/* Controls Row */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 lg:gap-4">
             <button
@@ -594,7 +584,6 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
                 )}
               </button>
 
-              {/* Touch-Draggable Volume Slider */}
               <div
                 ref={volumeTrackRef}
                 className="relative max-lg:w-10 lg:w-20 max-lg:h-5 lg:h-7 flex items-center cursor-pointer touch-none select-none"
@@ -645,7 +634,6 @@ export const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
             </span>
           </div>
 
-          {/* Quality & Fullscreen */}
           <div className="flex items-center gap-1.5 lg:gap-3 relative">
             <div className="relative">
               <button

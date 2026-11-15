@@ -52,7 +52,6 @@ const SeriesModalContent: React.FC<{
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  // Graceful Animated Exit Choreography (Zero React re-renders during tween)
   const handleClose = useCallback(() => {
     if (isClosingRef.current) return;
     isClosingRef.current = true;
@@ -81,7 +80,6 @@ const SeriesModalContent: React.FC<{
     });
   }, []);
 
-  // Run the GSAP open animation useEffect strictly ONCE on mount ([]) - NEVER include onClose, series, or profile!
   useEffect(() => {
     isClosingRef.current = false;
     revealObjRef.current.val = 0;
@@ -148,9 +146,8 @@ const SeriesModalContent: React.FC<{
       gsap.killTweensOf(revealTarget);
       if (modalEl) gsap.killTweensOf(modalEl);
     };
-  }, []); // Strictly ONCE on mount!
+  }, []);
 
-  // Escape key handler & unified scroll freeze (Lenis + iOS Safari modal-lock)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') handleClose();
@@ -187,10 +184,9 @@ const SeriesModalContent: React.FC<{
       }}
       className="fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-6 select-none"
     >
-      {/* Live Volumetric WebGL Corona & Swirling FBM Smoke Aura Backdrop */}
+
       <PopupWebGLBackdrop accentColor={accent} reveal={0} onClose={handleClose} />
 
-      {/* Flat & Rock-Steady Series Video Window */}
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
@@ -199,7 +195,7 @@ const SeriesModalContent: React.FC<{
         }}
         className="relative z-10 series-modal-container flex flex-row items-stretch gap-3 w-[92vw] max-w-[1080px] bg-transparent border-none !shadow-none p-0 max-h-[86vh] min-[1500px]:flex-col min-[1500px]:w-[94vw] min-[1500px]:max-w-3xl min-[1500px]:bg-[#07070D] min-[1500px]:border min-[1500px]:border-white/10 min-[1500px]:rounded-2xl min-[1500px]:overflow-y-auto group scrollbar-thin scrollbar-thumb-white/20"
       >
-        {/* Left Panel (Details) - Solid dark obsidian bg-[#08080e], zero backdrop-blur */}
+
         <div className="series-modal-details order-1 min-[1500px]:order-2 w-[38%] bg-[#08080e] border border-white/10 rounded-xl p-4 sm:p-5 flex flex-col justify-start items-start overflow-hidden min-[1500px]:w-full min-[1500px]:bg-transparent min-[1500px]:border-none min-[1500px]:rounded-none min-[1500px]:p-6 min-[1500px]:sm:p-8 min-[1500px]:space-y-4 min-[1500px]:-mt-3 min-[1500px]:relative min-[1500px]:z-20">
           <div className="w-full flex-shrink-0">
             <div className="flex flex-wrap items-baseline gap-2">
@@ -225,10 +221,8 @@ const SeriesModalContent: React.FC<{
             </div>
           </div>
 
-          {/* Subtle divider on 2-column split */}
           <div className="w-full h-px bg-white/10 my-2 block min-[1500px]:hidden flex-shrink-0" />
 
-          {/* Grounded Story Summary - Full & Scrollable */}
           <div
             data-lenis-prevent="true"
             onWheel={(e) => e.stopPropagation()}
@@ -241,7 +235,6 @@ const SeriesModalContent: React.FC<{
           </div>
         </div>
 
-        {/* Right Panel (Video Player) - Solid dark obsidian bg-[#08080e], zero backdrop-blur */}
         <div className="series-modal-video-panel order-2 min-[1500px]:order-1 w-[62%] bg-[#08080e] border border-white/10 rounded-xl overflow-visible relative flex items-center justify-center min-[1500px]:w-full min-[1500px]:bg-transparent min-[1500px]:border-none min-[1500px]:rounded-none">
           <MemoCustomVideoPlayer
             key={series.id}

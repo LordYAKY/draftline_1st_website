@@ -1,7 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 
 interface WebGLShaderBannerProps {
-  variant: number; // 0 to 5
+  variant: number;
   isHovered: boolean;
 }
 
@@ -64,7 +64,7 @@ const FRAGMENT_SHADER = `
     float alpha = 0.0;
 
     if (uVariant == 0) {
-      // REAL VOLUMETRIC FIRE & BILLOWING SMOKE (Crimson Eclipse)
+
       vec2 q = vec2(fbm(p + vec2(0.0, -t * 1.6)), fbm(p + vec2(1.0, -t * 1.2)));
       float n = fbm(p * 1.8 + q * 2.2 - vec2(0.0, t * 2.4));
       float fireMask = pow(clamp(n * (1.35 - uv.y * 0.85), 0.0, 1.0), 1.8);
@@ -73,7 +73,7 @@ const FRAGMENT_SHADER = `
       col = mix(col, vec3(1.0, 0.95, 0.75), smoothstep(0.75, 1.0, fireMask));
       alpha = fireMask * (0.65 + uHover * 0.35);
     } else if (uVariant == 1) {
-      // REAL SHADER PLASMA RIFT & ATMOSPHERIC TEAR (Valkyrie 09)
+
       float warp = fbm(p * 2.0 + t * 0.8);
       float rift = 1.0 - abs(uv.y - 0.5 + (warp - 0.5) * 0.42) * 3.8;
       float bolts = pow(1.0 - abs(snoise(p * 4.5 + vec2(t * 2.0, warp * 3.0))), 6.0);
@@ -82,7 +82,7 @@ const FRAGMENT_SHADER = `
       col += vec3(0.85, 0.98, 1.0) * pow(energy, 3.0);
       alpha = clamp(energy * (0.7 + uHover * 0.3), 0.0, 1.0);
     } else if (uVariant == 2) {
-      // REAL CURL-WARPED VOLUMETRIC SMOKE CLOUDS (Ghost Runner)
+
       vec2 q = vec2(fbm(p + t * 0.4), fbm(p + vec2(5.2, 1.3) - t * 0.3));
       vec2 r = vec2(fbm(p + 3.5 * q + vec2(1.7, 9.2) + 0.3 * t), fbm(p + 3.5 * q + vec2(8.3, 2.8) + 0.25 * t));
       float smoke = fbm(p + 3.0 * r);
@@ -90,7 +90,7 @@ const FRAGMENT_SHADER = `
       col += vec3(0.6, 1.0, 0.85) * pow(smoke, 4.0) * 0.6;
       alpha = smoothstep(0.2, 0.85, smoke) * (0.65 + uHover * 0.3);
     } else if (uVariant == 3) {
-      // REAL SWIRLING SINGULARITY NEBULA VORTEX (Void Drifter)
+
       vec2 c = (uv - vec2(0.45, 0.5)) * vec2(2.2, 1.4);
       float r = length(c);
       float a = atan(c.y, c.x) + t * 1.2 - log(r + 0.08) * 2.8;
@@ -100,7 +100,7 @@ const FRAGMENT_SHADER = `
       col = mix(col, vec3(1.0, 0.3, 0.75), pow(ring, 2.2));
       alpha = clamp(ring * (0.7 + uHover * 0.3), 0.0, 1.0);
     } else if (uVariant == 4) {
-      // REAL MOLTEN MAGMA FISSURES & HEAT HAZE (Ashen Crown)
+
       vec2 q = vec2(fbm(p * 1.5 + t * 0.3), fbm(p * 1.5 - t * 0.2));
       float cracks = pow(1.0 - abs(snoise(p * 3.2 + q * 2.0)), 4.5);
       float smoke = fbm(p * 2.0 - vec2(0.0, t * 0.9));
@@ -108,7 +108,7 @@ const FRAGMENT_SHADER = `
       col += vec3(1.0, 0.88, 0.3) * pow(cracks, 2.0);
       alpha = clamp((cracks * 0.9 + smoke * 0.45) * (0.7 + uHover * 0.3), 0.0, 1.0);
     } else {
-      // REAL ANAMORPHIC ENERGY WAVE & STARLIGHT TURBULENCE (Solaris Blade)
+
       vec2 sheared = vec2(p.x + p.y * 1.6 - t * 2.2, p.y * 2.5);
       float wave = pow(1.0 - abs(snoise(sheared * 1.8)), 5.0);
       float mist = fbm(p * 2.2 + vec2(-t * 1.1, 0.0));
@@ -117,7 +117,6 @@ const FRAGMENT_SHADER = `
       alpha = clamp((wave * 0.95 + mist * 0.4) * (0.7 + uHover * 0.3), 0.0, 1.0);
     }
 
-    // Smooth horizontal edge vignette so it blends seamlessly with zero boxy edges
     float edgeFade = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.82, uv.x) * smoothstep(0.0, 0.15, uv.y) * smoothstep(1.0, 0.15, uv.y);
     gl_FragColor = vec4(col, alpha * edgeFade);
   }
@@ -135,7 +134,6 @@ export const WebGLShaderBanner: React.FC<WebGLShaderBannerProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // IntersectionObserver to pause rendering when scrolled out of view
     const observer = new IntersectionObserver(
       ([entry]) => {
         isVisibleRef.current = entry.isIntersecting;
@@ -151,7 +149,6 @@ export const WebGLShaderBanner: React.FC<WebGLShaderBannerProps> = ({
     }) || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
     if (!gl || gl.isContextLost()) return;
 
-    // Compile shaders
     const createShader = (type: number, source: string) => {
       const shader = gl.createShader(type);
       if (!shader) return null;
@@ -180,7 +177,6 @@ export const WebGLShaderBanner: React.FC<WebGLShaderBannerProps> = ({
     }
     gl.useProgram(program);
 
-    // Fullscreen quad buffer [-1, -1] to [1, 1]
     const quadBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
     gl.bufferData(

@@ -70,7 +70,7 @@ The "dist" folder contains your complete, finished HTML website.
      inside "dist" into your host's public_html folder.
   3. Your 3D website is now live on your domain!
 
-- FOR FREE CLOUD HOSTING (Netlify or Vercel):
+- FOR FREE CLOUD HOSTING (Netlify or Vercel) - (Can be used for testing):
   1. Go to https://app.netlify.com/drop (free account).
   2. Drag and drop the "dist" folder onto the page.
   3. Click "Domain Management" -> "Add Custom Domain" to link your .com!
@@ -94,4 +94,27 @@ re-upload the entire website when you want to make changes later:
      your web host.
 
 Your live website will update immediately!
+
+
+-------------------------------------------------------------------
+5. HOW TO CONNECT YOUR EMAIL TO THE CONTACT FORM
+-------------------------------------------------------------------
+Your website includes a built-in contact form so visitors can send
+inquiries straight to your inbox:
+
+1. Double-click OPEN-STUDIO-SETUP.bat and click the "Page Text" tab.
+2. Scroll down to "Contact Section":
+   - In "Inbox Email Address", enter the email address where you want
+     to receive visitor messages (e.g. contact@yourstudio.com).
+   - (Optional: If you use Formspree or Web3Forms, you can enter your
+     custom endpoint URL or access key in the optional field instead).
+3. Click "SAVE CHANGES".
+4. After you launch your website live on your domain:
+   - Visit your live website and open the contact form.
+   - Send yourself one test message.
+   - Check your inbox: FormSubmit will send you a 1-time email with an
+     "Activate" button. Click that link once to verify your inbox!
+   - From then on, all visitor inquiries from your website will be
+     delivered directly to your inbox with full message details!
+
 ===================================================================

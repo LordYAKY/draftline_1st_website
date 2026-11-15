@@ -12,9 +12,6 @@ declare const __PUBLIC_PANEL_IMAGES__: string[];
 
 export const PANEL_MEDIA_SOURCES: string[] = [];
 
-// ---------------------------------------------------------------------------
-// 1. Uniform Bento Grid Layout Generator
-// ---------------------------------------------------------------------------
 export interface LoadedPanelItem {
   img: HTMLImageElement;
   ratio: number;
@@ -94,12 +91,11 @@ function drawImageCover(
     sx = (imgW - sw) * 0.5;
   } else {
     sh = imgW / slotRatio;
-    sy = (imgH - sh) * 0.28; // Keep upper-center character faces in frame
+    sy = (imgH - sh) * 0.28;
   }
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
-// Pre-cached 1-tile halftone pattern (replaces 16,384 CPU arc() calls with 14 fillRects)
 function createHalftonePattern(ctx: CanvasRenderingContext2D, scale: number): CanvasPattern | null {
   const spacing = Math.max(12, Math.round(16 * scale));
   const tile = document.createElement('canvas');
@@ -132,7 +128,6 @@ function drawSlotClean(
   ctx.rect(sx, sy, sw, sh);
   ctx.clip();
 
-  // Raw artwork draw (grayscale + contrast + crimson grading runs on GPU shader, fixing iOS Safari!)
   if (img.complete && img.naturalWidth > 0) {
     drawImageCover(ctx, img, sx, sy, sw, sh);
   } else {
@@ -153,13 +148,11 @@ function drawSlotClean(
     }
   }
 
-  // Fast pattern halftone overlay
   if (halftonePattern) {
     ctx.fillStyle = halftonePattern;
     ctx.fillRect(sx, sy, sw, sh);
   }
 
-  // Subtle inner panel vignette
   const vigGrad = ctx.createRadialGradient(
     sx + sw * 0.5,
     sy + sh * 0.5,
@@ -175,7 +168,6 @@ function drawSlotClean(
 
   ctx.restore();
 
-  // Crisp 2px panel border
   ctx.save();
   ctx.strokeStyle = 'rgba(255, 65, 85, 0.28)';
   ctx.lineWidth = Math.max(1.5, 2 * scale);
@@ -183,9 +175,6 @@ function drawSlotClean(
   ctx.restore();
 }
 
-// ---------------------------------------------------------------------------
-// 2. GPU Manga Wall Shader (iOS-Safe Desaturation, Crimson Grade & Vignette)
-// ---------------------------------------------------------------------------
 const WALL_VERTEX_SHADER = `
   precision highp float;
   varying vec2 vUv;
@@ -214,31 +203,25 @@ const WALL_FRAGMENT_SHADER = `
     vec2 tiledUv = vUv * uRepeat + uOffset;
     vec3 raw = texture2D(uMap, tiledUv).rgb;
 
-    // 1. Hardware Rec.709 desaturation + S-curve manga ink contrast:
     float luma = dot(raw, vec3(0.2126, 0.7152, 0.0722));
     float ink = smoothstep(0.06, 0.88, luma);
     vec3 mono = mix(raw, vec3(ink), 0.88) * 0.76;
 
-    // 2. Crimson manga multiply + dynamic hover tint (Softened & widened 3x):
     vec3 crimsonBase = vec3(0.76, 0.09, 0.16);
     vec3 gradeColor = mix(crimsonBase, uTintColor, 0.10);
     vec3 col = mono * gradeColor * 1.15;
 
-    // 3. Wide, soft ambient cursor glow (3x radius, 65% less intensity):
     vec2 screenP = vClipPos.xy / max(vClipPos.w, 0.0001);
     float cursorDist = length((screenP - uPointer) * vec2(uAspect, 1.0));
     float cursorCore = exp(-cursorDist * cursorDist * 0.50);
     float cursorHalo = exp(-cursorDist * cursorDist * 0.15);
 
-    // Subtle ambient reveal & soft crimson warmth:
     vec3 revealTint = mix(gradeColor * 1.05, vec3(0.95, 0.90, 0.85), 0.18);
     col += col * (cursorHalo * 0.22) + revealTint * ink * (cursorCore * 0.07 + cursorHalo * 0.025);
 
-    // Subtle directional rim accent:
     float rimGlow = smoothstep(-0.3, 1.1, -screenP.x * 0.7 + screenP.y * 0.5) * 0.12;
     col += uRimColor * ink * rimGlow;
 
-    // 4. Screen-edge vignette gently lifted by the ambient glow:
     float vigDist = length(screenP * vec2(0.82, 0.95));
     float baseVignette = smoothstep(1.55, 0.42, vigDist);
     float effectiveVignette = clamp(baseVignette + cursorHalo * 0.28, 0.0, 1.0);
@@ -248,9 +231,6 @@ const WALL_FRAGMENT_SHADER = `
   }
 `;
 
-// ---------------------------------------------------------------------------
-// 3. Single Flat Full-Screen Endless Scrolling Background Plane
-// ---------------------------------------------------------------------------
 interface FlatMangaBackgroundProps {
   scrollProgress: number;
   tintColor: string;
@@ -273,7 +253,6 @@ function FlatMangaBackground({
   const paintedKeyRef = useRef<string>('');
   const pointerRef = useRef({ x: 0, y: 0 });
 
-  // Pre-allocated scratch colors & vectors (zero per-frame GC allocations)
   const scratchTint = useRef(new THREE.Color(steadyWallTint));
   const scratchRim = useRef(new THREE.Color(rimColor || '#E61E32'));
 
@@ -298,10 +277,8 @@ function FlatMangaBackground({
     return () => window.removeEventListener('pointermove', onMove);
   }, [gl]);
 
-  // Strict Power-of-Two 2048 x 2048 canvas dimension for crisp mipmapped texture
   const S = 2048;
 
-  // Initial Placeholder Texture (Frame 0: painted instantly so preloader never stalls)
   const initialTexture = useMemo(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 64;
@@ -322,7 +299,6 @@ function FlatMangaBackground({
     return tex;
   }, []);
 
-  // Single ShaderMaterial instance
   const wallMaterial = useMemo(() => {
     return new THREE.ShaderMaterial({
       vertexShader: WALL_VERTEX_SHADER,
@@ -340,7 +316,7 @@ function FlatMangaBackground({
       depthWrite: false,
       depthTest: false,
     });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -348,7 +324,6 @@ function FlatMangaBackground({
     };
   }, [wallMaterial]);
 
-  // Re-flag texture upload if WebGL context is restored
   useEffect(() => {
     const canvasEl = gl.domElement;
     const onRestored = () => {
@@ -362,7 +337,6 @@ function FlatMangaBackground({
 
   const sitePanels = data?.backgroundWall?.panels;
 
-  // Load images and paint the Power-of-Two Bento Canvas Texture
   useEffect(() => {
     let isCancelled = false;
     const rawUrls =
@@ -374,7 +348,6 @@ function FlatMangaBackground({
         ? CUSTOM_PANEL_URLS
         : getResolvedBackgroundPanels();
 
-    // Enforce Strict Manga Wall Panels Cap: Min 6, Max 48
     let panelUrls = rawUrls.slice(0, 48);
     if (panelUrls.length < 6 && panelUrls.length > 0) {
       const orig = [...panelUrls];
@@ -520,13 +493,11 @@ function FlatMangaBackground({
       meshRef.current.rotation.z = THREE.MathUtils.lerp(meshRef.current.rotation.z, targetTiltZ, tiltLerp);
     }
 
-    // Wrap UV offset modulo 1.0 so floating-point precision never degrades on mobile GPUs
     const scrollBoost = scrollProgress * 0.03;
     const uOffset = wallMaterial.uniforms.uOffset.value;
     uOffset.x = (uOffset.x + dt * 0.014 + scrollBoost * dt) % 1.0;
     uOffset.y = (uOffset.y + dt * 0.009 + scrollBoost * 0.65 * dt) % 1.0;
 
-    // Zero-GC color & pointer uniform interpolation (steady crimson/obsidian wall theme permanently)
     scratchTint.current.set(steadyWallTint);
     wallMaterial.uniforms.uTintColor.value.lerp(scratchTint.current, lerpAlpha);
 
@@ -559,9 +530,6 @@ function FlatMangaBackground({
   );
 }
 
-// ---------------------------------------------------------------------------
-// 4. Camera Director & Visibility Watcher
-// ---------------------------------------------------------------------------
 function CameraDirector() {
   const { camera } = useThree();
   useEffect(() => {
@@ -588,9 +556,6 @@ function SceneVisibilityWatcher() {
   return null;
 }
 
-// ---------------------------------------------------------------------------
-// 5. Master 3D Canvas Scene
-// ---------------------------------------------------------------------------
 interface AnimeSceneProps {
   scrollProgress: number;
   tintColor?: string;

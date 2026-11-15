@@ -26,7 +26,6 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen,
   const { data, themeColors } = useSiteData();
   const accent = themeColors?.primaryAccent || '#E61E32';
 
-  // Compute showreel poster unconditionally at top level (never after conditional returns!)
   const showreelPoster = useMemo(() => {
     const custom = data?.heroSection?.showreelThumbnail;
     if (custom) return custom;
@@ -45,7 +44,6 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen,
     return '';
   }, [data?.heroSection?.showreelThumbnail, data?.navbar?.showreelYoutubeUrl]);
 
-  // Graceful Animated Exit Choreography (Zero React re-renders during tween)
   const handleClose = useCallback(() => {
     if (isClosingRef.current) return;
     isClosingRef.current = true;
@@ -75,7 +73,6 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen,
     });
   }, []);
 
-  // Animate In: Background first, Cinema Window second
   useEffect(() => {
     if (!isOpen) return;
 
@@ -119,7 +116,6 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen,
     };
   }, [isOpen]);
 
-  // Escape key handler & unified scroll freeze (Lenis + iOS Safari modal-lock)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -153,14 +149,13 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen,
       }}
       className="fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-6 select-none"
     >
-      {/* Live Volumetric WebGL Corona */}
+
       <PopupWebGLBackdrop
         accentColor={accent}
         reveal={0}
         onClose={handleClose}
       />
 
-      {/* Cinema Video Window */}
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}

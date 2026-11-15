@@ -1,7 +1,7 @@
 import React from 'react';
 
 interface CinematicButtonEffectProps {
-  variant: number; // 0 to 5
+  variant: number;
   isHovered: boolean;
   title: string;
   color: string;
@@ -26,9 +26,7 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
   isHovered,
   title,
 }) => {
-  // =========================================================================
-  // VARIANT 0: CRIMSON ECLIPSE - GPU-Composited Glow & Offset
-  // =========================================================================
+
   if (variant === 0) {
     return (
       <div className="relative w-fit overflow-visible pr-6">
@@ -38,7 +36,7 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
             transform: isHovered ? 'translate3d(12px, 0, 0)' : 'translate3d(0, 0, 0)',
           }}
         >
-          {/* Cached GPU Glow Layer (opacity-only transition) */}
+
           <span
             aria-hidden="true"
             className={`${BASE_TEXT_CLASS} absolute inset-0 pointer-events-none transition-opacity duration-300`}
@@ -51,7 +49,6 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
             {title}
           </span>
 
-          {/* Crisp Foreground Typography */}
           <span
             className={`${BASE_TEXT_CLASS} relative text-white`}
             style={{ textShadow: '0 2px 6px rgba(0, 0, 0, 0.9)' }}
@@ -63,13 +60,10 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
     );
   }
 
-  // =========================================================================
-  // VARIANT 1: VALKYRIE 09 - Diagonal Blade Rift Slicing Letters in Half
-  // =========================================================================
   if (variant === 1) {
     return (
       <div className="relative w-fit overflow-visible pr-6">
-        {/* Top Half of Letters (Sheared Up-Left on Hover) */}
+
         <div
           className="relative transition-transform duration-300 ease-out will-change-transform"
           style={{
@@ -96,7 +90,6 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
           </span>
         </div>
 
-        {/* Bottom Half of Letters (Sheared Down-Right on Hover) */}
         <div
           aria-hidden="true"
           className="absolute inset-0 pr-6 pointer-events-none transition-transform duration-300 ease-out will-change-transform"
@@ -123,7 +116,6 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
           </span>
         </div>
 
-        {/* Horizontal Cyan Slash Line (GPU transform + opacity only) */}
         <div
           aria-hidden="true"
           className="absolute top-1/2 left-0 right-6 h-[2.5px] pointer-events-none transition-[transform,opacity] duration-300 ease-out will-change-transform"
@@ -139,13 +131,10 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
     );
   }
 
-  // =========================================================================
-  // VARIANT 2: GHOST RUNNER - Phantom Afterimage Letter Echoes
-  // =========================================================================
   if (variant === 2) {
     return (
       <div className="relative w-fit overflow-visible pr-6">
-        {/* Phantom Echo 1: Drifts Up & Left */}
+
         <span
           aria-hidden="true"
           className={`${BASE_TEXT_CLASS} absolute inset-0 pointer-events-none transition-[transform,opacity] duration-500 ease-out will-change-transform`}
@@ -159,7 +148,6 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
           {title}
         </span>
 
-        {/* Phantom Echo 2: Drifts Down & Right */}
         <span
           aria-hidden="true"
           className={`${BASE_TEXT_CLASS} absolute inset-0 pointer-events-none transition-[transform,opacity] duration-700 ease-out will-change-transform`}
@@ -173,7 +161,6 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
           {title}
         </span>
 
-        {/* Main Solid White Title */}
         <div
           className="relative z-10 transition-transform duration-300 ease-out will-change-transform"
           style={{
@@ -202,9 +189,6 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
     );
   }
 
-  // =========================================================================
-  // VARIANT 3: VOID DRIFTER - Chromatic Gravitational Lens Warp (Zero Reflow)
-  // =========================================================================
   if (variant === 3) {
     return (
       <div className="relative w-fit overflow-visible pr-6">
@@ -216,7 +200,7 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
               : 'translate3d(0, 0, 0) skewX(-2deg) scale3d(1, 1, 1)',
           }}
         >
-          {/* Magenta Gravitational Split Layer */}
+
           <span
             aria-hidden="true"
             className={`${BASE_TEXT_CLASS} absolute inset-0 pointer-events-none transition-[transform,opacity] duration-300 ease-out will-change-transform`}
@@ -230,7 +214,6 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
             {title}
           </span>
 
-          {/* Violet Gravitational Split Layer */}
           <span
             aria-hidden="true"
             className={`${BASE_TEXT_CLASS} absolute inset-0 pointer-events-none transition-[transform,opacity] duration-300 ease-out will-change-transform`}
@@ -244,7 +227,6 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
             {title}
           </span>
 
-          {/* Crisp Foreground Text */}
           <span
             className={`${BASE_TEXT_CLASS} relative text-white`}
             style={{ textShadow: '0 2px 6px rgba(0, 0, 0, 0.9)' }}
@@ -256,9 +238,6 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
     );
   }
 
-  // =========================================================================
-  // VARIANT 4: ASHEN CROWN - Liquid Molten Gold Typography
-  // =========================================================================
   if (variant === 4) {
     return (
       <div className="relative w-fit overflow-visible pr-6">
@@ -269,7 +248,7 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
             transform: isHovered ? 'translate3d(12px, 0, 0)' : 'translate3d(0, 0, 0)',
           }}
         >
-          {/* Separate Warm Amber Glow Layer (avoids combining background-clip with filter) */}
+
           <span
             aria-hidden="true"
             className={`${BASE_TEXT_CLASS} absolute inset-0 pointer-events-none transition-opacity duration-300`}
@@ -302,9 +281,6 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
     );
   }
 
-  // =========================================================================
-  // VARIANT 5: SOLARIS BLADE - Mirror-Sheen Free-Standing Typography
-  // =========================================================================
   return (
     <div className="relative w-fit overflow-visible pr-6">
       <style>{KEYFRAMES_CSS}</style>
@@ -314,7 +290,7 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
           transform: isHovered ? 'translate3d(12px, 0, 0)' : 'translate3d(0, 0, 0)',
         }}
       >
-        {/* Cached Sky-Cyan Glow Layer */}
+
         <span
           aria-hidden="true"
           className={`${BASE_TEXT_CLASS} absolute inset-0 pointer-events-none transition-opacity duration-300`}
@@ -327,7 +303,6 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
           {title}
         </span>
 
-        {/* Base White Title */}
         <span
           className={`${BASE_TEXT_CLASS} relative text-white`}
           style={{ textShadow: '0 2px 6px rgba(0, 0, 0, 0.9)' }}
@@ -335,7 +310,6 @@ export const CinematicButtonEffect: React.FC<CinematicButtonEffectProps> = React
           {title}
         </span>
 
-        {/* Specular Mirror-Blade Sheen Overlay */}
         <span
           aria-hidden="true"
           className={`${BASE_TEXT_CLASS} absolute inset-0 pointer-events-none transition-opacity duration-300`}

@@ -45,7 +45,6 @@ export const LandscapeGate: React.FC = () => {
     };
   }, []);
 
-  // Lock page scroll & broadcast visibility state so background WebGL canvases sleep while occluded
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -81,10 +80,8 @@ export const LandscapeGate: React.FC = () => {
     >
       <style>{KEYFRAMES_CSS}</style>
 
-      {/* Background Radial Glow */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(230,30,50,0.18)_0%,transparent_70%)] pointer-events-none" />
 
-      {/* Atmospheric Aura Ring (GPU-friendly radial gradient instead of heavy CSS blur-xl) */}
       <div className="relative w-36 h-36 mb-6 flex items-center justify-center">
         <div className="absolute inset-0 rounded-full border border-[#FF1E38]/25 animate-ping opacity-40" />
         <div
@@ -95,7 +92,6 @@ export const LandscapeGate: React.FC = () => {
           }}
         />
 
-        {/* GPU-Composited Rotating Phone SVG */}
         <div
           className="relative z-10 w-20 h-20 flex items-center justify-center will-change-transform"
           style={{ animation: 'phone-rotate-flip 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite' }}
@@ -160,7 +156,6 @@ export const LandscapeGate: React.FC = () => {
         </div>
       </div>
 
-      {/* Typography Block */}
       <div className="relative z-10 max-w-sm space-y-2">
         <h2 className="anime-title text-3xl sm:text-4xl text-white tracking-wide leading-tight">
           TURN YOUR PHONE SIDEWAYS

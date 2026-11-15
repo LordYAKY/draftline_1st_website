@@ -31,7 +31,7 @@ export function App() {
   return (
     <SiteDataProvider>
       <AppContent />
-      {/* Setup Admin is 100% locked to localhost .bat launch only — never accessible on Netlify */}
+
       {isLocalhost && <SetupAdmin />}
     </SiteDataProvider>
   );
@@ -50,14 +50,12 @@ function AppContent() {
     notifyPreloaderFinished();
   }, []);
 
-  // Update tintColor when themeColors change
   useEffect(() => {
     if (themeColors.wallTint) {
       setTintColor(themeColors.wallTint);
     }
   }, [themeColors.wallTint]);
 
-  // Dynamically update document title & favicon from brand config
   useEffect(() => {
     const title = data.brand?.browserTabTitle || 'Draftline Studio';
     document.title = title;
@@ -74,7 +72,6 @@ function AppContent() {
     link.href = faviconUrl;
   }, [data.brand?.faviconUrl]);
 
-  // Distinct modal interactive states
   const [isShowreelOpen, setIsShowreelOpen] = useState(false);
   const [selectedSeries, setSelectedSeries] = useState<SeriesDetail | null>(null);
   const [isContactOpen, setIsContactOpen] = useState(false);
@@ -82,7 +79,6 @@ function AppContent() {
 
   const lockedHeight = useLockedScreenHeight();
 
-  // Memoized modal handlers prevent child re-renders & player recreation
   const handleCloseShowreel = useCallback(() => setIsShowreelOpen(false), []);
   const handleCloseSeries = useCallback(() => setSelectedSeries(null), []);
   const handleOpenContactFromSeries = useCallback(() => {
@@ -98,17 +94,15 @@ function AppContent() {
 
   const lenisRef = useRef<Lenis | null>(null);
 
-  // Check touch device
   const isTouchDevice =
     typeof window !== 'undefined' &&
     ('ontouchstart' in window ||
       navigator.maxTouchPoints > 0 ||
       (window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
 
-  // Initialize Lenis Smooth Scroll ONLY on non-touch devices (Desktop PC)
   useEffect(() => {
     if (isTouchDevice) {
-      // 100% pure, untouched native browser touch scrolling on mobile phones
+
       (window as any).__lenis = null;
       lenisRef.current = null;
 
@@ -161,7 +155,6 @@ function AppContent() {
     };
   }, [isTouchDevice]);
 
-  // Freeze background page & 3D scroll camera whenever ANY popup/modal is open
   useEffect(() => {
     const isAnyModalOpen = isShowreelOpen || selectedSeries !== null || isContactOpen || isAboutOpen;
     if (isAnyModalOpen) {
@@ -193,12 +186,9 @@ function AppContent() {
         backgroundColor: themeColors.backgroundDark || '#050508',
       }}
     >
-      {/* 0. Landscape Gate Screen for Portrait Touch Devices */}
+
       <LandscapeGate />
 
-      {/* ========================================================================= */}
-      {/* 1. SEAMLESS SINGLE-CANVAS 3D SCENE (With 3D Character Zoom & Shaders)     */}
-      {/* ========================================================================= */}
       <Suspense fallback={null}>
         <AnimeScene
           scrollProgress={scrollProgress}
@@ -208,7 +198,6 @@ function AppContent() {
         />
       </Suspense>
 
-      {/* Full-Screen Subtle Dark Radial Vignette Overlay Between 3D Canvas and UI (Locked height prevents address-bar jump) */}
       <div
         className="pointer-events-none bg-[radial-gradient(circle_at_center,rgba(5,5,8,0.35)_0%,rgba(5,5,8,0.78)_100%)] will-change-transform"
         style={{
@@ -224,9 +213,6 @@ function AppContent() {
         }}
       />
 
-      {/* ========================================================================= */}
-      {/* 2. ISOLATED SOLID BLACK PRELOADER (100% Solid Opaque -> 0.7s GSAP Burst)   */}
-      {/* ========================================================================= */}
       {!isExploded && (
         <Preloader
           onBurnStart={handleBurnStart}
@@ -234,9 +220,6 @@ function AppContent() {
         />
       )}
 
-      {/* ========================================================================= */}
-      {/* 3. FOREGROUND EDITORIAL CONTENT (Revealed cleanly during burn wave)       */}
-      {/* ========================================================================= */}
       <div
         className="transition-opacity duration-300 landscape-cinema-content relative z-10 w-full pointer-events-auto"
         style={{
@@ -244,7 +227,7 @@ function AppContent() {
           pointerEvents: isExploded ? 'auto' : 'none',
         }}
       >
-        {/* Top Navbar with Dark Black Gradient Backdrop (Zero blur across all devices) */}
+
         <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-[#050508]/90 via-[#050508]/50 to-transparent border-none px-6 sm:px-10 py-4 sm:py-6 flex items-center justify-between pointer-events-auto select-none">
           <div className="flex items-center gap-2 sm:gap-4 md:gap-6 flex-shrink-0 select-none">
             <a
@@ -254,7 +237,6 @@ function AppContent() {
               <Logo3D />
             </a>
 
-            {/* Frameless Top-Bar Typography: Concept Demo & Contra Link */}
             {data.promoBanner.enabled && (
               <a
                 href={data.promoBanner.url}
@@ -270,7 +252,7 @@ function AppContent() {
                 >
                   {data.promoBanner.ctaText}
                 </span>
-                {/* Sleek bottom laser line on hover */}
+
                 <span
                   className="absolute bottom-0 left-0 w-full h-[1.5px] scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left"
                   style={{
@@ -281,7 +263,6 @@ function AppContent() {
             )}
           </div>
 
-          {/* Awwwards Stationary Top Nav Links: Behind the Scene, Works, Who Are We? */}
           <nav className="flex items-center gap-3 sm:gap-6 flex-shrink-0 select-none whitespace-nowrap">
             <RollingNavButton
               label="BEHIND THE SCENE"
@@ -314,7 +295,6 @@ function AppContent() {
           </nav>
         </header>
 
-        {/* FOREGROUND EDITORIAL SECTIONS (Distinct Actions per Section) */}
         <StudioOverlay
           onOpenShowreel={() => setIsShowreelOpen(true)}
           onOpenSeries={(series) => setSelectedSeries(series)}
@@ -322,24 +302,16 @@ function AppContent() {
           onHoverSeries={() => {}}
         />
 
-        {/* Sleek Right-Edge Vertical Mini-Scroller (Touchpad & Quick Jump) */}
         <PageMiniScroller />
       </div>
 
-      {/* Shared Pre-Mounted WebGL Popup Backdrop (0ms Click Stutter) */}
       <SharedPopupWebGLBackdrop />
 
-      {/* ========================================================================= */}
-      {/* 5. SECTION 1: CINEMA SHOWREEL MODAL (Real Video Player + Timer + Quality) */}
-      {/* ========================================================================= */}
       <ShowreelModal
         isOpen={isShowreelOpen}
         onClose={handleCloseShowreel}
       />
 
-      {/* ========================================================================= */}
-      {/* 6. SECTION 3: CENTER-SCREEN EXPLOSIVE SERIES MODALS (Hover Trailer)       */}
-      {/* ========================================================================= */}
       <SeriesModal
         series={selectedSeries}
         isOpen={!!selectedSeries}
@@ -347,17 +319,11 @@ function AppContent() {
         onOpenContact={handleOpenContactFromSeries}
       />
 
-      {/* ========================================================================= */}
-      {/* 7. SECTION 4 & FOOTER: CENTER-SCREEN EXPLOSIVE CONTACT MODAL              */}
-      {/* ========================================================================= */}
       <ContactModal
         isOpen={isContactOpen}
         onClose={handleCloseContact}
       />
 
-      {/* ========================================================================= */}
-      {/* 8. NAVBAR: UNIQUE ABOUT DRAFTLINE STUDIO MODAL (Editorial Overview)       */}
-      {/* ========================================================================= */}
       <AboutStudioModal
         isOpen={isAboutOpen}
         onClose={handleCloseAbout}

@@ -13,10 +13,8 @@ export const Logo3D: React.FC = () => {
     if (isAnimatingRef.current) return;
     isAnimatingRef.current = true;
 
-    // Filter out null refs
     const validChars = charsRef.current.filter(Boolean) as HTMLSpanElement[];
 
-    // GSAP Staggered 3D Wave Flip Across Letters (100% borderless, zero glow boxes)
     gsap.to(validChars, {
       rotationY: '+=360',
       y: -3,
@@ -36,7 +34,6 @@ export const Logo3D: React.FC = () => {
     });
   };
 
-  // Auto trigger every 7 seconds
   useEffect(() => {
     const interval = setInterval(() => {
       triggerWave();
@@ -52,7 +49,7 @@ export const Logo3D: React.FC = () => {
       className="relative select-none cursor-pointer py-1.5 px-1 group flex items-center bg-transparent"
       style={{ perspective: '1000px', background: 'transparent' }}
     >
-      {/* 3D Wave Typography: DRAFTLINE with 100% Transparent Background & Pure CSS Text-Shadow */}
+
       <div
         className="header-logo relative flex items-center font-shoulders font-black text-3xl sm:text-4xl tracking-wider uppercase text-white py-1 bg-transparent whitespace-nowrap select-none"
         style={{ transformStyle: 'preserve-3d', background: 'transparent' }}

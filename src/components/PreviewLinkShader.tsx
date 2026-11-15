@@ -31,22 +31,18 @@ const FRAGMENT_SHADER = `
   void main() {
     vec2 uv = gl_FragCoord.xy / uResolution.xy;
 
-    // Smooth horizontal and bottom edge feathering (zero rectangular borders)
     float edgeFadeX = smoothstep(0.01, 0.16, uv.x) * smoothstep(0.99, 0.84, uv.x);
     float edgeFadeBottom = smoothstep(0.0, 0.22, uv.y);
 
-    // 1. Razor-clean glowing horizontal energy seam along top border (uv.y = 1.0)
     float distFromTop = 1.0 - uv.y;
     float topSeamHot = smoothstep(0.025, 0.0, distFromTop) * 3.2;
     float topSeamGlow = smoothstep(0.14, 0.0, distFromTop) * 1.5;
     float seam = (topSeamHot + topSeamGlow) * edgeFadeX;
 
-    // 2. Smooth downward volumetric light-wash + downward shockwave pulse on series switch
     float downwardWash = pow(uv.y, 2.0) * 0.72 * edgeFadeX * edgeFadeBottom;
     float waveFront = (1.0 - uPulse) * 0.72;
     float pulseWave = exp(-pow((distFromTop - waveFront) * 8.5, 2.0)) * uPulse * 0.85 * edgeFadeX * edgeFadeBottom;
 
-    // 3. Subtle rising micro-embers in activeSeries.color
     float t = uTime * 0.75;
     float embers = 0.0;
     for (int i = 0; i < 7; i++) {
@@ -151,7 +147,7 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
 
   useEffect(() => {
     syncLoopState();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [isPopupOpen]);
 
   useEffect(() => {
@@ -283,7 +279,6 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
       lastTimeRef.current = now;
       elapsedRef.current = (elapsedRef.current + dt) % 600.0;
 
-      // Frame-rate independent exponential smoothing
       const colorAlpha = 1.0 - Math.exp(-7.5 * dt);
       const cur = currentColorRef.current;
       const tgt = targetColorRef.current;
@@ -336,7 +331,7 @@ export const PreviewLinkShader: React.FC<PreviewLinkShaderProps> = ({
       if (vs) gl.deleteShader(vs);
       if (fs) gl.deleteShader(fs);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
   return (
