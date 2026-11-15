@@ -41,133 +41,133 @@
     "wheelItems": [
       {
         "id": "stage-01",
-        "title": "Singapore stage",
+        "title": "Sample #1",
         "description": "Picture from our big appearance on stage in Singapore back in 2025.",
         "image": "/wheel/1.png",
         "accentColor": "#FF1E38"
       },
       {
         "id": "stage-02",
-        "title": "concept art #1",
+        "title": "Sample #2",
         "description": "sketch for the upcoming series anime!",
         "image": "/wheel/2.png",
         "accentColor": "#FF6B00"
       },
       {
         "id": "stage-03",
-        "title": "our in studio cosplayer",
+        "title": "Sample #3",
         "description": "Say hi to our in studio cosplayer @ritabae.",
         "image": "/wheel/3.png",
         "accentColor": "#FFB800"
       },
       {
         "id": "stage-04",
-        "title": "Branch animators",
+        "title": "Sample #4",
         "description": "A look into our in studio animators working to achieve the deadline",
         "image": "/wheel/5.png",
         "accentColor": "#00E5FF"
       },
       {
         "id": "stage-05",
-        "title": "3d scene of xinyi",
+        "title": "Sample #5",
         "description": "protagonist xinyi in our famous 3D animation series.",
         "image": "/wheel/6.png",
         "accentColor": "#00F59B"
       },
       {
         "id": "stage-06",
-        "title": "collab #1",
+        "title": "Sample #6",
         "description": "In partnership with our friends at [...] studio.",
         "image": "/wheel/7.jpg",
         "accentColor": "#A855F7"
       },
       {
         "id": "stage-07",
-        "title": "Original 3D dragon",
+        "title": "Sample #7",
         "description": "Behind the scenes shot of our goofy dragon.",
         "image": "/wheel/8.png",
         "accentColor": "#38BDF8"
       },
       {
         "id": "stage-08",
-        "title": "masterpiece in progress",
+        "title": "Sample #8",
         "description": "Orchestra of the century in the progress of making a masterpiece.",
         "image": "/wheel/9.png",
         "accentColor": "#FF1E38"
       },
       {
         "id": "stage-09",
-        "title": "2nd anniversary collab",
+        "title": "Sample #9",
         "description": "What's better than celebrating the 2nd anniversary of our game.",
         "image": "/wheel/10.jpg",
         "accentColor": "#FF6B00"
       },
       {
         "id": "stage-10",
-        "title": "painted with passion",
+        "title": "Sample #10",
         "description": "Our in studio artist @gomezgori making some nice art.",
         "image": "/wheel/11.jpg",
         "accentColor": "#FFB800"
       },
       {
         "id": "stage-11",
-        "title": "draftline animecon",
+        "title": "Sample #11",
         "description": "Shot of Draftline having fun at Animecon 2024.",
         "image": "/wheel/12.jpg",
         "accentColor": "#00E5FF"
       },
       {
         "id": "stage-12",
-        "title": "Game of the year",
+        "title": "Sample #12",
         "description": "Fast-paced rogue game in partnership with studio uzu.",
         "image": "/wheel/13.jpg",
         "accentColor": "#00F59B"
       },
       {
         "id": "stage-13",
-        "title": "Draftline x wuthering waves",
+        "title": "Sample #13",
         "description": "Our in studio cosplayers having fun alongside the mascots of Wuthering waves in another con. ",
         "image": "/wheel/14.webp",
         "accentColor": "#A855F7"
       },
       {
         "id": "stage-14",
-        "title": "Concept art #2",
+        "title": "Sample #14",
         "description": "Character sketches idea.",
         "image": "/wheel/15.jpg",
         "accentColor": "#38BDF8"
       },
       {
         "id": "stage-15",
-        "title": "Visual art",
+        "title": "Sample #15",
         "description": "Impact frame animation draft with motion lines.",
         "image": "/wheel/16.jpg",
         "accentColor": "#FF1E38"
       },
       {
         "id": "stage-16",
-        "title": "our animation secret",
+        "title": "Sample #16",
         "description": "You will never get our secret at Draftline but you can hire us!",
         "image": "/wheel/17.jpeg",
         "accentColor": "#FF6B00"
       },
       {
         "id": "stage-17",
-        "title": "Sneak peak #1",
+        "title": "Sample #17",
         "description": "Sneak peak at our planners in the Asian branch.",
         "image": "/wheel/18.jpg",
         "accentColor": "#FFB800"
       },
       {
         "id": "stage-18",
-        "title": "oNE PUNCH DUDE",
+        "title": "Sample #18",
         "description": "Tsukubi of One Punch Dude appearance as seen from our previous teasers. ",
         "image": "/wheel/19.jpg",
         "accentColor": "#00E5FF"
       },
       {
         "id": "stage-19",
-        "title": "Little lamp of redemption",
+        "title": "Sample #19",
         "description": "Our clay game in action! Little Lamp of Redemption.",
         "image": "/wheel/20.jpg",
         "accentColor": "#00F59B"
@@ -196,13 +196,13 @@
         "color": "#FF1E38",
         "previewImage": "/nowstreaming/GhostInTheShell.jpg",
         "trailerYoutubeUrl": "https://www.youtube.com/watch?v=NpEaa2P7qZI",
-        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"
+        "trailerFallbackVideoUrl": ""
       },
       {
         "id": "valkyrie-09",
         "title": "LEAGUE OF LEGENDS",
         "category": "Movie",
-        "episodesOrLength": "",
+        "episodesOrLength": "Unknown",
         "director": "Asuka Tachibana",
         "partnerOrCredit": "In Collaboration with Square Enix",
         "synopsis": "the expansive universe of League of Legends, focusing on the deep social, political, and magical divide between two iconic cities: Piltover and Zaun",
@@ -215,7 +215,7 @@
         "color": "#00C8FF",
         "previewImage": "/nowstreaming/LeagueOfLegends.jpg",
         "trailerYoutubeUrl": "https://www.youtube.com/watch?v=NpEaa2P7qZI",
-        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4"
+        "trailerFallbackVideoUrl": ""
       },
       {
         "id": "ghost-runner",
@@ -233,7 +233,7 @@
         "color": "#00F59B",
         "previewImage": "/nowstreaming/LookBack.png",
         "trailerYoutubeUrl": "https://www.youtube.com/watch?v=NpEaa2P7qZI",
-        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+        "trailerFallbackVideoUrl": ""
       },
       {
         "id": "void-drifter",
@@ -251,7 +251,7 @@
         "color": "#A855F7",
         "previewImage": "/nowstreaming/StarWarsTheAnimation.jpeg",
         "trailerYoutubeUrl": "https://www.youtube.com/watch?v=NpEaa2P7qZI",
-        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4"
+        "trailerFallbackVideoUrl": ""
       },
       {
         "id": "ashen-crown",
@@ -270,7 +270,7 @@
         "color": "#FFB800",
         "previewImage": "/nowstreaming/TatamiGalaxy.jpeg",
         "trailerYoutubeUrl": "https://www.youtube.com/watch?v=NpEaa2P7qZI",
-        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
+        "trailerFallbackVideoUrl": ""
       },
       {
         "id": "solaris-blade",
@@ -289,25 +289,7 @@
         "color": "#38BDF8",
         "previewImage": "/nowstreaming/ToBeHeroX.jpg",
         "trailerYoutubeUrl": "https://www.youtube.com/watch?v=NpEaa2P7qZI",
-        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4"
-      },
-      {
-        "id": "series-1794755084813",
-        "title": "NEW PROJECT 7",
-        "category": "TV Series",
-        "episodesOrLength": "12 Episodes",
-        "director": "Studio Director",
-        "partnerOrCredit": "Original Draftline Production",
-        "synopsis": "A high-impact original story in production at our studio.",
-        "tags": [
-          "Anime",
-          "Action",
-          "Original IP"
-        ],
-        "color": "#E61E32",
-        "previewImage": "/nowstreaming/LeagueOfLegends.jpg",
-        "trailerYoutubeUrl": "",
-        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"
+        "trailerFallbackVideoUrl": ""
       }
     ]
   },

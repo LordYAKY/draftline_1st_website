@@ -26,6 +26,25 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen,
   const { data, themeColors } = useSiteData();
   const accent = themeColors?.primaryAccent || '#E61E32';
 
+  // Compute showreel poster unconditionally at top level (never after conditional returns!)
+  const showreelPoster = useMemo(() => {
+    const custom = data?.heroSection?.showreelThumbnail;
+    if (custom) return custom;
+    const safeShowreelImages =
+      typeof __PUBLIC_SHOWREEL_IMAGES__ !== 'undefined' && Array.isArray(__PUBLIC_SHOWREEL_IMAGES__)
+        ? __PUBLIC_SHOWREEL_IMAGES__
+        : [];
+    if (safeShowreelImages.length > 0) {
+      return safeShowreelImages[0];
+    }
+    const ytUrl = data?.navbar?.showreelYoutubeUrl;
+    const ytId = extractYouTubeId(ytUrl);
+    if (ytId) {
+      return `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
+    }
+    return '';
+  }, [data?.heroSection?.showreelThumbnail, data?.navbar?.showreelYoutubeUrl]);
+
   // Graceful Animated Exit Choreography (Zero React re-renders during tween)
   const handleClose = useCallback(() => {
     if (isClosingRef.current) return;
@@ -82,7 +101,7 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen,
           scale: 1.0,
           y: 0,
           duration: 0.36,
-          delay: 0.28,
+          delay: 0.18,
           ease: 'back.out(1.3)',
           onComplete: () => {
             if (modalRef.current) {
@@ -125,19 +144,6 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen,
 
   if (!isOpen) return null;
 
-  const showreelPoster = useMemo(() => {
-    const custom = data.heroSection?.showreelThumbnail;
-    if (custom) return custom;
-    if (typeof __PUBLIC_SHOWREEL_IMAGES__ !== 'undefined' && __PUBLIC_SHOWREEL_IMAGES__.length > 0) {
-      return __PUBLIC_SHOWREEL_IMAGES__[0];
-    }
-    const ytId = extractYouTubeId(data.navbar.showreelYoutubeUrl);
-    if (ytId) {
-      return `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
-    }
-    return '';
-  }, [data.heroSection?.showreelThumbnail, data.navbar.showreelYoutubeUrl]);
-
   return (
     <div
       data-lenis-prevent="true"
@@ -164,10 +170,10 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen,
         className="relative z-10 showreel-modal-container max-lg:w-[37vw] max-lg:max-w-[295px] max-lg:h-auto lg:w-full lg:max-w-4xl rounded-xl bg-transparent border border-white/15 overflow-visible"
       >
         <MemoCustomVideoPlayer
-          youtubeUrl={data.navbar.showreelYoutubeUrl}
-          fallbackVideoUrl={data.navbar.showreelFallbackVideoUrl || DEFAULT_SHOWREEL_FALLBACK}
+          youtubeUrl={data?.navbar?.showreelYoutubeUrl}
+          fallbackVideoUrl={data?.navbar?.showreelFallbackVideoUrl || DEFAULT_SHOWREEL_FALLBACK}
           posterUrl={showreelPoster}
-          title={data.navbar.showreelTitle}
+          title={data?.navbar?.showreelTitle || 'Showreel'}
           accentColor={accent}
           onClose={handleClose}
         />

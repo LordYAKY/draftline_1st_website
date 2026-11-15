@@ -5,7 +5,12 @@ import path from 'path';
 
 function scanPublicMediaFolder(folderName: string): string[] {
   const dirPath = path.resolve(__dirname, 'public', folderName);
-  if (!fs.existsSync(dirPath)) return [];
+  if (!fs.existsSync(dirPath)) {
+    try {
+      fs.mkdirSync(dirPath, { recursive: true });
+    } catch (e) {}
+    return [];
+  }
   return fs
     .readdirSync(dirPath)
     .filter((file) => /\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(file))
