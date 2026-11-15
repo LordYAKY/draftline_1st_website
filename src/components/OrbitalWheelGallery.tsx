@@ -58,7 +58,7 @@ const rawWheelImages =
 
 const wheelImageCount = rawWheelImages.length;
 export const TOTAL_CARDS = wheelImageCount;
-export const VISIBLE_SLOTS = wheelImageCount <= 24 ? Math.max(8, wheelImageCount) : 22;
+export const VISIBLE_SLOTS = Math.min(40, Math.max(8, wheelImageCount));
 
 const defaultWheelAccents = [
   '#FF1E38',
@@ -316,12 +316,14 @@ function InkEmberVortex({
   wheelAngleRef,
   wheelVelocityRef,
   hoveredCardIndexRef,
+  visibleSlots = 21,
   isMobile = false,
   isVisible = true,
 }: {
   wheelAngleRef: React.MutableRefObject<number>;
   wheelVelocityRef: React.MutableRefObject<number>;
   hoveredCardIndexRef?: React.MutableRefObject<number | null>;
+  visibleSlots?: number;
   isMobile?: boolean;
   isVisible?: boolean;
 }) {
@@ -388,7 +390,7 @@ function InkEmberVortex({
       const finalWheelAngle = wheelAngleRef.current;
       if (isHoveringPic && hoveredCardIndexRef && hoveredCardIndexRef.current !== null) {
         const hoveredSlot = hoveredCardIndexRef.current;
-        hoveredThetaRef.current = (hoveredSlot / 21) * Math.PI * 2 + finalWheelAngle;
+        hoveredThetaRef.current = (hoveredSlot / Math.max(visibleSlots, 8)) * Math.PI * 2 + finalWheelAngle;
       }
 
       const targetWave = THREE.MathUtils.clamp(Math.abs(speed) * 7.5, 0.0, 0.75);
@@ -568,13 +570,7 @@ function SingleWheelSlot({
     const depthNorm = THREE.MathUtils.clamp((z + 2.9) / 4.4, 0.0, 1.0);
     const baseScale = THREE.MathUtils.mapLinear(z, -2.9, 1.5, 0.46, 1.02);
 
-    let itemIndex: number;
-    if (totalItems <= 24) {
-      itemIndex = totalItems > 0 ? slotIdx % totalItems : 0;
-    } else {
-      const lap = Math.floor((theta + Math.PI) / (Math.PI * 2));
-      itemIndex = ((slotIdx - lap * visibleSlots) % totalItems + totalItems) % totalItems;
-    }
+    const itemIndex = totalItems > 0 ? slotIdx % totalItems : 0;
     const card = (wheelItems && wheelItems[itemIndex]) || (wheelItems && wheelItems[0]) || fallbackCard;
 
     meshRef.current.userData = { slotIndex: slotIdx, itemIndex, card };
@@ -1000,6 +996,7 @@ function SingleWheelScene({
         wheelAngleRef={currentAngleRef}
         wheelVelocityRef={velocityRef}
         hoveredCardIndexRef={hoveredCardIndexRef}
+        visibleSlots={visibleSlots}
         isMobile={isMobile}
         isVisible={isVisible}
       />
@@ -1198,9 +1195,12 @@ export const OrbitalWheelGallery: React.FC = () => {
     }));
   }, [siteWheelItems]);
 
-  const totalItems = Math.max(1, resolvedWheelItems.length);
-  const visibleSlots = totalItems <= 24 ? Math.max(8, totalItems) : 22;
-  const sizeFactor = THREE.MathUtils.clamp(19 / visibleSlots, 0.85, 1.35);
+  const totalItems = Math.min(40, Math.max(8, resolvedWheelItems.length));
+  const visibleSlots = totalItems;
+  const sizeFactor =
+    visibleSlots <= 21
+      ? THREE.MathUtils.clamp(19 / visibleSlots, 0.92, 1.35)
+      : THREE.MathUtils.clamp(20 / visibleSlots, 0.56, 0.95);
 
   const hoveredCardIndexRef = useRef<number | null>(null);
   const [lightboxCard, setLightboxCard] = useState<FloatingCardData | null>(null);

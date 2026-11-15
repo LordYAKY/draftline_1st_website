@@ -31,7 +31,7 @@
     "brushSubtitle": "Unforgettable",
     "description": "We turn ideas into iconic anime series, trailers, and comics people can’t stop watching.",
     "ctaButtonText": "Watch More!",
-    "showreelThumbnail": ""
+    "showreelThumbnail": "/showreel/showreel_thumb.jpg"
   },
   "bigScreenSection": {
     "headline": "BUILT FOR THE BIG SCREEN",
@@ -290,6 +290,24 @@
         "previewImage": "/nowstreaming/ToBeHeroX.jpg",
         "trailerYoutubeUrl": "https://www.youtube.com/watch?v=NpEaa2P7qZI",
         "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4"
+      },
+      {
+        "id": "series-1794755084813",
+        "title": "NEW PROJECT 7",
+        "category": "TV Series",
+        "episodesOrLength": "12 Episodes",
+        "director": "Studio Director",
+        "partnerOrCredit": "Original Draftline Production",
+        "synopsis": "A high-impact original story in production at our studio.",
+        "tags": [
+          "Anime",
+          "Action",
+          "Original IP"
+        ],
+        "color": "#E61E32",
+        "previewImage": "/nowstreaming/LeagueOfLegends.jpg",
+        "trailerYoutubeUrl": "",
+        "trailerFallbackVideoUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"
       }
     ]
   },

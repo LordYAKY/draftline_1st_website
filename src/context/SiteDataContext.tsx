@@ -180,6 +180,9 @@ export function getActiveImageUrls(sData: SiteData): string[] {
   if (sData.aboutStudio?.bannerImage) {
     urls.push(sData.aboutStudio.bannerImage);
   }
+  if (sData.heroSection?.showreelThumbnail) {
+    urls.push(sData.heroSection.showreelThumbnail);
+  }
   if (Array.isArray(sData.bigScreenSection?.wheelItems)) {
     sData.bigScreenSection.wheelItems.forEach((w) => {
       if (w?.image) urls.push(w.image);
