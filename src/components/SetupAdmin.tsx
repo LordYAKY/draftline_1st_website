@@ -144,13 +144,6 @@ export const SetupAdmin: React.FC = () => {
         )}
 
         <div className="flex items-center gap-3">
-          {hasUnsavedChanges && !saveStatus && (
-            <span className="text-[11px] text-[#FFB800] uppercase tracking-wider font-bold flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#FFB800] animate-pulse" />
-              Previewing Live
-            </span>
-          )}
-
           <button
             onClick={handleSave}
             disabled={isSaving}
