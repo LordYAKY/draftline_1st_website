@@ -1,8 +1,10 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback, useMemo } from 'react';
 import gsap from 'gsap';
 import { PopupWebGLBackdrop, setSharedBackdropReveal } from './PopupWebGLBackdrop';
-import { CustomVideoPlayer } from './CustomVideoPlayer';
+import { CustomVideoPlayer, extractYouTubeId } from './CustomVideoPlayer';
 import { useSiteData } from '../context/SiteDataContext';
+
+declare const __PUBLIC_SHOWREEL_IMAGES__: string[];
 
 interface ShowreelModalProps {
   isOpen: boolean;
@@ -123,6 +125,19 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen,
 
   if (!isOpen) return null;
 
+  const showreelPoster = useMemo(() => {
+    const custom = data.heroSection?.showreelThumbnail;
+    if (custom) return custom;
+    if (typeof __PUBLIC_SHOWREEL_IMAGES__ !== 'undefined' && __PUBLIC_SHOWREEL_IMAGES__.length > 0) {
+      return __PUBLIC_SHOWREEL_IMAGES__[0];
+    }
+    const ytId = extractYouTubeId(data.navbar.showreelYoutubeUrl);
+    if (ytId) {
+      return `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
+    }
+    return '';
+  }, [data.heroSection?.showreelThumbnail, data.navbar.showreelYoutubeUrl]);
+
   return (
     <div
       data-lenis-prevent="true"
@@ -151,7 +166,7 @@ export const ShowreelModal: React.FC<ShowreelModalProps> = React.memo(({ isOpen,
         <MemoCustomVideoPlayer
           youtubeUrl={data.navbar.showreelYoutubeUrl}
           fallbackVideoUrl={data.navbar.showreelFallbackVideoUrl || DEFAULT_SHOWREEL_FALLBACK}
-          posterUrl={data.aboutStudio.bannerImage || '/about/1.jpg'}
+          posterUrl={showreelPoster}
           title={data.navbar.showreelTitle}
           accentColor={accent}
           onClose={handleClose}

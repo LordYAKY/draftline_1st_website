@@ -8,6 +8,7 @@ declare const __PUBLIC_PANEL_IMAGES__: string[];
 declare const __PUBLIC_WHEEL_IMAGES__: string[];
 declare const __PUBLIC_STREAMING_IMAGES__: string[];
 declare const __PUBLIC_ABOUT_IMAGES__: string[];
+declare const __PUBLIC_SHOWREEL_IMAGES__: string[];
 declare const __IMAGE_TINY_PREVIEWS__: Record<string, string>;
 
 export interface WheelItemConfig {
@@ -58,6 +59,7 @@ export interface SiteConfig {
     brushSubtitle: string;
     description: string;
     ctaButtonText: string;
+    showreelThumbnail?: string;
   };
   bigScreenSection: {
     headline: string;
@@ -116,6 +118,9 @@ export const IMAGE_TINY_PREVIEWS: Record<string, string> =
 
 export const CUSTOM_ABOUT_IMAGES: string[] =
   typeof __PUBLIC_ABOUT_IMAGES__ !== 'undefined' ? __PUBLIC_ABOUT_IMAGES__ : [];
+
+export const CUSTOM_SHOWREEL_IMAGES: string[] =
+  typeof __PUBLIC_SHOWREEL_IMAGES__ !== 'undefined' ? __PUBLIC_SHOWREEL_IMAGES__ : [];
 
 // ----------------------------------------------------------------------------
 // GROUNDED PRODUCTION NOTES (Simple, Realistic Studio Copy)
@@ -261,6 +266,7 @@ export const siteConfig: SiteConfig = {
     description:
       'We turn bold ideas into iconic anime series, trailers, and comics people can’t stop watching.',
     ctaButtonText: 'Watch Showreel',
+    showreelThumbnail: '',
   },
 
   // 4. BIG SCREEN SECTION (Section 2 & 3D Wheel Gallery)

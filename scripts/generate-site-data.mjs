@@ -198,6 +198,7 @@ const siteData = {
     brushSubtitle: 'Unforgettable',
     description: 'We turn bold ideas into iconic anime series, trailers, and comics people can’t stop watching.',
     ctaButtonText: 'Watch Showreel',
+    showreelThumbnail: '',
   },
   bigScreenSection: {
     headline: 'BUILT FOR THE BIG SCREEN',

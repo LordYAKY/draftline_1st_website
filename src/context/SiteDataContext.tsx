@@ -40,6 +40,7 @@ export interface HeroSectionConfig {
   brushSubtitle: string;
   description: string;
   ctaButtonText: string;
+  showreelThumbnail?: string;
 }
 
 export interface BigScreenSectionConfig {

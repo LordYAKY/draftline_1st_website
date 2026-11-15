@@ -42,11 +42,12 @@ web host:
 
    * Shortcut for Adding Many Pictures at Once:
      You can also copy-paste compressed .jpg or .png images directly into
-     the 4 folders inside the "public" folder:
+     the 5 folders inside the "public" folder:
      - public/panels/        (Moving background wall)
      - public/wheel/         (Rotating 3D wheel)
      - public/nowstreaming/  (Featured project previews)
      - public/about/         (About Us popup banner)
+     - public/showreel/      (Showreel video thumbnail)
 
 4. Click the red "SAVE CHANGES" button in the top-right corner!
    - You will see "Saved" appear at the top.
@@ -89,7 +90,7 @@ re-upload the entire website when you want to make changes later:
      (replacing the old site-data.json on your host).
    - If you also added new pictures:
      Upload "dist/site-data.json" AND upload the new picture files into
-     the matching folder (panels, wheel, nowstreaming, or about) on
+     the matching folder (panels, wheel, nowstreaming, about, or showreel) on
      your web host.
 
 Your live website will update immediately!

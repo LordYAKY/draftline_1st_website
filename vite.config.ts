@@ -89,7 +89,7 @@ function flushOrphanImages(
     decodeURIComponent(u.split('?')[0].replace(/^\//, '').toLowerCase().trim());
   const activeSet = new Set(activeImageUrls.map(normalize));
 
-  const folders = ['panels', 'wheel', 'nowstreaming', 'about'];
+  const folders = ['panels', 'wheel', 'nowstreaming', 'about', 'showreel'];
   const deletedFiles: string[] = [];
 
   for (const folder of folders) {
@@ -125,6 +125,9 @@ function extractActiveImageUrls(siteData: any): string[] {
   if (siteData.aboutStudio?.bannerImage) {
     urls.push(siteData.aboutStudio.bannerImage);
   }
+  if (siteData.heroSection?.showreelThumbnail) {
+    urls.push(siteData.heroSection.showreelThumbnail);
+  }
   if (Array.isArray(siteData.bigScreenSection?.wheelItems)) {
     siteData.bigScreenSection.wheelItems.forEach((w: any) => {
       if (w?.image) urls.push(w.image);
@@ -148,6 +151,7 @@ export default defineConfig(() => {
   const wheelImages = scanPublicMediaFolder('wheel');
   const streamingImages = scanPublicMediaFolder('nowstreaming');
   const aboutImages = scanPublicMediaFolder('about');
+  const showreelImages = scanPublicMediaFolder('showreel');
 
   const previewsPath = path.resolve(__dirname, 'src/config/imagePreviews.json');
   let imagePreviews: Record<string, string> = {};
@@ -170,7 +174,7 @@ export default defineConfig(() => {
   }
 
   console.log(
-    `Found ${panelImages.length} panel images, ${wheelImages.length} wheel images, ${streamingImages.length} streaming images, ${aboutImages.length} about images, and ${Object.keys(imagePreviews).length} blur-up previews.`
+    `Found ${panelImages.length} panel images, ${wheelImages.length} wheel images, ${streamingImages.length} streaming images, ${aboutImages.length} about images, ${showreelImages.length} showreel images, and ${Object.keys(imagePreviews).length} blur-up previews.`
   );
 
   return {
@@ -187,6 +191,7 @@ export default defineConfig(() => {
             path.resolve(publicDir, 'wheel'),
             path.resolve(publicDir, 'nowstreaming'),
             path.resolve(publicDir, 'about'),
+            path.resolve(publicDir, 'showreel'),
           ]);
 
           // REST API Endpoints for the Site Setup & Folder Administrator
@@ -220,6 +225,7 @@ export default defineConfig(() => {
                   wheel: scanPublicMediaFolder('wheel'),
                   nowstreaming: scanPublicMediaFolder('nowstreaming'),
                   about: scanPublicMediaFolder('about'),
+                  showreel: scanPublicMediaFolder('showreel'),
                 };
                 res.writeHead(200);
                 res.end(JSON.stringify(result));
@@ -255,8 +261,8 @@ export default defineConfig(() => {
                 const activeUrls = extractActiveImageUrls(validatedData);
                 const flushResult = flushOrphanImages(publicDir, activeUrls);
 
-                // Sync all 4 media folders from public/ into dist/ so dist/ is always ready to upload to any web host:
-                for (const folder of ['panels', 'wheel', 'nowstreaming', 'about']) {
+                // Sync all 5 media folders from public/ into dist/ so dist/ is always ready to upload to any web host:
+                for (const folder of ['panels', 'wheel', 'nowstreaming', 'about', 'showreel']) {
                   const pubFolder = path.resolve(__dirname, 'public', folder);
                   const dstFolder = path.resolve(distDir, folder);
                   if (fs.existsSync(pubFolder)) {
@@ -331,7 +337,7 @@ export default defineConfig(() => {
                 const bodyStr = await getBody();
                 const { folder, filename, base64Data } = JSON.parse(bodyStr);
 
-                const allowedFolders = ['panels', 'wheel', 'nowstreaming', 'about'];
+                const allowedFolders = ['panels', 'wheel', 'nowstreaming', 'about', 'showreel'];
                 if (!allowedFolders.includes(folder)) {
                   res.writeHead(400);
                   res.end(JSON.stringify({ success: false, error: 'Invalid folder specified' }));
@@ -376,7 +382,7 @@ export default defineConfig(() => {
                 const bodyStr = await getBody();
                 const { folder, filename } = JSON.parse(bodyStr);
 
-                const allowedFolders = ['panels', 'wheel', 'nowstreaming', 'about'];
+                const allowedFolders = ['panels', 'wheel', 'nowstreaming', 'about', 'showreel'];
                 if (!allowedFolders.includes(folder)) {
                   res.writeHead(400);
                   res.end(JSON.stringify({ success: false, error: 'Invalid folder specified' }));
@@ -418,6 +424,7 @@ export default defineConfig(() => {
       __PUBLIC_WHEEL_IMAGES__: JSON.stringify(wheelImages),
       __PUBLIC_STREAMING_IMAGES__: JSON.stringify(streamingImages),
       __PUBLIC_ABOUT_IMAGES__: JSON.stringify(aboutImages),
+      __PUBLIC_SHOWREEL_IMAGES__: JSON.stringify(showreelImages),
       __IMAGE_TINY_PREVIEWS__: JSON.stringify(imagePreviews),
       __BUNDLED_SITE_DATA__: JSON.stringify(bundledSiteData),
     },

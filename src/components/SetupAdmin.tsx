@@ -2,10 +2,11 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSiteData, ThemeColors, SiteData } from '../context/SiteDataContext';
 import { WheelItemConfig, SeriesConfig } from '../config/siteConfig';
 import { evictTextureFromCache } from '../utils/assetCache';
+import { extractYouTubeId } from './CustomVideoPlayer';
 
 async function uploadImageFile(
   file: File,
-  folder: 'panels' | 'wheel' | 'nowstreaming' | 'about'
+  folder: 'panels' | 'wheel' | 'nowstreaming' | 'about' | 'showreel'
 ): Promise<string> {
   const base64Data = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -57,11 +58,13 @@ export const SetupAdmin: React.FC = () => {
     wheel: string[];
     nowstreaming: string[];
     about: string[];
+    showreel: string[];
   }>({
     panels: [],
     wheel: [],
     nowstreaming: [],
     about: [],
+    showreel: [],
   });
 
   const refreshAvailableImages = useCallback(async () => {
@@ -244,6 +247,7 @@ export const SetupAdmin: React.FC = () => {
               data={data}
               updateData={updateData}
               availableAboutImages={availableImages.about}
+              availableShowreelImages={availableImages.showreel}
             />
           )}
 
@@ -651,9 +655,32 @@ const TabPageSections: React.FC<{
   data: SiteData;
   updateData: (updater: (prev: SiteData) => SiteData) => void;
   availableAboutImages: string[];
-}> = ({ data, updateData, availableAboutImages }) => {
+  availableShowreelImages?: string[];
+}> = ({ data, updateData, availableAboutImages, availableShowreelImages = [] }) => {
   const [newCategory, setNewCategory] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const showreelFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleShowreelThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const oldUrl = data.heroSection?.showreelThumbnail;
+    if (oldUrl) evictTextureFromCache(oldUrl);
+
+    const url = await uploadImageFile(file, 'showreel');
+    updateData((prev) => ({
+      ...prev,
+      heroSection: { ...prev.heroSection, showreelThumbnail: url },
+    }));
+    if (e.target) e.target.value = '';
+  };
+
+  const effectiveShowreelThumbnail =
+    data.heroSection?.showreelThumbnail ||
+    (availableShowreelImages && availableShowreelImages.length > 0 ? availableShowreelImages[0] : '') ||
+    (data.navbar.showreelYoutubeUrl
+      ? `https://img.youtube.com/vi/${extractYouTubeId(data.navbar.showreelYoutubeUrl) || ''}/hqdefault.jpg`
+      : '');
 
   const handleBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -752,23 +779,110 @@ const TabPageSections: React.FC<{
               }
               className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
             />
+
+            <div className="mt-3">
+              <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
+                Direct MP4 Video Fallback
+              </label>
+              <input
+                type="text"
+                value={data.navbar.showreelFallbackVideoUrl}
+                onChange={(e) =>
+                  updateData((prev) => ({
+                    ...prev,
+                    navbar: { ...prev.navbar, showreelFallbackVideoUrl: e.target.value },
+                  }))
+                }
+                className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
+              />
+            </div>
           </div>
 
-          <div>
-            <label className="block text-[11px] text-white/60 mb-1 uppercase font-semibold">
-              Direct MP4 Video Fallback
-            </label>
-            <input
-              type="text"
-              value={data.navbar.showreelFallbackVideoUrl}
-              onChange={(e) =>
-                updateData((prev) => ({
-                  ...prev,
-                  navbar: { ...prev.navbar, showreelFallbackVideoUrl: e.target.value },
-                }))
-              }
-              className="w-full bg-[#101018] border border-white/10 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E61E32]"
-            />
+          {/* Showreel Video Thumbnail Preview + Upload Box */}
+          <div className="bg-[#101018] border border-white/10 rounded-lg p-3 flex flex-col justify-between">
+            <div>
+              <label className="block text-[11px] text-white/60 mb-1.5 uppercase font-semibold">
+                Showreel Video Thumbnail
+              </label>
+              <div className="flex gap-3 items-center">
+                <div className="w-24 h-16 rounded bg-black/60 border border-white/10 overflow-hidden relative shrink-0">
+                  {effectiveShowreelThumbnail ? (
+                    <img
+                      src={effectiveShowreelThumbnail}
+                      alt="Showreel Thumbnail"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-[10px] text-white/40 text-center p-1">
+                      No image
+                    </div>
+                  )}
+                </div>
+                <div className="flex-1 space-y-1.5">
+                  <p className="text-[10px] text-white/50 leading-tight">
+                    Saved in <code className="text-white/80">public/showreel/</code>. Shown on cinema video player before play.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      ref={showreelFileInputRef}
+                      className="hidden"
+                      onChange={handleShowreelThumbnailUpload}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => showreelFileInputRef.current?.click()}
+                      className="px-2.5 py-1 rounded bg-[#E61E32] hover:bg-[#ff2b41] text-[10px] font-bold uppercase tracking-wider text-white transition-all shadow-sm cursor-pointer"
+                    >
+                      Upload Thumbnail
+                    </button>
+                    {data.heroSection?.showreelThumbnail && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (data.heroSection?.showreelThumbnail) {
+                            evictTextureFromCache(data.heroSection.showreelThumbnail);
+                          }
+                          updateData((prev) => ({
+                            ...prev,
+                            heroSection: { ...prev.heroSection, showreelThumbnail: '' },
+                          }));
+                        }}
+                        className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-white/70 hover:text-white transition-colors cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {availableShowreelImages && availableShowreelImages.length > 0 && (
+              <div className="mt-2 pt-2 border-t border-white/5">
+                <label className="block text-[9px] text-white/40 mb-1 uppercase font-semibold">
+                  Select From public/showreel/
+                </label>
+                <select
+                  value={data.heroSection?.showreelThumbnail || ''}
+                  onChange={(e) => {
+                    updateData((prev) => ({
+                      ...prev,
+                      heroSection: { ...prev.heroSection, showreelThumbnail: e.target.value },
+                    }));
+                  }}
+                  className="w-full bg-[#0a0a0f] border border-white/10 rounded px-2 py-1 text-[10px] text-white/80"
+                >
+                  <option value="">Default (Auto from folder or YouTube)</option>
+                  {availableShowreelImages.map((img) => (
+                    <option key={img} value={img}>
+                      {img.split('/').pop()}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         </div>
       </div>
