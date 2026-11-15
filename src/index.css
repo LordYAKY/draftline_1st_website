@@ -308,6 +308,9 @@ html.lenis, html.lenis body {
     border: none !important;
     box-shadow: none !important;
     padding: 0 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    will-change: auto !important;
   }
 
   .about-modal-container {
@@ -491,6 +494,14 @@ html.lenis, html.lenis body {
   }
 }
 
+/* Global clean compositing for Series Video Modal */
+.series-modal-container,
+.series-modal-details,
+.series-modal-video-panel {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
 /* Series Video Modal: 2-Column Split Layout on <= 1500px or short screens */
 @media (max-width: 1500px), (max-height: 820px) {
   .series-modal-container {
@@ -505,11 +516,17 @@ html.lenis, html.lenis body {
     box-shadow: none !important;
     padding: 0 !important;
     overflow: visible !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    will-change: auto !important;
   }
   .series-modal-container .series-modal-details {
     order: 1 !important;
     width: 38% !important;
-    background-color: rgba(8, 8, 12, 0.95) !important;
+    background-color: #08080e !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    will-change: auto !important;
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
     border-radius: 0.75rem !important;
     padding: 1rem !important;
@@ -523,7 +540,10 @@ html.lenis, html.lenis body {
   .series-modal-container .series-modal-video-panel {
     order: 2 !important;
     width: 62% !important;
-    background-color: rgba(8, 8, 12, 0.95) !important;
+    background-color: #08080e !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    will-change: auto !important;
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
     border-radius: 0.75rem !important;
     overflow: visible !important;

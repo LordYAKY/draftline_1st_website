@@ -41,11 +41,11 @@ const SERIES_TRAILER_VIDEOS: Record<string, string> = {
 
 const MemoCustomVideoPlayer = React.memo(CustomVideoPlayer);
 
-export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
-  series,
-  isOpen,
-  onClose,
-}) => {
+const SeriesModalContent: React.FC<{
+  series: SeriesDetail;
+  onClose: () => void;
+  onOpenContact?: () => void;
+}> = React.memo(({ series, onClose }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   const revealObjRef = useRef({ val: 0 });
   const isClosingRef = useRef(false);
@@ -60,10 +60,9 @@ export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
     gsap.killTweensOf(revealObjRef.current);
     if (modalRef.current) {
       gsap.killTweensOf(modalRef.current);
-      modalRef.current.style.willChange = 'transform, opacity';
+      modalRef.current.style.willChange = 'opacity';
       gsap.to(modalRef.current, {
         opacity: 0,
-        scale: 0.94,
         duration: 0.2,
         ease: 'power2.in',
       });
@@ -72,7 +71,7 @@ export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
     gsap.to(revealObjRef.current, {
       val: 0,
       duration: 0.28,
-      delay: 0.14,
+      delay: 0.12,
       ease: 'power3.inOut',
       onUpdate: () => setSharedBackdropReveal(revealObjRef.current.val),
       onComplete: () => {
@@ -82,11 +81,8 @@ export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
     });
   }, []);
 
-  // Graceful Animated Enter Choreography
-  const seriesId = series?.id;
+  // Run the GSAP open animation useEffect strictly ONCE on mount ([]) - NEVER include onClose, series, or profile!
   useEffect(() => {
-    if (!isOpen || !seriesId) return;
-
     isClosingRef.current = false;
     revealObjRef.current.val = 0;
     setSharedBackdropReveal(0);
@@ -100,25 +96,51 @@ export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
 
     const modalEl = modalRef.current;
     if (modalEl) {
-      modalEl.style.willChange = 'transform, opacity';
-      gsap.fromTo(
-        modalEl,
-        { opacity: 0, scale: 0.92, y: 16 },
-        {
-          opacity: 1,
-          scale: 1.0,
-          y: 0,
-          duration: 0.36,
-          delay: 0.28,
-          ease: 'back.out(1.3)',
-          onComplete: () => {
-            // Release compositor layer once settled so video playback uses minimal GPU memory
-            if (modalRef.current) {
-              modalRef.current.style.willChange = 'auto';
-            }
-          },
-        }
-      );
+      const isMobile =
+        typeof window !== 'undefined' &&
+        (window.innerWidth < 1024 || 'ontouchstart' in window);
+
+      if (isMobile) {
+        modalEl.style.transform = 'none';
+        modalEl.style.willChange = 'opacity';
+        gsap.fromTo(
+          modalEl,
+          { opacity: 0 },
+          {
+            opacity: 1,
+            duration: 0.32,
+            delay: 0.16,
+            ease: 'power2.out',
+            clearProps: 'transform,willChange',
+            onComplete: () => {
+              if (modalRef.current) {
+                modalRef.current.style.willChange = 'auto';
+                modalRef.current.style.transform = 'none';
+              }
+            },
+          }
+        );
+      } else {
+        modalEl.style.willChange = 'transform, opacity';
+        gsap.fromTo(
+          modalEl,
+          { opacity: 0, scale: 0.94, y: 14 },
+          {
+            opacity: 1,
+            scale: 1.0,
+            y: 0,
+            duration: 0.36,
+            delay: 0.2,
+            ease: 'power3.out',
+            clearProps: 'transform',
+            onComplete: () => {
+              if (modalRef.current) {
+                modalRef.current.style.willChange = 'auto';
+              }
+            },
+          }
+        );
+      }
     }
 
     const revealTarget = revealObjRef.current;
@@ -126,12 +148,10 @@ export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
       gsap.killTweensOf(revealTarget);
       if (modalEl) gsap.killTweensOf(modalEl);
     };
-  }, [isOpen, seriesId]);
+  }, []); // Strictly ONCE on mount!
 
   // Escape key handler & unified scroll freeze (Lenis + iOS Safari modal-lock)
   useEffect(() => {
-    if (!isOpen) return;
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') handleClose();
     };
@@ -149,9 +169,7 @@ export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
       document.body.style.overflow = '';
       (window as any).__lenis?.start();
     };
-  }, [isOpen, handleClose]);
-
-  if (!isOpen || !series) return null;
+  }, [handleClose]);
 
   const accent = series.color || '#E61E32';
   const trailerUrl =
@@ -181,8 +199,8 @@ export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
         }}
         className="relative z-10 series-modal-container flex flex-row items-stretch gap-3 w-[92vw] max-w-[1080px] bg-transparent border-none !shadow-none p-0 max-h-[86vh] min-[1500px]:flex-col min-[1500px]:w-[94vw] min-[1500px]:max-w-3xl min-[1500px]:bg-[#07070D] min-[1500px]:border min-[1500px]:border-white/10 min-[1500px]:rounded-2xl min-[1500px]:overflow-y-auto group scrollbar-thin scrollbar-thumb-white/20"
       >
-        {/* Left Panel on <= 1500px / Laptop (Details) / Bottom on 1920px+ Desktop */}
-        <div className="series-modal-details order-1 min-[1500px]:order-2 w-[38%] bg-[#08080c]/95 border border-white/10 rounded-xl p-4 sm:p-5 flex flex-col justify-start items-start overflow-hidden min-[1500px]:w-full min-[1500px]:bg-transparent min-[1500px]:border-none min-[1500px]:rounded-none min-[1500px]:p-6 min-[1500px]:sm:p-8 min-[1500px]:space-y-4 min-[1500px]:-mt-3 min-[1500px]:relative min-[1500px]:z-20">
+        {/* Left Panel (Details) - Solid dark obsidian bg-[#08080e], zero backdrop-blur */}
+        <div className="series-modal-details order-1 min-[1500px]:order-2 w-[38%] bg-[#08080e] border border-white/10 rounded-xl p-4 sm:p-5 flex flex-col justify-start items-start overflow-hidden min-[1500px]:w-full min-[1500px]:bg-transparent min-[1500px]:border-none min-[1500px]:rounded-none min-[1500px]:p-6 min-[1500px]:sm:p-8 min-[1500px]:space-y-4 min-[1500px]:-mt-3 min-[1500px]:relative min-[1500px]:z-20">
           <div className="w-full flex-shrink-0">
             <div className="flex flex-wrap items-baseline gap-2">
               <h2 className="series-modal-title anime-title text-lg sm:text-2xl min-[1500px]:text-6xl text-white tracking-wide drop-shadow-xl leading-tight font-bold">
@@ -223,8 +241,8 @@ export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
           </div>
         </div>
 
-        {/* Right Panel on <= 1500px / Laptop (Video Player) / Top on 1920px+ Desktop */}
-        <div className="series-modal-video-panel order-2 min-[1500px]:order-1 w-[62%] bg-[#08080c]/95 border border-white/10 rounded-xl overflow-visible relative flex items-center justify-center min-[1500px]:w-full min-[1500px]:bg-transparent min-[1500px]:border-none min-[1500px]:rounded-none">
+        {/* Right Panel (Video Player) - Solid dark obsidian bg-[#08080e], zero backdrop-blur */}
+        <div className="series-modal-video-panel order-2 min-[1500px]:order-1 w-[62%] bg-[#08080e] border border-white/10 rounded-xl overflow-visible relative flex items-center justify-center min-[1500px]:w-full min-[1500px]:bg-transparent min-[1500px]:border-none min-[1500px]:rounded-none">
           <MemoCustomVideoPlayer
             key={series.id}
             youtubeUrl={series.trailerYoutubeUrl}
@@ -238,6 +256,16 @@ export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
       </div>
     </div>
   );
+});
+
+export const SeriesModal: React.FC<SeriesModalProps> = React.memo(({
+  series,
+  isOpen,
+  onClose,
+  onOpenContact,
+}) => {
+  if (!isOpen || !series) return null;
+  return <SeriesModalContent series={series} onClose={onClose} onOpenContact={onOpenContact} />;
 });
 
 export default SeriesModal;

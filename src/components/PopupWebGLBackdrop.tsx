@@ -79,8 +79,8 @@ const FRAG_SHADER = `
     if (seed < density) return 0.0;
     vec2 offset = (vec2(fract(seed * 17.3), fract(seed * 53.7)) - 0.5) * 0.65;
     float d = length(local - offset);
-    float core = smoothstep(0.09, 0.01, d);
-    float halo = smoothstep(0.26, 0.02, d) * 0.45;
+    float core = smoothstep(0.08, 0.01, d);
+    float halo = smoothstep(0.20, 0.02, d) * 0.50;
     float twinkle = 0.65 + 0.35 * sin(uTime * 4.0 + seed * 62.8);
     return (core + halo) * twinkle;
   }
@@ -269,8 +269,10 @@ export const PopupWebGLBackdrop: React.FC<PopupWebGLBackdropProps> = ({
 
 export const SharedPopupWebGLBackdrop: React.FC = () => {
   const profile = useGpuProfile();
-  const isLowEndRef = useRef(profile.isLowEndOrIntelHD || profile.isMobile);
-  isLowEndRef.current = profile.isLowEndOrIntelHD || profile.isMobile;
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  const isLowEndRef = useRef(profile.isLowEndOrIntelHD);
+  isLowEndRef.current = profile.isLowEndOrIntelHD;
 
   const [backdrop, setBackdrop] = useState<SharedBackdropData>(activeBackdrop);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -308,7 +310,7 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
   // Re-run resize cleanly when GPU profile resolves without recompiling shaders
   useEffect(() => {
     window.dispatchEvent(new Event('resize'));
-  }, [profile.isLowEndOrIntelHD, profile.isMobile]);
+  }, [profile.isLowEndOrIntelHD]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -372,8 +374,9 @@ export const SharedPopupWebGLBackdrop: React.FC = () => {
 
     const resize = () => {
       if (gl.isContextLost()) return;
-      const isMobile = window.innerWidth < 1024 || 'ontouchstart' in window;
-      const scale = isLowEndRef.current ? 0.45 : isMobile ? 0.75 : 0.72;
+      const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+      // Crisp 1.35x–1.5x scale on phones & dedicated PCs (only drop to 0.75 on weak Intel HD laptops):
+      const scale = profileRef.current.isLowEndOrIntelHD ? 0.75 : Math.min(dpr, 1.5);
       canvas.width = Math.max(128, Math.round(window.innerWidth * scale));
       canvas.height = Math.max(128, Math.round(window.innerHeight * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);

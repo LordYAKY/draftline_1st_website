@@ -294,27 +294,50 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
     [transitionToSeries]
   );
 
+  const handleOpenSeriesSafe = useCallback(
+    (item: ExtendedSeriesDetail) => {
+      if (leaveTimeoutRef.current) {
+        clearTimeout(leaveTimeoutRef.current);
+        leaveTimeoutRef.current = null;
+      }
+      if (crossfadeTimeoutRef.current) {
+        clearTimeout(crossfadeTimeoutRef.current);
+        crossfadeTimeoutRef.current = null;
+      }
+      onOpenSeries(item);
+    },
+    [onOpenSeries]
+  );
+
   const handleTitleClick = useCallback(
     (item: ExtendedSeriesDetail) => {
       const isTouchDevice =
         typeof window !== 'undefined' &&
-        (window.matchMedia('(hover: none), (pointer: coarse)').matches || window.innerWidth < 768);
+        (window.matchMedia('(hover: none), (pointer: coarse)').matches || window.innerWidth < 1024);
 
       if (isTouchDevice) {
         if (activeSeriesRef.current?.id === item.id) {
-          onOpenSeries(item);
+          handleOpenSeriesSafe(item);
         } else {
           handleSeriesHover(item);
         }
       } else {
         handleSeriesHover(item);
-        onOpenSeries(item);
+        handleOpenSeriesSafe(item);
       }
     },
-    [handleSeriesHover, onOpenSeries]
+    [handleSeriesHover, handleOpenSeriesSafe]
   );
 
   const handleListMouseLeave = useCallback(() => {
+    // If on a touch/mobile device, do NOT schedule mouse leave fade-out behind the modal
+    if (typeof window !== 'undefined') {
+      const isTouch =
+        window.matchMedia('(hover: none), (pointer: coarse)').matches ||
+        window.innerWidth < 1024 ||
+        'ontouchstart' in window;
+      if (isTouch) return;
+    }
     if (leaveTimeoutRef.current) clearTimeout(leaveTimeoutRef.current);
     leaveTimeoutRef.current = setTimeout(() => {
       const first = seriesList[0];
@@ -451,7 +474,7 @@ export const StudioOverlay: React.FC<StudioOverlayProps> = ({
               className="streaming-preview-col self-start h-fit flex flex-col max-lg:w-[32vw] max-lg:max-w-[260px] md:w-[38vw] md:max-w-[560px] min-[1920px]:w-[45vw] min-[1920px]:max-w-[760px] shrink-0 relative select-none z-20 will-change-transform"
             >
               <div
-                onClick={() => onOpenSeries(activeSeries)}
+                onClick={() => handleOpenSeriesSafe(activeSeries)}
                 className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#07070D] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.95)] cursor-pointer select-none group"
               >
                 {/* Outgoing previous image (fades out) */}
