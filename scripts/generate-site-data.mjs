@@ -247,4 +247,3 @@ const siteData = {
 
 const outputPath = path.resolve(rootDir, 'public', 'site-data.json');
 fs.writeFileSync(outputPath, JSON.stringify(siteData, null, 2), 'utf8');
-console.log(`Generated ${outputPath} with ${wheelItems.length} wheel items and ${panelImages.length} panels.`);

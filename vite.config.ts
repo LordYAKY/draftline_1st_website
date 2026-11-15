@@ -98,7 +98,6 @@ function flushOrphanImages(
         try {
           fs.unlinkSync(fullPath);
           deletedFiles.push(`/${folder}/${file}`);
-          console.log(`[Trash Collector] Deleted orphaned image: /${folder}/${file}`);
         } catch (e) {
           console.warn(`[Trash Collector] Could not delete ${fullPath}`, e);
         }
@@ -164,10 +163,6 @@ export default defineConfig(() => {
       console.warn('Failed to parse public/site-data.json for bundled data', e);
     }
   }
-
-  console.log(
-    `Found ${panelImages.length} panel images, ${wheelImages.length} wheel images, ${streamingImages.length} streaming images, ${aboutImages.length} about images, ${showreelImages.length} showreel images, and ${Object.keys(imagePreviews).length} blur-up previews.`
-  );
 
   return {
     plugins: [
@@ -255,10 +250,6 @@ export default defineConfig(() => {
                   }
                 }
 
-                console.log(
-                  `[Admin API] Saved site-data.json synchronously to public/ and dist/ (Flushed ${flushResult.deletedCount} orphaned files)`
-                );
-
                 res.writeHead(200);
                 res.end(
                   JSON.stringify({
@@ -345,7 +336,6 @@ export default defineConfig(() => {
                 }
 
                 const webUrl = `/${folder}/${encodeURIComponent(safeName)}`;
-                console.log(`[Admin API] Uploaded ${webUrl} (${buffer.length} bytes) to public/ and dist/`);
 
                 res.writeHead(200);
                 res.end(JSON.stringify({ success: true, url: webUrl, filename: safeName }));
@@ -373,14 +363,12 @@ export default defineConfig(() => {
                 const targetFile = path.resolve(publicDir, folder, safeName);
                 if (fs.existsSync(targetFile)) {
                   fs.unlinkSync(targetFile);
-                  console.log(`[Admin API] Deleted image: ${targetFile}`);
                 }
 
                 const distDir = path.resolve(__dirname, 'dist');
                 const distFile = path.resolve(distDir, folder, safeName);
                 if (fs.existsSync(distFile)) {
                   fs.unlinkSync(distFile);
-                  console.log(`[Admin API] Deleted dist image: ${distFile}`);
                 }
 
                 res.writeHead(200);
