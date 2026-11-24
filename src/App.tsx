@@ -72,6 +72,18 @@ function AppContent() {
     link.href = faviconUrl;
   }, [data.brand?.faviconUrl]);
 
+  useEffect(() => {
+    const cleanSectionHash = () => {
+      const hash = window.location.hash.toLowerCase();
+      if (hash && hash !== '#setup' && hash !== '#admin') {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    };
+    cleanSectionHash();
+    window.addEventListener('hashchange', cleanSectionHash);
+    return () => window.removeEventListener('hashchange', cleanSectionHash);
+  }, []);
+
   const [isShowreelOpen, setIsShowreelOpen] = useState(false);
   const [selectedSeries, setSelectedSeries] = useState<SeriesDetail | null>(null);
   const [isContactOpen, setIsContactOpen] = useState(false);
@@ -230,27 +242,38 @@ function AppContent() {
 
         <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-[#050508]/90 via-[#050508]/50 to-transparent border-none px-6 sm:px-10 py-4 sm:py-6 flex items-center justify-between pointer-events-auto select-none">
           <div className="flex items-center gap-2 sm:gap-4 md:gap-6 flex-shrink-0 select-none">
-            <a
-              href="#section-01"
-              className="flex items-center gap-2 group cursor-pointer select-none"
+            <button
+              type="button"
+              onClick={() => {
+                if (lenisRef.current) {
+                  lenisRef.current.scrollTo(0, { duration: 1.6 });
+                } else {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+              className="flex items-center gap-2 group cursor-pointer select-none bg-transparent border-0 p-0 m-0 focus:outline-none"
             >
               <Logo3D />
-            </a>
+            </button>
 
             {data.promoBanner.enabled && (
               <a
                 href={data.promoBanner.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group relative inline-flex items-center gap-1 lg:gap-2 ml-2.5 lg:ml-6 py-0.5 lg:py-1 text-[7px] sm:text-[7.5px] lg:text-[11px] font-bold uppercase tracking-[0.06em] lg:tracking-[0.18em] text-white/55 hover:text-white transition-colors duration-300 whitespace-nowrap"
+                className="group relative inline-flex items-center ml-2.5 lg:ml-6 py-0.5 lg:py-1 text-[7px] sm:text-[7.5px] lg:text-[11px] font-bold uppercase tracking-[0.06em] lg:tracking-[0.18em] text-white/55 hover:text-white transition-colors duration-300 whitespace-nowrap"
               >
-                <span>{data.promoBanner.creatorText}</span>
-                <span style={{ color: themeColors.primaryAccent }}>—</span>
-                <span
-                  className="text-white/90 transition-colors duration-300"
-                  style={{ color: 'rgba(255, 255, 255, 0.9)' }}
-                >
-                  {data.promoBanner.ctaText}
+                <span>
+                  {data.promoBanner.creatorText}
+                  {data.promoBanner.creatorText && data.promoBanner.ctaText ? ', ' : ''}
+                  {data.promoBanner.ctaText && (
+                    <span
+                      className="text-white/90 transition-colors duration-300"
+                      style={{ color: 'rgba(255, 255, 255, 0.9)' }}
+                    >
+                      {data.promoBanner.ctaText}
+                    </span>
+                  )}
                 </span>
 
                 <span
